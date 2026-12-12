@@ -1,5 +1,9 @@
 import type { ReactiveController } from "lit";
 import type { WhiteboardItem, WhiteboardItemType } from "../lib/item";
+import { MIN_RESIZE_SIZE } from "../lib/canvas";
+import { groupBox, groupKeepsAspectRatio, scaleTurnedBox } from "../lib/group";
+import { resizeRotatedBox } from "../lib/rotation";
+import { mapBox, resizeBox, type BoxHandle } from "../lib/selectionBox";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
 
 /**
@@ -24,6 +28,17 @@ const NUDGE: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
+};
+
+/**
+ * With Alt, the arrow keys resize the selection from its bottom-right side:
+ * the handle that moves, and which way.
+ */
+const RESIZE: Record<string, [BoxHandle, number, number]> = {
+  ArrowLeft: ["e", -1, 0],
+  ArrowRight: ["e", 1, 0],
+  ArrowUp: ["s", 0, -1],
+  ArrowDown: ["s", 0, 1],
 };
 
 /**
@@ -152,6 +167,12 @@ export class KeyboardController implements ReactiveController {
       return true;
     }
 
+    // With a drawing tool, Enter draws its shape in the middle of the view.
+    if (e.key === "Enter" && !e.shiftKey && this.drawWithKeyboard()) {
+      e.preventDefault();
+      return true;
+    }
+
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       this.selectAdjacentItem(e.shiftKey ? -1 : 1);
@@ -164,6 +185,19 @@ export class KeyboardController implements ReactiveController {
       board.draw();
       this.announce(board.getI18nContext().t("whiteboard-selection-cleared"));
       return true;
+    }
+
+    // Alt and the arrow keys resize the selection (and pan without one).
+    if (
+      e.altKey &&
+      e.key in RESIZE &&
+      board.getSelectedItemIds().length > 0
+    ) {
+      if (this.resizeSelection(e.key, e.shiftKey)) {
+        e.preventDefault();
+        return true;
+      }
+      return false;
     }
 
     if (e.key in NUDGE) {
@@ -323,6 +357,120 @@ export class KeyboardController implements ReactiveController {
     );
   }
 
+  /**
+   * Draw with the current tool from the keyboard, replaying the drag it
+   * describes (see `keyboardGesture()`): the item is made, selected (or
+   * opened for editing) and recorded just as with a pointer.
+   *
+   * @returns Whether the tool draws that way.
+   */
+  private drawWithKeyboard(): boolean {
+    const board = this.board;
+    const tool = board.getToolInstance(board.getCurrentTool());
+    const size = board.getViewSize();
+    const gesture = tool?.keyboardGesture?.({
+      x: size.width / 2,
+      y: size.height / 2,
+    });
+    if (!gesture) {
+      return false;
+    }
+    const [press, release] = gesture;
+    board.handleDrawingStart(press.x, press.y);
+    board.handleDrawingMove(release.x, release.y);
+    board.handleDrawingEnd();
+    const item = board.getSelectedItem();
+    if (item) {
+      this.announce(
+        board.getI18nContext().t("whiteboard-added", {
+          name: this.itemLabel(item),
+        }),
+      );
+    }
+    return true;
+  }
+
+  /**
+   * Resize the selection with Alt and the arrow keys, from its bottom-right
+   * side, as one undo step: a single item in its own frame (like dragging its
+   * handle), several together like the box around them.
+   *
+   * @returns Whether something was resized.
+   */
+  private resizeSelection(key: string, big: boolean): boolean {
+    const board = this.board;
+    const items = board.getSelectedItems();
+    if (items.length === 0) {
+      return false;
+    }
+    const zoom = board.getCoordsContext().getZoom();
+    const step = (big ? 50 : 10) / zoom;
+    const [handle, dx, dy] = RESIZE[key];
+    const minSize = MIN_RESIZE_SIZE / zoom;
+    const updates: {
+      id: string;
+      update: Partial<WhiteboardItemType>;
+    }[] = [];
+    const [single] = items;
+    if (items.length === 1 && single.isResizable() && single.resizesAsBox()) {
+      const box = single.getBoundingBox();
+      if (!box) {
+        return false;
+      }
+      const rotation = single.getRotation();
+      const resized = resizeBox(box, handle, dx * step, dy * step, {
+        keepAspect: single.keepsAspectRatio(),
+        minSize,
+      });
+      const update = single.resizeToBox(
+        rotation === 0 ? resized : resizeRotatedBox(box, resized, rotation),
+      );
+      if (update) {
+        updates.push({ id: single.getId(), update });
+      }
+    } else if (items.every((item) => item.canResizeToBox())) {
+      const from = groupBox(items);
+      if (!from) {
+        return false;
+      }
+      const to = resizeBox(from, handle, dx * step, dy * step, {
+        keepAspect: groupKeepsAspectRatio(items),
+        minSize,
+      });
+      for (const item of items) {
+        const box = item.getBoundingBox();
+        const update = box
+          ? item.resizeToBox(
+              item.getRotation() === 0
+                ? mapBox(box, from, to)
+                : scaleTurnedBox(box, from, to),
+            )
+          : null;
+        if (update) {
+          updates.push({ id: item.getId(), update });
+        }
+      }
+    }
+    if (updates.length === 0) {
+      return false;
+    }
+    board.batch(() => {
+      updates.forEach(({ id, update }) =>
+        board.partialItemUpdateById(id, update, true),
+      );
+    });
+    const box = groupBox(board.getSelectedItems());
+    if (box) {
+      this.announce(
+        board.getI18nContext().t("whiteboard-resized", {
+          width: Math.round(box.width),
+          height: Math.round(box.height),
+        }),
+      );
+    }
+    return true;
+  }
+
   /** Nudge the selected items with the arrow keys, as one undo step. */
   private moveSelectedItem(dx: number, dy: number): boolean {
     const board = this.board;
@@ -345,10 +493,10 @@ export class KeyboardController implements ReactiveController {
   }
 
   /**
-   * Announce something in the live region. The text is re-set even when it does
-   * not change (with a zero-width space) so repeated actions are still spoken.
+   * Say something to assistive technology, through the live region. The text
+   * is re-set even when it does not change (with a zero-width space) so
+   * repeated actions are still spoken.
    */
-  /** Say something to assistive technology, through the live region. */
   announce(message: string): void {
     this.statusText =
       this.statusText === message ? `${message}\u200b` : message;

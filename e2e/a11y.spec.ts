@@ -222,36 +222,109 @@ test.describe("accessibility", () => {
     page,
   }) => {
     await openApp(page);
-    await page.evaluate(() => {
-      const app = document.getElementById("app") as any;
-      app.shadowRoot
-        .querySelector("simple-whiteboard-menu")
-        .shadowRoot.querySelector(".menu-button")
-        .focus();
-    });
+    const menuButton = page.locator("simple-whiteboard-menu .menu-button");
+    await menuButton.focus();
+    const buttonLabel = await focused(page);
+
+    // Enter opens the menu on its first entry, which opens its submenu.
     await page.keyboard.press("Enter");
+    const first = page.locator("simple-whiteboard-menu .menu-item").first();
+    await expect(first).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(first).toHaveAttribute("aria-expanded", "true");
+    await expect(
+      page
+        .locator("simple-whiteboard-menu .menu-item-wrap.open .submenu-item")
+        .first()
+    ).toBeFocused();
+
+    // Left closes the submenu on its entry; Right opens it again.
+    await page.keyboard.press("ArrowLeft");
+    await expect(first).toHaveAttribute("aria-expanded", "false");
+    await expect(first).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(first).toHaveAttribute("aria-expanded", "true");
+
+    // Escape closes the submenu, then the menu, back on its button.
+    await page.keyboard.press("Escape");
+    await expect(first).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menuButton).toBeFocused();
+    expect(await focused(page)).toBe(buttonLabel);
+
+    // The arrow keys open it too, and wrap around its entries.
+    await page.keyboard.press("ArrowUp");
+    const entries = page.locator(
+      "simple-whiteboard-menu .dropdown > li > .menu-item"
+    );
+    await expect(entries.last()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(entries.first()).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(entries.last()).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(entries.first()).toBeFocused();
+
+    // Tab leaves the menu, closing it.
     await pressTab(page);
+    await expect(menuButton).toHaveAttribute("aria-expanded", "false");
+
+    // The zoom list opens on the current level; Home picks the first.
+    const zoomButton = page.locator(
+      "simple-whiteboard-zoom-select .zoom-button"
+    );
+    await zoomButton.focus();
     await page.keyboard.press("Enter");
     await expect(
-      page.locator("simple-whiteboard-menu .menu-item").first()
-    ).toHaveAttribute("aria-expanded", "true");
-
-    await page.keyboard.press("Escape");
-    await page.evaluate(() => {
-      const app = document.getElementById("app") as any;
-      app.shadowRoot
-        .querySelector("simple-whiteboard-zoom-select")
-        .shadowRoot.querySelector(".zoom-button")
-        .focus();
-    });
-    await page.keyboard.press("Enter");
-    await pressTab(page);
+      page.locator("simple-whiteboard-zoom-select .zoom-item.active")
+    ).toBeFocused();
+    await page.keyboard.press("Home");
     await page.keyboard.press("Enter");
     expect(
       await page.evaluate(() =>
         (document.getElementById("app") as any).getCoordsContext().getZoom()
       )
     ).toBe(0.25);
+    await expect(zoomButton).toBeFocused();
+
+    // The arrow keys on the list stay out of the board (no nudging).
+    await page.keyboard.press("ArrowUp");
+    const levels = page.locator("simple-whiteboard-zoom-select .zoom-item");
+    await expect(levels.last()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(levels.first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(zoomButton).toBeFocused();
+  });
+
+  test("the chosen tool and colour still show in forced colours", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== "chromium", "forced colours emulation");
+    await page.emulateMedia({ forcedColors: "active" });
+    await openApp(page);
+    await page.evaluate(() =>
+      (document.getElementById("app") as any).setCurrentTool("rect")
+    );
+    const board = page.locator("simple-whiteboard");
+    const style = (selector: string, property: string) =>
+      board
+        .locator(selector)
+        .first()
+        .evaluate(
+          (el, p) => getComputedStyle(el).getPropertyValue(p),
+          property
+        );
+    // The active tool keeps a background of its own, unlike the others.
+    expect(await style(".tools .tools--active", "background-color")).not.toBe(
+      await style(".tools button:not(.tools--active)", "background-color")
+    );
+    // The chosen swatch is outlined, and the swatches keep their colour.
+    expect(
+      await style('[role="radio"][aria-checked="true"]', "outline-style")
+    ).toBe("solid");
+    expect(await style('[role="radio"]', "forced-color-adjust")).toBe("none");
   });
 
   test("focus is never trapped inside the board", async ({ page }) => {

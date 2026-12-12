@@ -92,6 +92,14 @@ export abstract class ShapeTool<
       .convertFromCanvas(x, y);
   }
 
+  /** A shape of a fair size, around the middle of the view. */
+  public override keyboardGesture(center: Point): [Point, Point] | null {
+    return [
+      { x: center.x - 80, y: center.y - 50 },
+      { x: center.x + 80, y: center.y + 50 },
+    ];
+  }
+
   public override handleDrawingStart(x: number, y: number): void {
     const item = this.newItem(
       this.startShape(this.toWorld(x, y), { ...this.getCurrentOptions() })

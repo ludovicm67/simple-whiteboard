@@ -23,7 +23,7 @@ const darkTokens = css`
   --sw-danger-contrast: #2b0b08;
   --sw-tooltip: #e6e8eb;
   --sw-tooltip-text: #1b1d22;
-  --sw-swatch-outline: rgba(255, 255, 255, 0.22);
+  --sw-swatch-outline: rgba(255, 255, 255, 0.45);
   --sw-checker: #474b55;
   --sw-dots: #34373f;
   --sw-backdrop: rgba(0, 0, 0, 0.5);
@@ -66,7 +66,7 @@ export const styles = css`
     --sw-tooltip: #1f2933;
     --sw-tooltip-text: #ffffff;
     /* A hairline that keeps light swatches visible on the panels. */
-    --sw-swatch-outline: rgba(15, 23, 42, 0.14);
+    --sw-swatch-outline: rgba(15, 23, 42, 0.45);
     /* The squares of the "no fill" swatch. */
     --sw-checker: #d5d8dd;
     /* The dotted background, drawn on the canvas. */
@@ -772,6 +772,35 @@ export const styles = css`
     *::after {
       animation: none !important;
       transition: none !important;
+    }
+  }
+
+  /*
+   * High contrast (forced colours): backgrounds and shadows are replaced by
+   * the system's colours, so states shown with them alone would disappear.
+   * The active tool and the chosen custom colour get the system highlight.
+   */
+  @media (forced-colors: active) {
+    .tools .tools--active,
+    .tools .tools--active:hover {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+
+    .color-custom {
+      forced-color-adjust: none;
+      border: 1px solid CanvasText;
+    }
+
+    .color-custom--active {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+
+    .layer-button[aria-disabled="true"],
+    .history-button[aria-disabled="true"] {
+      color: GrayText;
     }
   }
 

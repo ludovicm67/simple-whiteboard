@@ -173,6 +173,13 @@ export class SimpleWhiteboardMenu extends LitElement {
         transform: none;
       }
     }
+    /* The board's own rule does not reach into this shadow root. */
+    @media (prefers-reduced-motion: reduce) {
+      .dropdown,
+      .submenu {
+        animation: none;
+      }
+    }
   `;
 
   @property()
@@ -202,7 +209,12 @@ export class SimpleWhiteboardMenu extends LitElement {
     }
     // Escape closes the open submenu first, then the menu itself.
     if (this.openSubmenu) {
+      const parent = this.submenuParent(this.openSubmenu);
+      const inside = this.shadowRoot?.activeElement?.closest(".submenu");
       this.openSubmenu = null;
+      if (inside) {
+        parent?.focus();
+      }
       return;
     }
     if (this.isMenuOpen) {
@@ -259,6 +271,93 @@ export class SimpleWhiteboardMenu extends LitElement {
     this.openSubmenu = id;
   }
 
+  /** The entry that opens a submenu. */
+  private submenuParent(id: string): HTMLElement | null {
+    return (
+      this.shadowRoot?.querySelector<HTMLElement>(
+        `[data-submenu="${id}"] > .menu-item`
+      ) ?? null
+    );
+  }
+
+  /** Focus an entry once the menu is rendered (it may just be opening). */
+  private focusAfterUpdate(selector: string): void {
+    void this.updateComplete.then(() =>
+      this.shadowRoot?.querySelector<HTMLElement>(selector)?.focus()
+    );
+  }
+
+  /** Open a submenu and focus its first entry (from the keyboard). */
+  private enterSubmenu(id: string): void {
+    this.setSubmenu(id);
+    this.focusAfterUpdate(`[data-submenu="${id}"] .submenu button`);
+  }
+
+  /**
+   * The menu's keyboard: the arrow keys, Home and End move between the
+   * entries of a level, Right (or Enter) opens a submenu and Left closes it,
+   * Tab leaves the menu (closing it). Escape is handled on the document.
+   */
+  private handleMenuKeyDown(e: KeyboardEvent): void {
+    const active = this.shadowRoot?.activeElement as HTMLElement | null;
+    const submenu = active?.closest(".submenu");
+    const level = [
+      ...(submenu
+        ? submenu.querySelectorAll<HTMLElement>(":scope > li > button")
+        : this.shadowRoot?.querySelectorAll<HTMLElement>(
+            ".dropdown > li > .menu-item"
+          ) ?? []),
+    ];
+    const index = active ? level.indexOf(active) : -1;
+    if (index < 0) {
+      return;
+    }
+    let next: number | null = null;
+    switch (e.key) {
+      case "ArrowDown":
+        next = (index + 1) % level.length;
+        break;
+      case "ArrowUp":
+        next = (index - 1 + level.length) % level.length;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = level.length - 1;
+        break;
+      case "ArrowRight": {
+        const id = active?.parentElement?.dataset.submenu;
+        if (submenu || !id) {
+          return;
+        }
+        this.enterSubmenu(id);
+        break;
+      }
+      case "ArrowLeft": {
+        const id = submenu?.parentElement?.dataset.submenu;
+        if (!id) {
+          return;
+        }
+        this.setSubmenu(null);
+        this.submenuParent(id)?.focus();
+        break;
+      }
+      case "Tab":
+        this.isMenuOpen = false;
+        this.setSubmenu(null);
+        return;
+      default:
+        return;
+    }
+    e.preventDefault();
+    // The board's own arrow keys (nudging, panning) stay out of it.
+    e.stopPropagation();
+    if (next !== null) {
+      level[next].focus();
+    }
+  }
+
   /**
    * Render a Lucide icon by name.
    */
@@ -305,6 +404,7 @@ export class SimpleWhiteboardMenu extends LitElement {
     return html`
       <li
         role="none"
+        data-submenu="language"
         class="menu-item-wrap ${this.openSubmenu === "language" ? "open" : ""}"
         @mouseenter=${() => this.setSubmenu("language")}
         @mouseleave=${() => this.setSubmenu(null)}
@@ -315,7 +415,10 @@ export class SimpleWhiteboardMenu extends LitElement {
           role="menuitem"
           aria-haspopup="true"
           aria-expanded=${this.openSubmenu === "language"}
-          @click=${() => this.setSubmenu("language")}
+          @click=${(e: MouseEvent) =>
+            e.detail === 0
+              ? this.enterSubmenu("language")
+              : this.setSubmenu("language")}
         >
           <span class="menu-item-icon">${this.icon("Languages")}</span>
           <span class="menu-item-label">${i18nContext.t("menu-language")}</span>
@@ -398,15 +501,38 @@ export class SimpleWhiteboardMenu extends LitElement {
             aria-label=${i18nContext.t("menu-label")}
             aria-haspopup="true"
             aria-expanded=${this.isMenuOpen}
-            @click=${() => (this.isMenuOpen = !this.isMenuOpen)}
+            @click=${(e: MouseEvent) => {
+              this.isMenuOpen = !this.isMenuOpen;
+              // Opened from the keyboard: the focus goes into the menu.
+              if (this.isMenuOpen && e.detail === 0) {
+                this.focusAfterUpdate(".dropdown > li > .menu-item");
+              }
+            }}
+            @keydown=${(e: KeyboardEvent) => {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                e.stopPropagation();
+                this.isMenuOpen = true;
+                this.focusAfterUpdate(
+                  e.key === "ArrowDown"
+                    ? ".dropdown > li:first-child > .menu-item"
+                    : ".dropdown > li:last-child > .menu-item"
+                );
+              }
+            }}
           >
             ${this.icon("Menu", 18)}
           </button>
         </div>
 
-        <ul class="dropdown ${this.isMenuOpen ? "open" : ""}" role="menu">
+        <ul
+          class="dropdown ${this.isMenuOpen ? "open" : ""}"
+          role="menu"
+          @keydown=${(e: KeyboardEvent) => this.handleMenuKeyDown(e)}
+        >
           <li
             role="none"
+            data-submenu="export"
             class="menu-item-wrap ${this.openSubmenu === "export" ? "open" : ""}"
             @mouseenter=${() => this.setSubmenu("export")}
             @mouseleave=${() => this.setSubmenu(null)}
@@ -417,7 +543,10 @@ export class SimpleWhiteboardMenu extends LitElement {
               role="menuitem"
               aria-haspopup="true"
               aria-expanded=${this.openSubmenu === "export"}
-              @click=${() => this.setSubmenu("export")}
+              @click=${(e: MouseEvent) =>
+                e.detail === 0
+                  ? this.enterSubmenu("export")
+                  : this.setSubmenu("export")}
             >
               <span class="menu-item-icon">${this.icon("Download")}</span>
               <span class="menu-item-label"

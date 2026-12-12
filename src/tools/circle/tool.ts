@@ -22,6 +22,11 @@ export class CircleTool extends ShapeTool<CircleItem> {
     });
   }
 
+  /** A circle is drawn from its centre. */
+  public override keyboardGesture(center: Point): [Point, Point] {
+    return [center, { x: center.x + 50, y: center.y }];
+  }
+
   protected override startShape(start: Point, options: RoughCanvasOptions) {
     return { x: start.x, y: start.y, diameter: 0, options };
   }

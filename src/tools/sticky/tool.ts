@@ -1,4 +1,5 @@
 import { html, TemplateResult } from "lit";
+import type { Point } from "../../lib/types";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { WhiteboardTool } from "../../lib/tool";
 import { getIconSvg } from "../../lib/icons";
@@ -54,6 +55,11 @@ export class StickyTool extends WhiteboardTool<StickyItem> {
    */
   public override getName(): string {
     return STICKY_TOOL_NAME;
+  }
+
+  /** A note in the middle of the view, opened for editing. */
+  public override keyboardGesture(center: Point): [Point, Point] {
+    return [center, center];
   }
 
   public override handleDrawingStart(x: number, y: number): void {

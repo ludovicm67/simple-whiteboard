@@ -80,6 +80,21 @@ export abstract class WhiteboardTool<
   }
 
   /**
+   * How Enter draws with this tool from the keyboard: the points (in canvas
+   * pixels) where the equivalent drag would press and release, around the
+   * middle of the view. The board replays that drag, so the item is made, and
+   * selected or edited, just as with a pointer. `null` (the default) when the
+   * tool does not draw with a single drag (freehand drawing, the eraser) or
+   * does not draw at all.
+   *
+   * @param _center The middle of the view, in canvas pixels.
+   * @returns The press and release points, or `null`.
+   */
+  public keyboardGesture(_center: Point): [Point, Point] | null {
+    return null;
+  }
+
+  /**
    * Get the name of the tool.
    * It's the name that will be used to identify the tool internally.
    * It should be unique.
@@ -177,12 +192,50 @@ export abstract class WhiteboardTool<
     const i18n = whiteboard.getI18nContext();
     const customLabel = i18n.t("tool-options-custom-color");
 
+    // One tab stop for the group, on the chosen colour (or the first one);
+    // the arrow keys move to the others, choosing them, like radio buttons.
+    const chosen = colors.findIndex((color) => color.toLowerCase() === current);
+    const tabbable = Math.max(0, chosen);
+    const onKeyDown = (e: KeyboardEvent) => {
+      const swatches = [
+        ...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(
+          "color-select"
+        ),
+      ];
+      const from = swatches.findIndex((swatch) =>
+        e.composedPath().includes(swatch)
+      );
+      const step: Record<string, number> = {
+        ArrowRight: 1,
+        ArrowDown: 1,
+        ArrowLeft: -1,
+        ArrowUp: -1,
+      };
+      let to: number | null = null;
+      if (e.key in step) {
+        to = (from + step[e.key] + swatches.length) % swatches.length;
+      } else if (e.key === "Home") {
+        to = 0;
+      } else if (e.key === "End") {
+        to = swatches.length - 1;
+      }
+      if (from < 0 || to === null) {
+        return;
+      }
+      e.preventDefault();
+      // The board's own arrow keys (nudging the selection) stay out of it.
+      e.stopPropagation();
+      pick(colors[to]);
+      void whiteboard.updateComplete.then(() => swatches[to!].focus());
+    };
+
     return html`<div class="color-row">
-      <div role="radiogroup" aria-label=${label}>
+      <div role="radiogroup" aria-label=${label} @keydown=${onKeyDown}>
         ${colors.map(
-          (color) => html`<color-select
+          (color, index) => html`<color-select
             color=${color}
             label=${colorName(color, (key) => i18n.t(key))}
+            .tabbable=${index === tabbable}
             .selected=${current === color.toLowerCase()}
             @color-click=${(e: CustomEvent) => pick(e.detail.color)}
           ></color-select>`

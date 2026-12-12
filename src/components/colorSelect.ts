@@ -20,7 +20,8 @@ export class ColorSelect extends LitElement {
       background-image: var(--bg-image, none);
       cursor: pointer;
       /* A hairline keeps light colours (and white) visible on the panel. */
-      box-shadow: inset 0 0 0 1px var(--sw-swatch-outline, rgba(15, 23, 42, 0.14));
+      box-shadow: inset 0 0 0 1px
+        var(--sw-swatch-outline, rgba(15, 23, 42, 0.45));
       transition:
         box-shadow 0.15s ease,
         transform 0.12s ease;
@@ -51,7 +52,7 @@ export class ColorSelect extends LitElement {
     /* The chosen colour sits in an accent ring, set apart by a gap. */
     button[aria-checked="true"] {
       box-shadow:
-        inset 0 0 0 1px var(--sw-swatch-outline, rgba(15, 23, 42, 0.14)),
+        inset 0 0 0 1px var(--sw-swatch-outline, rgba(15, 23, 42, 0.45)),
         0 0 0 2px var(--sw-surface, #fff),
         0 0 0 4px var(--sw-accent, #135aa0);
     }
@@ -66,6 +67,22 @@ export class ColorSelect extends LitElement {
         transition: none;
       }
     }
+
+    /*
+     * High contrast (forced colours): a swatch keeps its own colour (it is
+     * the whole point), with a system border, and the chosen one is marked
+     * with the system highlight rather than a shadow (which is dropped).
+     */
+    @media (forced-colors: active) {
+      button {
+        forced-color-adjust: none;
+        border: 1px solid CanvasText;
+      }
+      button[aria-checked="true"] {
+        outline: 2px solid Highlight;
+        outline-offset: 3px;
+      }
+    }
   `;
 
   @property({ type: String })
@@ -77,6 +94,18 @@ export class ColorSelect extends LitElement {
   /** The colour's name, for assistive technology and the tooltip. */
   @property({ type: String })
   label = "";
+
+  /**
+   * Whether this swatch is the one Tab reaches in its group: the group is a
+   * single tab stop, and the arrow keys move between its swatches.
+   */
+  @property({ type: Boolean })
+  tabbable = true;
+
+  /** Focus the swatch's button. */
+  override focus(options?: FocusOptions): void {
+    this.shadowRoot?.querySelector("button")?.focus(options);
+  }
 
   updated(changedProperties: Map<string | number | symbol, unknown>) {
     if (changedProperties.has("color")) {
@@ -108,6 +137,7 @@ export class ColorSelect extends LitElement {
       type="button"
       role="radio"
       aria-checked=${this.selected ? "true" : "false"}
+      tabindex=${this.tabbable ? 0 : -1}
       aria-label=${name}
       title=${name}
       @click="${this.handleClick}"
