@@ -276,8 +276,8 @@
                 <tr><td><code>getItems()</code></td><td><span class="badge">Item[]</span></td><td>The current items, in stacking order.</td></tr>
                 <tr><td><code>getItemById(id)</code></td><td><span class="badge">Item | null</span></td><td>Look up a single item.</td></tr>
                 <tr><td><code>exportItems()</code></td><td><span class="badge">Exported[]</span></td><td>Serialize every item to plain JSON.</td></tr>
-                <tr><td><code>importItems(items)</code></td><td><span class="badge">void</span></td><td>Replace the board with the given exported items.</td></tr>
-                <tr><td><code>importItem(item)</code></td><td><span class="badge">Item | null</span></td><td>Add a single exported item.</td></tr>
+                <tr><td><code>importItems(items, options?)</code></td><td><span class="badge">void</span></td><td>Replace the board with the given exported items. Starts a fresh undo history, unless <code>{ resetHistory: false }</code> (for syncing with peers).</td></tr>
+                <tr><td><code>importItem(item)</code></td><td><span class="badge">Item | null</span></td><td>Add a single exported item, or replace the one with the same id.</td></tr>
                 <tr><td><code>addItem(item, sendEvent?)</code></td><td><span class="badge">void</span></td><td>Append an item. Emits <code>add</code> unless <code>sendEvent</code> is <code>false</code>.</td></tr>
                 <tr><td><code>removeItemById(id, sendEvent?)</code></td><td><span class="badge">void</span></td><td>Remove an item by id.</td></tr>
                 <tr><td><code>partialItemUpdateById(id, updates, sendEvent?)</code></td><td><span class="badge">void</span></td><td>Patch some fields of an item.</td></tr>
@@ -365,11 +365,10 @@
               <thead><tr><th>type</th><th>Extra detail</th><th>Meaning</th></tr></thead>
               <tbody>
                 <tr><td><code>"add"</code></td><td><code>item</code></td><td>An item was added.</td></tr>
-                <tr><td><code>"update"</code></td><td><code>itemId, item</code></td><td>An item was fully replaced.</td></tr>
+                <tr><td><code>"update"</code></td><td><code>itemId, item</code></td><td>An item was fully replaced (e.g. put back by undo/redo). <code>item</code> is the exported item, which <code>updateItem(itemId, item)</code> accepts.</td></tr>
                 <tr><td><code>"partial-update"</code></td><td><code>itemId, updates</code></td><td>Some fields of an item changed.</td></tr>
                 <tr><td><code>"remove"</code></td><td><code>itemId</code></td><td>An item was removed.</td></tr>
                 <tr><td><code>"reorder"</code></td><td><code>order</code></td><td>The stacking order changed.</td></tr>
-                <tr><td><code>"set"</code></td><td><code>items</code></td><td>The whole board changed (e.g. undo/redo).</td></tr>
                 <tr><td><code>"clear"</code></td><td>—</td><td>The board was cleared.</td></tr>
               </tbody>
             </table>
@@ -484,6 +483,13 @@ channel.<span class="c-fn">onmessage</span> = (e) =&gt; {
 };</pre>
           </div>
           <p style="margin-top: 20px">
+            Undo and redo are per user: they only revert this board&rsquo;s own
+            changes, item by item, and never what was applied from peers. They
+            emit regular <code>add</code>, <code>update</code>,
+            <code>remove</code> and <code>reorder</code> events, so peers
+            mirror them like any other change.
+          </p>
+          <p>
             See it working: open the <a href="/app.html">live demo</a> in two
             browser tabs and draw — the boards stay in sync.
           </p>

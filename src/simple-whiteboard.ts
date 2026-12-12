@@ -21,7 +21,7 @@ import { CanvasRenderer } from "./controllers/renderer";
 import { PointerInputController } from "./controllers/input";
 import { renderFooterTools } from "./render/footer";
 import { renderToolsOptions } from "./render/toolOptions";
-import { ItemStore } from "./controllers/items";
+import { ItemStore, type ItemInput } from "./controllers/items";
 import { styles } from "./styles";
 
 import "./components/menu";
@@ -125,8 +125,22 @@ export class SimpleWhiteboard extends LitElement {
   // the area-selection gesture. See `controllers/export.ts`.
   private readonly exporter = new ExportController(this);
 
-  // Undo/redo history (snapshot-based). See `controllers/history.ts`.
-  private readonly history = new HistoryController(this);
+  // Undo/redo history: per-user, item by item. See `controllers/history.ts`.
+  // Its host is a small adapter rather than the board itself, so the methods
+  // it needs to put items back (`putItem`) stay out of the public API.
+  private readonly history = new HistoryController({
+    exportItems: () => this.store.exportItems(),
+    putItem: (item, index) => {
+      this.store.putItem(item, index);
+    },
+    removeItemById: (itemId, sendEvent) =>
+      this.store.removeItemById(itemId, sendEvent),
+    applyItemsOrder: (orderIds, sendEvent) =>
+      this.store.applyItemsOrder(orderIds, sendEvent),
+    draw: () => this.draw(),
+    requestUpdate: () => this.requestUpdate(),
+    dispatchEvent: (event) => this.dispatchEvent(event),
+  });
 
   // The data model: items, selection and hover. See `controllers/items.ts`.
   private readonly store = new ItemStore(this);
@@ -1016,22 +1030,51 @@ export class SimpleWhiteboard extends LitElement {
     return this.store.exportItems();
   }
 
+  // Changes applied without an event (`sendEvent = false`, imports, `clear()`)
+  // come from elsewhere: a remote peer or the host app. The history takes them
+  // in without recording them, so undo never reverts or deletes them.
+
+  /**
+   * Add an exported item (e.g. received from a peer), or replace the item with
+   * the same id. Malformed items are skipped.
+   */
   public importItem(
     item: ExportedWhiteboardItem<WhiteboardItemType>,
     shouldThrow = false,
   ): WhiteboardItem<WhiteboardItemType> | null {
-    return this.store.importItem(item, shouldThrow);
+    const imported = this.store.importItem(item, shouldThrow);
+    if (imported) {
+      this.history.absorb([imported.getId()]);
+    }
+    return imported;
   }
 
+  /**
+   * Replace every item with the given exported ones.
+   *
+   * @param items The exported items.
+   * @param options `shouldThrow` throws on an invalid item instead of skipping
+   * it (a boolean is accepted for it too, as before). `resetHistory` (default
+   * `true`) starts a fresh undo history, which suits loading a document; pass
+   * `false` when syncing with peers, so local undo steps are kept.
+   */
   public importItems(
     items: ExportedWhiteboardItem<WhiteboardItemType>[],
-    shouldThrow = false,
+    options: boolean | { shouldThrow?: boolean; resetHistory?: boolean } = {},
   ): void {
+    const { shouldThrow = false, resetHistory = true } =
+      typeof options === "boolean" ? { shouldThrow: options } : options;
     this.store.importItems(items, shouldThrow);
+    if (resetHistory) {
+      this.history.reset();
+    } else {
+      this.history.absorb("all");
+    }
   }
 
   public setItems(items: WhiteboardItem<WhiteboardItemType>[]) {
     this.store.setItems(items);
+    this.history.absorb("all");
   }
 
   public addItem(
@@ -1039,6 +1082,9 @@ export class SimpleWhiteboard extends LitElement {
     sendEvent: boolean = true,
   ) {
     this.store.addItem(item, sendEvent);
+    if (!sendEvent) {
+      this.history.absorb([item.getId()]);
+    }
   }
 
   /**
@@ -1054,8 +1100,13 @@ export class SimpleWhiteboard extends LitElement {
     return this.store.getItemById(itemId);
   }
 
-  public updateItem(itemId: string, item: WhiteboardItem<WhiteboardItemType>) {
+  /**
+   * Replace an item without emitting an event (e.g. applying a peer's
+   * `update`), given live or as the exported JSON that `update` events carry.
+   */
+  public updateItem(itemId: string, item: ItemInput) {
     this.store.updateItem(itemId, item);
+    this.history.absorb([itemId]);
   }
 
   public partialItemUpdateById(
@@ -1064,10 +1115,19 @@ export class SimpleWhiteboard extends LitElement {
     sendEvent = true,
   ) {
     this.store.partialItemUpdateById(itemId, updates, sendEvent);
+    if (!sendEvent) {
+      this.history.absorb([itemId]);
+    }
   }
 
+  /**
+   * Remove every item without emitting an event or recording an undo step
+   * (e.g. applying a peer's `clear`). Use `clearWhiteboard()` for a user's
+   * own, undoable clear.
+   */
   public clear() {
     this.store.reset();
+    this.history.absorb("all");
     this.draw();
   }
 
@@ -1077,9 +1137,8 @@ export class SimpleWhiteboard extends LitElement {
   // documented entry points that simply delegate to it.
 
   /**
-   * Record the current board state as a new undo step.
-   * Does nothing if the state has not changed since the last step, or if a
-   * snapshot is currently being restored.
+   * Record what changed since the last step as a new undo step.
+   * Does nothing if nothing changed, or while an undo or redo is applied.
    */
   public commitHistory(): void {
     this.history.commit();
@@ -1195,12 +1254,11 @@ export class SimpleWhiteboard extends LitElement {
     return this.store.getSelectedItem();
   }
 
-  public updateItemById(
-    itemId: string,
-    item: WhiteboardItem<WhiteboardItemType>,
-    sendEvent = false,
-  ) {
+  public updateItemById(itemId: string, item: ItemInput, sendEvent = false) {
     this.store.updateItemById(itemId, item, sendEvent);
+    if (!sendEvent) {
+      this.history.absorb([itemId]);
+    }
   }
 
   /**
@@ -1211,6 +1269,9 @@ export class SimpleWhiteboard extends LitElement {
    */
   public removeItemById(itemId: string, sendEvent = false): void {
     this.store.removeItemById(itemId, sendEvent);
+    if (!sendEvent) {
+      this.history.absorb([itemId]);
+    }
   }
 
   // --- Item stacking order (z-order) -----------------------------------------
@@ -1227,6 +1288,9 @@ export class SimpleWhiteboard extends LitElement {
     sendEvent = true,
   ): void {
     this.store.moveItemToIndex(itemId, toIndex, sendEvent);
+    if (!sendEvent) {
+      this.history.absorb([]);
+    }
   }
 
   /**
@@ -1234,6 +1298,9 @@ export class SimpleWhiteboard extends LitElement {
    */
   public moveItemForward(itemId: string, sendEvent = true): void {
     this.store.moveItemForward(itemId, sendEvent);
+    if (!sendEvent) {
+      this.history.absorb([]);
+    }
   }
 
   /**
@@ -1241,6 +1308,9 @@ export class SimpleWhiteboard extends LitElement {
    */
   public moveItemBackward(itemId: string, sendEvent = true): void {
     this.store.moveItemBackward(itemId, sendEvent);
+    if (!sendEvent) {
+      this.history.absorb([]);
+    }
   }
 
   /**
@@ -1248,6 +1318,9 @@ export class SimpleWhiteboard extends LitElement {
    */
   public bringItemToFront(itemId: string, sendEvent = true): void {
     this.store.bringItemToFront(itemId, sendEvent);
+    if (!sendEvent) {
+      this.history.absorb([]);
+    }
   }
 
   /**
@@ -1255,6 +1328,9 @@ export class SimpleWhiteboard extends LitElement {
    */
   public sendItemToBack(itemId: string, sendEvent = true): void {
     this.store.sendItemToBack(itemId, sendEvent);
+    if (!sendEvent) {
+      this.history.absorb([]);
+    }
   }
 
   /**
@@ -1264,6 +1340,9 @@ export class SimpleWhiteboard extends LitElement {
    */
   public applyItemsOrder(orderIds: string[], sendEvent = false): void {
     this.store.applyItemsOrder(orderIds, sendEvent);
+    if (!sendEvent) {
+      this.history.absorb([]);
+    }
   }
 
   /**
@@ -1373,10 +1452,10 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
-   * Whether the history is currently restoring a snapshot.
+   * Whether an undo or redo is currently being applied.
    */
   public isRestoringHistory(): boolean {
-    return this.history.isRestoring;
+    return this.history.isApplying;
   }
 
   /**

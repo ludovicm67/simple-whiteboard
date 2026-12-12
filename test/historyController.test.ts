@@ -2,176 +2,254 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HistoryController } from "../src/controllers/history.ts";
 
-// A fake board whose "items" are just a list of strings. `exportItems` returns
-// the current state and `importItems` replaces it, so undo/redo can be checked
-// by round-tripping the state.
+// A fake board holding exported items. It applies `putItem` /
+// `removeItemById` / `applyItemsOrder` like the real store, and records the
+// events those emit, so the tests can check both the board and what peers
+// would receive.
+
+type Item = { id: string; type: string; data: { v: number } };
+
+const item = (id: string, v = 1): Item => ({ id, type: "rect", data: { v } });
+
 const makeHost = () => ({
-  state: [] as string[],
-  draws: 0,
-  updates: 0,
+  items: [] as Item[],
   events: [] as any[],
   exportItems() {
-    return [...this.state];
+    return this.items.map((i) => structuredClone(i));
   },
-  resetWhiteboard() {
-    this.state = [];
+  putItem(next: Item, index?: number) {
+    const at = this.items.findIndex((i) => i.id === next.id);
+    if (at !== -1) {
+      this.items[at] = next;
+      this.events.push({ type: "update", itemId: next.id, item: next });
+    } else {
+      const k = Math.min(Math.max(index ?? this.items.length, 0), this.items.length);
+      this.items.splice(k, 0, next);
+      this.events.push({ type: "add", item: next });
+    }
   },
-  importItems(items: string[]) {
-    this.state = [...items];
+  removeItemById(id: string, sendEvent: boolean) {
+    const at = this.items.findIndex((i) => i.id === id);
+    if (at === -1) return;
+    this.items.splice(at, 1);
+    if (sendEvent) this.events.push({ type: "remove", itemId: id });
   },
-  draw() {
-    this.draws++;
+  applyItemsOrder(order: string[], sendEvent: boolean) {
+    const byId = new Map(this.items.map((i) => [i.id, i]));
+    this.items = order.map((id) => byId.get(id)!).filter(Boolean);
+    if (sendEvent) this.events.push({ type: "reorder", order });
   },
-  requestUpdate() {
-    this.updates++;
-  },
+  draw() {},
+  requestUpdate() {},
   dispatchEvent(e: any) {
     this.events.push(e.detail);
     return true;
   },
 });
 
-const typesOf = (host: ReturnType<typeof makeHost>) =>
-  host.events.map((d) => d.type).filter(Boolean);
+type Host = ReturnType<typeof makeHost>;
 
-test("reset establishes a baseline that cannot be undone past", () => {
+const setup = (...initial: Item[]) => {
   const host = makeHost();
-  const hc = new HistoryController(host as any);
-  hc.reset();
-  assert.equal(hc.canUndo(), false);
-  assert.equal(hc.canRedo(), false);
-  // A history-changed event is emitted on reset.
+  host.items = initial;
+  const history = new HistoryController(host as any);
+  history.reset();
+  host.events.length = 0;
+  return { host, history };
+};
+
+const ids = (host: Host) => host.items.map((i) => i.id);
+/** The item events (not the history-changed ones) emitted so far. */
+const itemEvents = (host: Host) => host.events.filter((e) => e.type);
+
+/** A local change: edit the board, then commit it as one step. */
+const local = (history: HistoryController, edit: () => void) => {
+  edit();
+  history.commit();
+};
+
+/** A remote change: edit the board, then let the history absorb it. */
+const remote = (
+  history: HistoryController,
+  edit: () => void,
+  touched: string[] | "all"
+) => {
+  edit();
+  history.absorb(touched);
+};
+
+test("reset starts a history that cannot be undone past", () => {
+  const { host, history } = setup(item("a"));
+  assert.equal(history.canUndo(), false);
+  assert.equal(history.canRedo(), false);
+  history.reset();
   assert.ok(host.events.some((e) => "canUndo" in e));
 });
 
-test("commit records a step only when the state changed", () => {
-  const host = makeHost();
-  const hc = new HistoryController(host as any);
-  hc.reset();
+test("commit records a step only when something changed", () => {
+  const { host, history } = setup();
+  local(history, () => host.items.push(item("a")));
+  assert.equal(history.canUndo(), true);
 
-  host.state = ["a"];
-  hc.commit();
-  assert.equal(hc.canUndo(), true);
-
-  // Committing again with an unchanged state is a no-op.
   const before = host.events.length;
-  hc.commit();
+  history.commit();
   assert.equal(host.events.length, before);
 });
 
-test("undo and redo round-trip the board state", () => {
-  const host = makeHost();
-  const hc = new HistoryController(host as any);
-  hc.reset(); // baseline: []
+test("undo removes an added item, and redo puts it back in place", () => {
+  const { host, history } = setup(item("a"), item("c"));
+  local(history, () => host.items.splice(1, 0, item("b")));
 
-  host.state = ["a"];
-  hc.commit();
-  host.state = ["a", "b"];
-  hc.commit();
+  history.undo();
+  assert.deepEqual(ids(host), ["a", "c"]);
+  assert.equal(history.canRedo(), true);
 
-  hc.undo();
-  assert.deepEqual(host.state, ["a"]);
-  assert.equal(hc.canRedo(), true);
-
-  hc.undo();
-  assert.deepEqual(host.state, []);
-  assert.equal(hc.canUndo(), false);
-
-  hc.redo();
-  assert.deepEqual(host.state, ["a"]);
-  hc.redo();
-  assert.deepEqual(host.state, ["a", "b"]);
-  assert.equal(hc.canRedo(), false);
+  history.redo();
+  assert.deepEqual(ids(host), ["a", "b", "c"]);
 });
 
 test("undo flushes a pending (uncommitted) change first, so it can be redone", () => {
-  const host = makeHost();
-  const hc = new HistoryController(host as any);
-  hc.reset(); // baseline: []
-
-  // Change the board but never call commit() explicitly.
-  host.state = ["a"];
-  hc.undo(); // should commit the pending ["a"] first, then undo to []
-  assert.deepEqual(host.state, []);
-
-  hc.redo();
-  assert.deepEqual(host.state, ["a"]);
+  const { host, history } = setup();
+  host.items.push(item("a")); // not committed
+  history.undo();
+  assert.deepEqual(ids(host), []);
+  history.redo();
+  assert.deepEqual(ids(host), ["a"]);
 });
 
-test("restoring dispatches a full-state 'set' event and a history-changed", () => {
-  const host = makeHost();
-  const hc = new HistoryController(host as any);
-  hc.reset();
-  host.state = ["a"];
-  hc.commit();
+test("undo never removes an item a peer added", () => {
+  const { host, history } = setup();
+  local(history, () => host.items.push(item("a")));
+  remote(history, () => host.items.push(item("r")), ["r"]);
+  local(history, () => host.items.push(item("b")));
 
-  host.events.length = 0;
-  hc.undo();
-
-  const types = typesOf(host);
-  assert.ok(types.includes("set"), "emits a 'set' items-updated event");
-  assert.ok(
-    host.events.some((e) => "canUndo" in e),
-    "emits a history-changed event"
+  history.undo();
+  history.undo();
+  assert.deepEqual(ids(host), ["r"]);
+  assert.equal(
+    itemEvents(host).some((e) => e.type === "remove" && e.itemId === "r"),
+    false
   );
 });
 
-test("isRestoring is false outside of a restore", () => {
-  const host = makeHost();
-  const hc = new HistoryController(host as any);
-  hc.reset();
-  assert.equal(hc.isRestoring, false);
-  host.state = ["a"];
-  hc.commit();
-  hc.undo();
-  assert.equal(hc.isRestoring, false);
+test("a remote change is not folded into the next local step", () => {
+  const { host, history } = setup(item("a"), item("r"));
+  // A local edit still in progress when the peer's change arrives.
+  host.items[0] = item("a", 2);
+  remote(history, () => (host.items[1] = item("r", 2)), ["r"]);
+  history.commit();
+
+  history.undo();
+  assert.deepEqual(host.items, [item("a", 1), item("r", 2)]);
 });
 
-test("a fresh push after an undo discards the redo branch", () => {
-  const host = makeHost();
-  const hc = new HistoryController(host as any);
-  hc.reset(); // []
-  host.state = ["a"];
-  hc.commit();
-  host.state = ["a", "b"];
-  hc.commit();
+test("a peer's whole-board sync keeps the local steps", () => {
+  const { host, history } = setup();
+  local(history, () => host.items.push(item("a")));
+  remote(history, () => (host.items = [item("a"), item("r")]), "all");
+  assert.equal(history.canUndo(), true);
 
-  hc.undo(); // back to ["a"], redo available
-  assert.equal(hc.canRedo(), true);
-
-  host.state = ["a", "c"];
-  hc.commit(); // new branch
-  assert.equal(hc.canRedo(), false);
-
-  hc.undo();
-  assert.deepEqual(host.state, ["a"]);
+  history.undo();
+  assert.deepEqual(ids(host), ["r"]);
 });
 
-test("a snapshot that fails to restore does not stop history recording", () => {
-  const host = makeHost();
-  const hc = new HistoryController(host as any);
-  hc.reset();
+test("undo restores the previous version of an updated item", () => {
+  const { host, history } = setup(item("a", 1));
+  local(history, () => (host.items[0] = item("a", 2)));
 
-  host.state = ["broken"];
-  hc.commit();
-  host.state = ["broken", "b"];
-  hc.commit();
+  history.undo();
+  assert.deepEqual(host.items, [item("a", 1)]);
+  assert.deepEqual(itemEvents(host).at(-1), {
+    type: "update",
+    itemId: "a",
+    item: item("a", 1),
+  });
+});
 
-  // Restoring the "broken" snapshot throws once (a tool rejecting bad data).
-  const importItems = host.importItems;
-  host.importItems = (items: string[]) => {
-    host.importItems = importItems;
-    if (items.includes("broken")) {
-      throw new Error("bad item");
-    }
-    importItems.call(host, items);
+test("undoing an update of an item a peer deleted does not bring it back", () => {
+  const { host, history } = setup(item("a", 1));
+  local(history, () => (host.items[0] = item("a", 2)));
+  remote(history, () => (host.items = []), ["a"]);
+
+  history.undo();
+  assert.deepEqual(ids(host), []);
+  // Nothing left that would change anything.
+  assert.equal(history.canUndo(), false);
+});
+
+test("undoing a removal puts the item back between its old neighbours", () => {
+  const { host, history } = setup(item("a"), item("b"), item("c"));
+  local(history, () => host.items.splice(1, 1));
+  remote(history, () => host.items.push(item("x")), ["x"]);
+
+  history.undo();
+  assert.deepEqual(ids(host), ["a", "b", "c", "x"]);
+});
+
+test("undoing a reorder only moves that item back", () => {
+  const { host, history } = setup(item("a"), item("b"), item("c"));
+  local(history, () => host.applyItemsOrder(["b", "c", "a"], false));
+  remote(history, () => host.items.push(item("x")), ["x"]);
+
+  history.undo();
+  assert.deepEqual(ids(host), ["a", "b", "c", "x"]);
+  assert.deepEqual(itemEvents(host).at(-1), {
+    type: "reorder",
+    order: ["a", "b", "c", "x"],
+  });
+});
+
+test("undo and redo emit item events, never a whole-board 'set'", () => {
+  const { host, history } = setup(item("a", 1));
+  local(history, () => {
+    host.items[0] = item("a", 2);
+    host.items.push(item("b"));
+  });
+  history.undo();
+  history.redo();
+
+  const types = itemEvents(host).map((e) => e.type);
+  assert.equal(types.includes("set"), false);
+  assert.deepEqual([...types].sort(), ["add", "remove", "update", "update"]);
+});
+
+test("a fresh change after an undo discards the redo branch", () => {
+  const { host, history } = setup();
+  local(history, () => host.items.push(item("a")));
+  history.undo();
+  assert.equal(history.canRedo(), true);
+  local(history, () => host.items.push(item("b")));
+  assert.equal(history.canRedo(), false);
+});
+
+test("an undo that throws does not stop history recording", () => {
+  const { host, history } = setup(item("a", 1));
+  local(history, () => (host.items[0] = item("a", 2)));
+
+  const putItem = host.putItem;
+  host.putItem = () => {
+    host.putItem = putItem;
+    throw new Error("bad item");
   };
-  assert.throws(() => hc.undo(), /bad item/);
+  assert.throws(() => history.undo(), /bad item/);
+  assert.equal(history.isApplying, false);
 
-  // Later changes must still be recorded as undo steps.
-  const before = host.events.length;
-  host.state = ["c"];
-  hc.commit();
-  assert.ok(host.events.length > before, "the commit was ignored");
-  assert.equal(hc.canUndo(), true);
+  local(history, () => host.items.push(item("b")));
+  assert.equal(history.canUndo(), true);
+  history.undo();
+  assert.deepEqual(ids(host), ["a"]);
+});
+
+test("only the 50 most recent steps are kept", () => {
+  const { host, history } = setup();
+  for (let i = 0; i < 60; i++) {
+    local(history, () => host.items.push(item(`i${i}`)));
+  }
+  let undone = 0;
+  while (history.canUndo()) {
+    history.undo();
+    undone++;
+  }
+  assert.equal(undone, 50);
+  assert.equal(host.items.length, 10);
 });

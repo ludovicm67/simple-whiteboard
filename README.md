@@ -69,6 +69,11 @@ whiteboard.canRedo(); // boolean
 A `history-changed` event (`detail: { canUndo, canRedo }`) is emitted whenever
 availability changes, so a host application can keep its own controls in sync.
 
+Undo is per user: it only reverts the changes made on this board, item by
+item, never the ones applied from peers (with `sendEvent = false`, `importItem`,
+`updateItem` or `clear()`). `importItems()` starts a fresh history; pass
+`{ resetHistory: false }` when syncing with peers to keep it.
+
 ### Theming
 
 The look can be tweaked with CSS custom properties, for example:

@@ -17,15 +17,45 @@ export interface ItemStoreHost {
   commitHistory(): void;
   /** `true` during a pointer interaction (drawing/dragging). */
   isInteracting(): boolean;
-  /** `true` while the history is restoring a snapshot. */
-  isRestoringHistory(): boolean;
-  /** Make the current state the new history baseline. */
-  resetHistoryBaseline(): void;
   /** Resolve a registered tool by its name/type (used when importing). */
   getToolInstance(
     type: string
   ): WhiteboardTool<WhiteboardItem<WhiteboardItemType>> | undefined;
 }
+
+/** An item as given to the board: a live item, or its exported JSON. */
+export type ItemInput =
+  | WhiteboardItem<WhiteboardItemType>
+  | ExportedWhiteboardItem<WhiteboardItemType>;
+
+/**
+ * Whether a value has the shape of an exported item (`id`, `type`, `data`).
+ * Checked on everything that comes from outside (imports, remote peers), so a
+ * malformed entry is skipped instead of breaking the board.
+ */
+export const isExportedItem = (
+  value: unknown
+): value is ExportedWhiteboardItem<WhiteboardItemType> => {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const { id, type, data } = value as Record<string, unknown>;
+  return (
+    typeof id === "string" &&
+    id.length > 0 &&
+    typeof type === "string" &&
+    type.length > 0 &&
+    typeof data === "object" &&
+    data !== null &&
+    !Array.isArray(data)
+  );
+};
+
+/** Whether the value is a live item rather than exported JSON. */
+const isLiveItem = (
+  value: ItemInput
+): value is WhiteboardItem<WhiteboardItemType> =>
+  typeof (value as { export?: unknown }).export === "function";
 
 /**
  * The whiteboard's data model: the list of items (in stacking order) plus the
@@ -72,44 +102,143 @@ export class ItemStore {
 
   // --- Import / export -------------------------------------------------------
 
+  /**
+   * Build a live item from its exported JSON, through the tool of its type.
+   *
+   * @returns The item, or `null` (after logging why) when the entry is
+   * malformed or its tool is not registered; `shouldThrow` throws instead.
+   */
+  private buildItem(
+    item: unknown,
+    shouldThrow = false
+  ): WhiteboardItem<WhiteboardItemType> | null {
+    const fail = (message: string) => {
+      if (shouldThrow) {
+        throw new Error(message);
+      }
+      console.error(`${message} ; skipping item`);
+      return null;
+    };
+    if (!isExportedItem(item)) {
+      return fail("Invalid item: expected an object with an id, a type and data");
+    }
+    const tool = this.host.getToolInstance(item.type);
+    if (!tool) {
+      return fail(`Tool not found: ${item.type}`);
+    }
+    return tool.import(item);
+  }
+
+  /**
+   * Swap the item at `index` for another one, disposing the old one.
+   */
+  private replaceAt(
+    index: number,
+    item: WhiteboardItem<WhiteboardItemType>
+  ): void {
+    const [previous] = this.items.splice(index, 1, item);
+    if (previous !== item) {
+      previous.onRemove();
+    }
+  }
+
+  /**
+   * Add an exported item, or replace the item that has the same id (so a
+   * duplicate message never ends up as two items).
+   */
   importItem(
     item: ExportedWhiteboardItem<WhiteboardItemType>,
     shouldThrow = false
   ): WhiteboardItem<WhiteboardItemType> | null {
-    const tool = this.host.getToolInstance(item.type);
-    if (!tool) {
-      if (shouldThrow) {
-        throw new Error(`Tool not found: ${item.type}`);
-      }
-      console.error(`Tool not found: ${item.type} ; skipping item`);
+    const newItem = this.buildItem(item, shouldThrow);
+    if (!newItem) {
       return null;
     }
-    const newItem = tool.import(item);
-    if (newItem) {
+    const index = this.getItemIndexById(newItem.getId());
+    if (index === null) {
       this.items.push(newItem);
-      this.host.draw();
+    } else {
+      this.replaceAt(index, newItem);
     }
+    this.host.draw();
     return newItem;
   }
 
+  /**
+   * Replace every item with the given exported ones. Malformed entries and
+   * entries of an unknown type are skipped (or throw, with `shouldThrow`), and
+   * later duplicates of an id replace earlier ones.
+   */
   importItems(
     items: ExportedWhiteboardItem<WhiteboardItemType>[],
     shouldThrow = false
   ): void {
-    this.items = items
-      .map((item) => this.importItem(item, shouldThrow))
-      .filter((item): item is WhiteboardItem<WhiteboardItemType> => item !== null);
-
-    // Loading a fresh set of items becomes the new history baseline (unless we
-    // are ourselves restoring a snapshot, in which case history is driving).
-    if (!this.host.isRestoringHistory()) {
-      this.host.resetHistoryBaseline();
+    // Built aside first, so a throw half-way leaves the board untouched.
+    const byId = new Map<string, WhiteboardItem<WhiteboardItemType>>();
+    for (const item of items) {
+      const newItem = this.buildItem(item, shouldThrow);
+      if (newItem) {
+        byId.delete(newItem.getId());
+        byId.set(newItem.getId(), newItem);
+      }
     }
+    this.setItems([...byId.values()]);
   }
 
   setItems(items: WhiteboardItem<WhiteboardItemType>[]): void {
+    const kept = new Set(items);
+    this.items.forEach((item) => {
+      if (!kept.has(item)) {
+        item.onRemove();
+      }
+    });
     this.items = items;
+    if (
+      this.selectedItemId !== null &&
+      this.getItemIndexById(this.selectedItemId) === null
+    ) {
+      this.selectedItemId = null;
+    }
     this.host.draw();
+    this.host.requestUpdate();
+  }
+
+  /**
+   * Replace the item with the same id, or insert it at `index` (on top by
+   * default) when there is none, emitting an `update` or `add` event. Used by
+   * undo/redo, which must put items back where they were.
+   */
+  putItem(
+    item: ExportedWhiteboardItem<WhiteboardItemType>,
+    index?: number,
+    sendEvent = true
+  ): WhiteboardItem<WhiteboardItemType> | null {
+    const newItem = this.buildItem(item);
+    if (!newItem) {
+      return null;
+    }
+    const itemId = newItem.getId();
+    const existing = this.getItemIndexById(itemId);
+    if (existing !== null) {
+      this.replaceAt(existing, newItem);
+    } else {
+      const at = clamp(index ?? this.items.length, 0, this.items.length);
+      this.items.splice(at, 0, newItem);
+    }
+    this.host.draw();
+    this.host.requestUpdate();
+
+    if (sendEvent) {
+      this.host.dispatchEvent(
+        new CustomEvent("items-updated", {
+          detail:
+            existing !== null
+              ? { type: "update", itemId, item: newItem.export() }
+              : { type: "add", item: newItem.export() },
+        })
+      );
+    }
+    return newItem;
   }
 
   // --- Create / update / delete ----------------------------------------------
@@ -126,39 +255,48 @@ export class ItemStore {
       );
     }
 
-    // Adds outside a pointer interaction (e.g. inserting a picture) are
-    // committed right away; adds during an interaction are committed once at the
-    // end of that interaction instead.
-    if (!this.host.isInteracting()) {
+    // Local adds outside a pointer interaction (e.g. inserting a picture) are
+    // committed right away; adds during an interaction are committed once at
+    // the end of that interaction instead. Remote adds (`sendEvent = false`)
+    // are not recorded locally.
+    if (sendEvent && !this.host.isInteracting()) {
       this.host.commitHistory();
     }
   }
 
-  updateItem(itemId: string, item: WhiteboardItem<WhiteboardItemType>): void {
-    const index = this.getItemIndexById(itemId);
-    if (index === null) {
-      return;
-    }
-    this.items[index] = item;
-    this.host.draw();
+  /**
+   * Resolve an item given either live or as exported JSON.
+   */
+  private toLiveItem(
+    item: ItemInput
+  ): WhiteboardItem<WhiteboardItemType> | null {
+    return isLiveItem(item) ? item : this.buildItem(item);
   }
 
-  updateItemById(
-    itemId: string,
-    item: WhiteboardItem<WhiteboardItemType>,
-    sendEvent = false
-  ): void {
+  updateItem(itemId: string, item: ItemInput): void {
+    this.updateItemById(itemId, item, false);
+  }
+
+  /**
+   * Replace an item, given live or as exported JSON (what `update` events
+   * carry), disposing the previous one.
+   */
+  updateItemById(itemId: string, item: ItemInput, sendEvent = false): void {
     const index = this.getItemIndexById(itemId);
     if (index === null) {
       return;
     }
-    this.items[index] = item;
+    const newItem = this.toLiveItem(item);
+    if (!newItem) {
+      return;
+    }
+    this.replaceAt(index, newItem);
     this.host.draw();
 
     if (sendEvent) {
       this.host.dispatchEvent(
         new CustomEvent("items-updated", {
-          detail: { type: "update", itemId, item },
+          detail: { type: "update", itemId, item: newItem.export() },
         })
       );
     }
