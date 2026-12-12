@@ -118,6 +118,24 @@ export const object =
     return null;
   };
 
+/**
+ * A copy of `value` with only the given keys (those it has). Validators let
+ * unknown keys through; items keep their options through this, so that such
+ * keys are not kept, exported, copied and sent on to every peer.
+ */
+export const pick = <T extends object>(
+  value: T,
+  keys: readonly (keyof T)[]
+): T => {
+  const picked = {} as T;
+  for (const key of keys) {
+    if (value[key] !== undefined) {
+      picked[key] = value[key];
+    }
+  }
+  return picked;
+};
+
 /** A point in world coordinates. */
 export const point: Validator = object({ x: coordinate, y: coordinate });
 
@@ -152,6 +170,8 @@ export const roughOptions: Validator = object(
     roughness: optional(number(0, 10)),
     bowing: optional(number(-10, 10)),
     // Rough.js reads a negative gap or weight as "derive from the stroke".
+    // How many fill lines a shape takes, and its fill style, are kept in check
+    // when it is drawn (see `fillOptions`), so that no item is refused.
     hachureGap: optional(number(-1, 1000)),
     fillWeight: optional(number(-1, 100)),
     hachureAngle: optional(number(-360, 360)),

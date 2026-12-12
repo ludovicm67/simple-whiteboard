@@ -37,3 +37,24 @@ export const findParentWhiteboard = (
 export const isApple = (): boolean =>
   typeof navigator !== "undefined" &&
   /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+
+/** How often `whenIdle` checks the board again, in milliseconds. */
+const IDLE_CHECK_DELAY = 50;
+
+/**
+ * Resolves once the board is not in the middle of a gesture (a drag, a
+ * stroke, …), so that something arriving late (a decoded picture, a clipboard
+ * read) neither lands in that gesture's undo step nor switches tools under
+ * it.
+ *
+ * @returns Whether the board is still on the page.
+ */
+export const whenIdle = async (board: {
+  isConnected: boolean;
+  isInteracting(): boolean;
+}): Promise<boolean> => {
+  while (board.isConnected && board.isInteracting()) {
+    await new Promise((resolve) => setTimeout(resolve, IDLE_CHECK_DELAY));
+  }
+  return board.isConnected;
+};

@@ -10,7 +10,7 @@ import {
   RoughCanvasOptions,
 } from "../../lib/types";
 import type { Drawable } from "roughjs/bin/core";
-import { drawInWorld, drawRough } from "../../lib/canvas";
+import { drawInWorld, drawRough, fillOptions } from "../../lib/canvas";
 import { distance } from "../../lib/geometry";
 import {
   optional,
@@ -146,11 +146,12 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
     if (!this.drawable) {
       // Keep the stroke inside the bounding box.
       const strokeWidth = this.options.strokeWidth || 0;
+      const diameter = this.diameter - strokeWidth;
       this.drawable = context.roughCanvas.generator.circle(
         this.x,
         this.y,
-        this.diameter - strokeWidth,
-        { hachureGap: 6, fillWeight: 1, ...this.options }
+        diameter,
+        fillOptions(this.options, diameter, diameter)
       );
     }
     const drawable = this.drawable;

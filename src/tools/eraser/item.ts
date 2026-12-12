@@ -16,6 +16,7 @@ import {
   point,
   string,
   type Validator,
+  pick,
 } from "../../lib/validate";
 
 export const ERASER_ITEM_TYPE = "eraser";
@@ -37,6 +38,15 @@ export const ERASER_DATA: Validator = object({
 
 export const itemBuilder = (item: EraserItemType, id?: string) =>
   new EraserItem(item, id);
+
+/** The options the item keeps (see `pick`). */
+const ERASER_OPTION_KEYS: (keyof EraserItemOptions)[] = [
+  "color",
+  "size",
+  "smoothing",
+  "thinning",
+  "streamline",
+];
 
 export interface EraserItemOptions {
   color: string;
@@ -72,7 +82,7 @@ export class EraserItem extends WhiteboardItem<EraserItemType> {
     super(item, id);
 
     this.path = item.path;
-    this.options = item.options;
+    this.options = pick(item.options, ERASER_OPTION_KEYS);
   }
 
   /**
@@ -109,7 +119,9 @@ export class EraserItem extends WhiteboardItem<EraserItemType> {
   public override partialUpdate(item: Partial<EraserItemType>): void {
     this.outline = null;
     this.path = item.path ?? this.path;
-    this.options = item.options ?? this.options;
+    this.options = item.options
+      ? pick(item.options, ERASER_OPTION_KEYS)
+      : this.options;
   }
 
   /**
@@ -121,7 +133,7 @@ export class EraserItem extends WhiteboardItem<EraserItemType> {
   public override update(item: EraserItemType): void {
     this.outline = null;
     this.path = item.path;
-    this.options = item.options;
+    this.options = pick(item.options, ERASER_OPTION_KEYS);
   }
 
   /**

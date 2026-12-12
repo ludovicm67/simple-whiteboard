@@ -99,7 +99,7 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
     }
     if (!isAllowedPictureSrc(src)) {
       console.warn(
-        `Picture ${this.getId()}: refusing to load a source that is not an image URL.`
+        `Picture ${this.getId()}: refusing to load a source that is not an image data or blob: URL.`
       );
       this.status = "error";
       this.ready = Promise.resolve();
@@ -108,8 +108,6 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
 
     this.status = "loading";
     const image = new Image();
-    // Remote pictures must not tell their server which board shows them.
-    image.referrerPolicy = "no-referrer";
     image.decoding = "async";
     this.ready = new Promise<void>((resolve) => {
       image.onload = () => {

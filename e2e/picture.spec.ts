@@ -181,29 +181,41 @@ test.describe("loading pictures", () => {
     expect(centre[2]).toBeLessThan(60);
   });
 
-  test("remote pictures load without sending a referrer", async ({ page }) => {
-    const png = await makeImage(page, 20, 20);
-    const referrers: (string | undefined)[] = [];
-    await page.route("https://pictures.example.test/**", async (route) => {
-      referrers.push((await route.request().allHeaders())["referer"]);
-      await route.fulfill({ contentType: "image/png", body: png });
-    });
-
-    const id = await importPicture(page, "https://pictures.example.test/cat.png");
-    await expect.poll(() => statusOf(page, id)).toBe("loaded");
-    expect(referrers).toEqual([undefined]);
-  });
-
-  test("a picture that fails to load is requested once, not every frame", async ({
-    page,
-  }) => {
+  test("remote pictures are never requested", async ({ page }) => {
     let requests = 0;
     await page.route("https://pictures.example.test/**", (route) => {
       requests++;
       return route.fulfill({ status: 404, body: "" });
     });
 
-    const id = await importPicture(page, "https://pictures.example.test/missing.png");
+    for (const src of [
+      "https://pictures.example.test/cat.png",
+      "/uploads/cat.png",
+    ]) {
+      const id = await importPicture(page, src);
+      expect(await statusOf(page, id)).toBe("error");
+    }
+    await page.evaluate(() => (document.getElementById("app") as any).draw());
+    await page.waitForTimeout(200);
+    expect(requests).toBe(0);
+  });
+
+  test("a picture that fails to load is decoded once, not every frame", async ({
+    page,
+  }) => {
+    // Count the images the board creates.
+    await page.evaluate(() => {
+      const Original = window.Image;
+      (window as any).__images = 0;
+      (window as any).Image = class extends Original {
+        constructor(...args: any[]) {
+          super(...(args as []));
+          (window as any).__images++;
+        }
+      };
+    });
+
+    const id = await importPicture(page, "data:image/png;base64,bm90IGFuIGltYWdl");
     await expect.poll(() => statusOf(page, id)).toBe("error");
     // Several more frames: the broken picture is drawn as a placeholder only.
     await page.evaluate(async () => {
@@ -213,7 +225,7 @@ test.describe("loading pictures", () => {
         await new Promise((r) => requestAnimationFrame(r));
       }
     });
-    expect(requests).toBe(1);
+    expect(await page.evaluate(() => (window as any).__images)).toBe(1);
   });
 
   test("sources that are not image URLs are never loaded", async ({ page }) => {

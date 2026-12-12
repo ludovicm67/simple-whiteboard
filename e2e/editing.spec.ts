@@ -85,6 +85,63 @@ test("Backspace deletes the selected item", async ({ page }) => {
   expect(await itemCount(page)).toBe(0);
 });
 
+test("Delete removes texts and sticky notes too, but not while typing", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    app.importItems([
+      { id: "r", type: "rect", data: { x1: -300, y1: -40, x2: -200, y2: 40, options: {} } },
+      { id: "t", type: "text", data: { x: -100, y: -20, content: "Hello", options: { fontSize: 20 } } },
+      { id: "s", type: "sticky", data: { x1: 100, y1: -60, x2: 220, y2: 60, content: "Note", fontSize: 16 } },
+    ]);
+    app.getCanvasElement().focus();
+  });
+
+  // While a text is edited, Backspace edits it.
+  await page.evaluate(() => (document.getElementById("app") as any).editItem("t"));
+  const editor = page.locator("#simple-whiteboard-text-tool-edit-zone");
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Backspace");
+  await expect(editor).toHaveValue("Hell");
+  expect(await itemCount(page)).toBe(3);
+
+  // Escape ends editing, with the text still selected and the focus back on
+  // the board: Delete then removes everything selected.
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
+  expect(await selectedId(page)).toBe("t");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
+  expect(await itemCount(page)).toBe(0);
+});
+
+test("the text editor does not pull the focus back once left", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    app.importItems([
+      { id: "t", type: "text", data: { x: -100, y: -20, content: "Hello", options: { fontSize: 20 } } },
+    ]);
+    app.editItem("t");
+  });
+  const editor = page.locator("#simple-whiteboard-text-tool-edit-zone");
+  await expect(editor).toBeFocused();
+  await pressTab(page);
+  await expect(editor).not.toBeFocused();
+  // Redraws (hovering, panning, …) leave the focus where it is.
+  await page.evaluate(async () => {
+    const app = document.getElementById("app") as any;
+    for (let i = 0; i < 3; i++) {
+      app.draw();
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+  });
+  await expect(editor).not.toBeFocused();
+});
+
 test("the Delete button in the options panel removes the item", async ({ page }) => {
   await drawShape(page, "rect", -60, -40, 40, 40);
   await setTool(page, "pointer");
@@ -358,4 +415,34 @@ test("an item that fails to draw does not stop the others", async ({
 
   expect(drawn).toBeGreaterThan(0);
   expect(errors).toEqual([]);
+});
+
+test("a cancelled touch ends the gesture", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "touch events are built in Chromium only");
+  const interacting = await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    app.setCurrentTool("pen");
+    const canvas = app.getCanvasElement() as HTMLCanvasElement;
+    const rect = canvas.getBoundingClientRect();
+    const touch = new Touch({
+      identifier: 1,
+      target: canvas,
+      clientX: rect.left + 100,
+      clientY: rect.top + 100,
+    });
+    const fire = (type: string, touches: Touch[]) =>
+      canvas.dispatchEvent(
+        new TouchEvent(type, {
+          touches,
+          changedTouches: [touch],
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    fire("touchstart", [touch]);
+    const during = app.isInteracting();
+    fire("touchcancel", []);
+    return [during, app.isInteracting()];
+  });
+  expect(interacting).toEqual([true, false]);
 });

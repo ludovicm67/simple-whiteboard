@@ -20,6 +20,7 @@ import {
   optional,
   angle,
   coordinate,
+  number,
   object,
   roughOptions,
   type Validator,
@@ -46,6 +47,20 @@ export interface TwoPointItemType extends RotatableItemType {
 /** The shape of a two-point item's data, checked for items from outside. */
 export const TWO_POINT_DATA: Validator = object({
   rotation: optional(angle),
+  x1: coordinate,
+  y1: coordinate,
+  x2: coordinate,
+  y2: coordinate,
+  options: roughOptions,
+});
+
+/**
+ * Data of a line or an arrow. They are turned by moving their ends, so they
+ * never have a rotation of their own: one would turn their end handles away
+ * from the ends.
+ */
+export const SEGMENT_DATA: Validator = object({
+  rotation: optional(number(0, 0)),
   x1: coordinate,
   y1: coordinate,
   x2: coordinate,
