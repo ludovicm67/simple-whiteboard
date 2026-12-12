@@ -1,12 +1,14 @@
 import {
   ExportedWhiteboardItem,
   WhiteboardItem,
-  WhiteboardItemType,
+  RotatableItemType,
 } from "../../lib/item";
 import { BoundingRect, DrawingContext, ResizeHandle } from "../../lib/types";
 import { fitPointsToBox } from "../../lib/selectionBox";
 import { isAllowedPictureSrc } from "../../lib/pictureSrc";
 import {
+  optional,
+  angle,
   coordinate,
   nullable,
   object,
@@ -24,6 +26,7 @@ const MAX_PICTURE_SRC_LENGTH = 20_000_000;
  * board (an import, a peer's change) before it is built.
  */
 export const PICTURE_DATA: Validator = object({
+  rotation: optional(angle),
   x1: coordinate,
   y1: coordinate,
   x2: coordinate,
@@ -38,7 +41,7 @@ export const itemBuilder = (item: PictureItemType, id?: string) =>
 /**
  * Type for a picture item.
  */
-export interface PictureItemType extends WhiteboardItemType {
+export interface PictureItemType extends RotatableItemType {
   x1: number;
   x2: number;
   y1: number;
@@ -140,6 +143,10 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
     return PICTURE_ITEM_TYPE;
   }
 
+  public override canRotate(): boolean {
+    return true;
+  }
+
   /**
    * Export the picture item to a JSON object.
    *
@@ -150,6 +157,7 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
       id: this.getId(),
       type: this.getType(),
       data: {
+        ...this.rotationData(),
         x1: this.x1,
         x2: this.x2,
         y1: this.y1,
@@ -166,6 +174,7 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
    * @param item item with the properties to update.
    */
   public override partialUpdate(item: Partial<PictureItemType>): void {
+    this.applyRotation(item, false);
     const previousSrc = this.src;
 
     this.x1 = item.x1 ?? this.x1;
@@ -186,6 +195,7 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
    * @param item item with all the properties.
    */
   public override update(item: PictureItemType): void {
+    this.applyRotation(item, true);
     const previousSrc = this.src;
 
     this.x1 = item.x1;

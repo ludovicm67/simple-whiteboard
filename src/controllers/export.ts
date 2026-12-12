@@ -265,7 +265,7 @@ export class ExportController {
     let maxY = -Infinity;
 
     for (const item of this.host.getItems()) {
-      const box = item.getBoundingBox();
+      const box = item.getBounds();
       if (!box) {
         continue;
       }

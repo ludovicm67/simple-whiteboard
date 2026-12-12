@@ -42,6 +42,20 @@ export const MIN_RESIZE_SIZE = 4;
 export const RESIZE_HANDLE_HIT_SIZE = 18;
 
 /**
+ * How far above the selection box (in canvas pixels) the handle that turns
+ * the selection sits, and how close to it (in canvas pixels) the pointer
+ * grabs it.
+ */
+export const ROTATE_HANDLE_OFFSET = 24;
+export const ROTATE_HANDLE_HIT_RADIUS = 11;
+
+/** The name of the handle that turns the selection, when hovered. */
+export const ROTATE_HANDLE = "rotate";
+
+/** Turning with Shift held snaps to multiples of this angle, in degrees. */
+export const ROTATION_SNAP = 15;
+
+/**
  * Draw a rounded rectangle path on the given context.
  *
  * The path is only built, not painted: it is up to the caller to `fill()`

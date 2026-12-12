@@ -27,6 +27,8 @@ import {
   MoveUpRight,
   PencilLine,
   Redo2,
+  RotateCcw,
+  RotateCw,
   Scissors,
   Square,
   SquareDashedMousePointer,
@@ -56,6 +58,8 @@ const icons = {
   ClipboardPaste,
   CopyPlus,
   SquareDashedMousePointer,
+  RotateCcw,
+  RotateCw,
 
   // History
   Undo2,

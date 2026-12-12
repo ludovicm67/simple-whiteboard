@@ -46,6 +46,10 @@ test("gives each handle the cursor of its direction", () => {
   assert.equal(boxHandleCursor("w"), "ew-resize");
   assert.equal(boxHandleCursor("se"), "nwse-resize");
   assert.equal(boxHandleCursor("ne"), "nesw-resize");
+  // On a turned box, the cursor turns with the handle.
+  assert.equal(boxHandleCursor("n", 90), "ew-resize");
+  assert.equal(boxHandleCursor("e", 45), "nwse-resize");
+  assert.equal(boxHandleCursor("se", -45), "ew-resize");
 });
 
 test("moves the dragged sides and keeps the opposite ones", () => {

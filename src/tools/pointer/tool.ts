@@ -10,6 +10,10 @@ import {
   EDGE_HIT_TOLERANCE,
   MIN_RESIZE_SIZE,
   RESIZE_HANDLE_HIT_SIZE,
+  ROTATE_HANDLE,
+  ROTATE_HANDLE_HIT_RADIUS,
+  ROTATE_HANDLE_OFFSET,
+  ROTATION_SNAP,
 } from "../../lib/canvas";
 import {
   BOX_HANDLE_PREFIX,
@@ -27,8 +31,18 @@ import {
   groupBox,
   groupKeepsAspectRatio,
   isGroupResizable,
+  scaleTurnedBox,
+  showsRotateHandle,
 } from "../../lib/group";
-import { drawMarquee } from "../../render/selection";
+import { drawAngleLabel, drawMarquee } from "../../render/selection";
+import {
+  angleFrom,
+  normalizeDegrees,
+  resizeRotatedBox,
+  rotatePoint,
+  snapDegrees,
+} from "../../lib/rotation";
+import { distance } from "../../lib/geometry";
 import { boxContains } from "../../lib/hitTest";
 import type { DrawingContext, Point } from "../../lib/types";
 
@@ -39,7 +53,18 @@ enum PointerAction {
   DRAG = "drag",
   RESIZE = "resize",
   MARQUEE = "marquee",
+  ROTATE = "rotate",
 }
+
+/** The outline of a turning arrow, drawn white under black to show on anything. */
+const ROTATE_ICON_PATHS = "<path d='M20 12a8 8 0 1 1-2.34-5.66'/><path d='M20 4v5h-5'/>";
+
+/** The cursor over the handle that turns the selection. */
+const ROTATE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'>" +
+    `<g stroke='white' stroke-width='4'>${ROTATE_ICON_PATHS}</g>` +
+    `<g stroke='black' stroke-width='2'>${ROTATE_ICON_PATHS}</g></svg>`
+)}") 12 12, grab`;
 
 /** The accent colour, when the whiteboard's token cannot be read. */
 const DEFAULT_ACCENT = "#135aa0";
@@ -86,7 +111,23 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
   // A resize with the selection box: the handle being dragged, and the box
   // and pointer position the drag started from.
   private boxHandle: BoxHandle | null = null;
-  private resizeStart: { box: Box; x: number; y: number } | null = null;
+  private resizeStart: {
+    box: Box;
+    x: number;
+    y: number;
+    rotation: number;
+  } | null = null;
+
+  // A turn of the selection with its handle: the point it turns around, the
+  // direction of the pointer from it when the drag started, how much has
+  // been turned so far, and (for a single item) its rotation at the start.
+  private turn: {
+    pivot: Point;
+    startAngle: number;
+    applied: number;
+    ids: string[];
+    startRotation: number | null;
+  } | null = null;
 
   // Whether Shift is held: it keeps the proportions while resizing, and adds
   // to (or takes from) the selection when clicking or drawing a marquee.
@@ -97,7 +138,8 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
 
   // A resize of several selected items with the box around them: the box of
   // each item when the drag started, mapped along with the group's box.
-  private groupStart: { id: string; box: Box }[] | null = null;
+  private groupStart: { id: string; box: Box; rotation: number }[] | null =
+    null;
 
   // The selection rectangle being drawn: where it started and where the
   // pointer is, and what was selected before (kept when Shift is held).
@@ -146,12 +188,13 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
     }
 
     const selected = whiteboard.getSelectedItem();
-    if (
-      selected &&
-      !selected.getSelectionPath() &&
-      boxContains(selected.getBoundingBox(), x, y, BOX_PADDING / zoom)
-    ) {
-      return selected;
+    if (selected && !selected.getSelectionPath()) {
+      const local = selected.toLocal(x, y);
+      if (
+        boxContains(selected.getBoundingBox(), local.x, local.y, BOX_PADDING / zoom)
+      ) {
+        return selected;
+      }
     }
     return null;
   }
@@ -175,13 +218,45 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       return null;
     }
     const zoom = this.getSimpleWhiteboardInstance().getCoordsContext().getZoom();
+    // In the item's own frame: its handles turn with it.
+    const local = item.toLocal(x, y);
     return boxHandleAt(
       padBox(box, BOX_PADDING / zoom),
-      x,
-      y,
+      local.x,
+      local.y,
       RESIZE_HANDLE_HIT_SIZE / zoom,
       EDGE_HIT_TOLERANCE / zoom
     );
+  }
+
+  /**
+   * The point the selection turns around, when the pointer is on the handle
+   * that turns it: above the middle of the selection box (of the item, in
+   * its own frame, or of the group).
+   */
+  private rotateHandleUnder(
+    items: WhiteboardItem<WhiteboardItemType>[],
+    x: number,
+    y: number
+  ): Point | null {
+    if (!showsRotateHandle(items)) {
+      return null;
+    }
+    const single = items.length === 1 ? items[0] : null;
+    const box = single ? single.getBoundingBox() : groupBox(items);
+    if (!box) {
+      return null;
+    }
+    const zoom = this.getSimpleWhiteboardInstance().getCoordsContext().getZoom();
+    const local = single ? single.toLocal(x, y) : { x, y };
+    const handle = {
+      x: box.x + box.width / 2,
+      y: box.y - (BOX_PADDING + ROTATE_HANDLE_OFFSET) / zoom,
+    };
+    if (distance(local, handle) > ROTATE_HANDLE_HIT_RADIUS / zoom) {
+      return null;
+    }
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   }
 
   /**
@@ -259,6 +334,13 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
     // is what a click would grab. Highlight it and show which way it resizes,
     // so the handles feel grabbable before being pressed.
     const selectedItems = whiteboard.getSelectedItems();
+    if (this.rotateHandleUnder(selectedItems, whiteboardX, whiteboardY)) {
+      whiteboard.setHoveredResizeHandle(ROTATE_HANDLE);
+      whiteboard.setHoveredItemId(null);
+      this.setCursor(ROTATE_CURSOR);
+      return;
+    }
+
     const groupHandle = this.groupHandleUnder(
       selectedItems,
       whiteboardX,
@@ -276,7 +358,7 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
     if (boxHandle) {
       whiteboard.setHoveredResizeHandle(BOX_HANDLE_PREFIX + boxHandle);
       whiteboard.setHoveredItemId(null);
-      this.setCursor(boxHandleCursor(boxHandle));
+      this.setCursor(boxHandleCursor(boxHandle, selectedItem!.getRotation()));
       return;
     }
 
@@ -286,8 +368,7 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       !selectedItem.resizesAsBox()
         ? this.resizeHandleMatch(
             selectedItem.getResizeHandles(),
-            whiteboardX,
-            whiteboardY
+            selectedItem.toLocal(whiteboardX, whiteboardY)
           )
         : null;
     whiteboard.setHoveredResizeHandle(handle ? handle.name : null);
@@ -335,6 +416,12 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       y
     );
 
+    if (this.action === PointerAction.ROTATE && this.turn) {
+      this.coords = { x: whiteboardX, y: whiteboardY };
+      this.turnTo(this.coords);
+      return;
+    }
+
     if (this.action === PointerAction.MARQUEE && this.marquee) {
       this.marquee.end = { x: whiteboardX, y: whiteboardY };
       this.selectInMarquee();
@@ -366,9 +453,10 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       // where the drag started so nothing drifts.
       const { box, x: startX, y: startY } = this.resizeStart;
       const items = this.groupStart
-        .map(({ id, box: itemBox }) => ({
+        .map(({ id, box: itemBox, rotation }) => ({
           item: whiteboard.getItemById(id),
           itemBox,
+          rotation,
         }))
         .filter(({ item }) => item !== null);
       const newBox = resizeBox(
@@ -383,8 +471,12 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
           minSize: MIN_RESIZE_SIZE / coordsContext.getZoom(),
         }
       );
-      items.forEach(({ item, itemBox }) => {
-        const partialUpdate = item!.resizeToBox(mapBox(itemBox, box, newBox));
+      items.forEach(({ item, itemBox, rotation }) => {
+        const partialUpdate = item!.resizeToBox(
+          rotation === 0
+            ? mapBox(itemBox, box, newBox)
+            : scaleTurnedBox(itemBox, box, newBox)
+        );
         if (partialUpdate !== null) {
           whiteboard.partialItemUpdateById(item!.getId(), partialUpdate);
         }
@@ -403,18 +495,21 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
         return;
       }
       // From where the drag started, so the box never drifts from the pointer.
-      const { box, x: startX, y: startY } = this.resizeStart;
-      const newBox = resizeBox(
-        box,
-        this.boxHandle,
-        whiteboardX - startX,
-        whiteboardY - startY,
-        {
-          keepAspect: item.keepsAspectRatio() || this.shiftKey,
-          minSize: MIN_RESIZE_SIZE / coordsContext.getZoom(),
-        }
+      // A turned item is resized in its own frame, so the pointer's move is
+      // turned back into it, and the resized box is put back in place.
+      const { box, x: startX, y: startY, rotation } = this.resizeStart;
+      const delta = rotatePoint(
+        { x: whiteboardX - startX, y: whiteboardY - startY },
+        { x: 0, y: 0 },
+        -rotation
       );
-      const partialUpdate = item.resizeToBox(newBox);
+      const newBox = resizeBox(box, this.boxHandle, delta.x, delta.y, {
+        keepAspect: item.keepsAspectRatio() || this.shiftKey,
+        minSize: MIN_RESIZE_SIZE / coordsContext.getZoom(),
+      });
+      const partialUpdate = item.resizeToBox(
+        rotation === 0 ? newBox : resizeRotatedBox(box, newBox, rotation)
+      );
       if (partialUpdate !== null) {
         whiteboard.partialItemUpdateById(this.clickedItemId, partialUpdate);
       }
@@ -456,8 +551,7 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
    */
   private resizeHandleMatch(
     resizeHandles: ResizeHandle[],
-    x: number,
-    y: number
+    { x, y }: Point
   ): ResizeHandle | null {
     const whiteboard = this.getSimpleWhiteboardInstance();
     const zoom = whiteboard.getCoordsContext().getZoom();
@@ -488,8 +582,24 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
 
     this.action = PointerAction.SELECT;
 
-    // A handle of the box around several selected items resizes them all.
+    // The handle above the selection turns it.
     const selectedItems = whiteboard.getSelectedItems();
+    const pivot = this.rotateHandleUnder(selectedItems, whiteboardX, whiteboardY);
+    if (pivot) {
+      this.action = PointerAction.ROTATE;
+      this.coords = point;
+      this.turn = {
+        pivot,
+        startAngle: angleFrom(pivot, point),
+        applied: 0,
+        ids: selectedItems.map((item) => item.getId()),
+        startRotation:
+          selectedItems.length === 1 ? selectedItems[0].getRotation() : null,
+      };
+      return;
+    }
+
+    // A handle of the box around several selected items resizes them all.
     const groupHandle = this.groupHandleUnder(
       selectedItems,
       whiteboardX,
@@ -499,10 +609,12 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
     if (groupHandle && startGroupBox) {
       this.action = PointerAction.RESIZE;
       this.boxHandle = groupHandle;
-      this.resizeStart = { box: startGroupBox, ...point };
+      this.resizeStart = { box: startGroupBox, ...point, rotation: 0 };
       this.groupStart = selectedItems.flatMap((item) => {
         const box = item.getBoundingBox();
-        return box ? [{ id: item.getId(), box }] : [];
+        return box
+          ? [{ id: item.getId(), box, rotation: item.getRotation() }]
+          : [];
       });
       return;
     }
@@ -519,7 +631,11 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       this.action = PointerAction.RESIZE;
       this.clickedItemId = currentSelectedItem.getId();
       this.boxHandle = boxHandle;
-      this.resizeStart = { box: startBox, ...point };
+      this.resizeStart = {
+        box: startBox,
+        ...point,
+        rotation: currentSelectedItem.getRotation(),
+      };
       return;
     }
 
@@ -531,8 +647,7 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       const resizeHandles = currentSelectedItem.getResizeHandles();
       const resizeHandle = this.resizeHandleMatch(
         resizeHandles,
-        whiteboardX,
-        whiteboardY
+        currentSelectedItem.toLocal(whiteboardX, whiteboardY)
       );
       if (resizeHandle) {
         this.action = PointerAction.RESIZE;
@@ -588,6 +703,59 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
     }
   }
 
+  /**
+   * Turn the selection so that the pointer keeps the direction it had from
+   * the pivot when the drag started. With Shift, a single item snaps to round
+   * angles, and a group turns by round angles.
+   */
+  private turnTo(point: Point): void {
+    const turn = this.turn;
+    if (!turn) {
+      return;
+    }
+    const whiteboard = this.getSimpleWhiteboardInstance();
+    let total = angleFrom(turn.pivot, point) - turn.startAngle;
+    if (this.shiftKey) {
+      total =
+        turn.startRotation === null
+          ? snapDegrees(total, ROTATION_SNAP)
+          : snapDegrees(turn.startRotation + total, ROTATION_SNAP) -
+            turn.startRotation;
+    }
+    const delta = total - turn.applied;
+    if (delta === 0) {
+      return;
+    }
+    turn.applied = total;
+    turn.ids.forEach((id) => {
+      const update = whiteboard
+        .getItemById(id)
+        ?.rotateOperation(delta, turn.pivot);
+      if (update) {
+        whiteboard.partialItemUpdateById(id, update);
+      }
+    });
+  }
+
+  /** The angle shown next to the pointer while turning, e.g. "45°". */
+  private turnLabel(): string | null {
+    const turn = this.turn;
+    if (!turn) {
+      return null;
+    }
+    const degrees =
+      turn.startRotation === null
+        ? turn.applied
+        : normalizeDegrees(turn.startRotation + turn.applied);
+    // Show a turn of a group the short way round, e.g. -30° rather than 330°.
+    const shown =
+      turn.startRotation === null
+        ? ((((degrees + 180) % 360) + 360) % 360) - 180
+        : degrees;
+    // `|| 0` turns a rounded -0 into 0.
+    return `${Math.round(shown) || 0}°`;
+  }
+
   private startDrag(ids: string[], point: Point): void {
     this.action = PointerAction.DRAG;
     this.dragIds = ids;
@@ -612,7 +780,8 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
     const inside = whiteboard
       .getItems()
       .filter((item) => {
-        const box = item.getBoundingBox();
+        // As drawn: a turned item by its turned shape.
+        const box = item.getBounds();
         return box !== null && containsBox(area, box);
       })
       .map((item) => item.getId());
@@ -624,6 +793,7 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
     this.clickedItemId = null;
     this.dragIds = [];
     this.groupStart = null;
+    this.turn = null;
     this.marquee = null;
     this.boxHandle = null;
     this.resizeStart = null;
@@ -636,6 +806,16 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
   }
 
   public override drawOverlay(context: DrawingContext): void {
+    const label = this.turnLabel();
+    if (label && this.coords) {
+      const style = getComputedStyle(context.canvas.canvas);
+      const at = context.coords.convertToCanvas(this.coords.x, this.coords.y);
+      drawAngleLabel(context.canvas, label, at, {
+        background: style.getPropertyValue("--sw-tooltip").trim() || "#1f2937",
+        text: style.getPropertyValue("--sw-tooltip-text").trim() || "#ffffff",
+      });
+      return;
+    }
     if (!this.marquee) {
       return;
     }

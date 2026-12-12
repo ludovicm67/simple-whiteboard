@@ -100,21 +100,28 @@ export const boxHandleAt = (
   return null;
 };
 
-/** The CSS cursor that says which way a handle resizes. */
-export const boxHandleCursor = (handle: BoxHandle): string => {
-  switch (handle) {
-    case "n":
-    case "s":
-      return "ns-resize";
-    case "e":
-    case "w":
-      return "ew-resize";
-    case "nw":
-    case "se":
-      return "nwse-resize";
-    default:
-      return "nesw-resize";
-  }
+/** The direction each handle points to from the middle of the box, in degrees. */
+const HANDLE_ANGLES: Record<BoxHandle, number> = {
+  e: 0,
+  se: 45,
+  s: 90,
+  sw: 135,
+  w: 180,
+  nw: 225,
+  n: 270,
+  ne: 315,
+};
+
+/**
+ * The CSS cursor that says which way a handle resizes, on a box turned by
+ * \`rotation\` degrees.
+ */
+export const boxHandleCursor = (handle: BoxHandle, rotation = 0): string => {
+  // The direction the handle points to, from the middle of the box, turned
+  // with it, then the resize cursor closest to it (each covers both ways).
+  const angle = HANDLE_ANGLES[handle] + rotation;
+  const step = ((Math.round(angle / 45) % 4) + 4) % 4;
+  return ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"][step];
 };
 
 /**

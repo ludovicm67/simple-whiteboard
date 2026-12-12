@@ -32,11 +32,13 @@ export const topmostItemAt = (
 ): Item | null => {
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
-    // The box, widened by the tolerance, rules most items out cheaply.
-    if (
-      boxContains(item.getBoundingBox(), x, y, tolerance) &&
-      item.isHitAt(x, y, tolerance)
-    ) {
+    // The box, widened by the tolerance, rules most items out cheaply. The
+    // shape itself is tested in the item's own (unrotated) frame.
+    if (!boxContains(item.getBounds(), x, y, tolerance)) {
+      continue;
+    }
+    const local = item.toLocal(x, y);
+    if (item.isHitAt(local.x, local.y, tolerance)) {
       return item;
     }
   }
