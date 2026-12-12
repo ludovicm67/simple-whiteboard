@@ -18,8 +18,9 @@ export interface DrawingContext {
   /**
    * The colour to draw in place of an item's colour, on the dark theme.
    * Absent on the light theme and for exports, which keep the items' own
-   * colours. Use `themeColor()` and `drawRough()` from `lib/canvas` rather than
-   * calling it directly.
+   * colours. A custom item passes each colour it draws with through it when
+   * it is set (`context.color?.(color) ?? color`), for strokes, fills and text
+   * alike, and keeps its own data unchanged.
    */
   color?: (color: string) => string;
 }

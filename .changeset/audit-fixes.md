@@ -1,5 +1,5 @@
 ---
-"@ludovicm67/simple-whiteboard": patch
+"@ludovicm67/simple-whiteboard": minor
 ---
 
 Fixes from the pre-release reviews:
@@ -25,5 +25,10 @@ Fixes from the pre-release reviews:
 - A picture that finishes loading during a drag waits for the drag to end,
   instead of joining its undo step and switching tools.
 - A cancelled touch (a system gesture, palm rejection) ends the gesture.
-- The board's text is marked with its locale (`lang`), so screen readers read
-  it in the right language.
+
+Breaking: rectangles, circles, lines and arrows now keep only the Rough.js
+options the board checks: colours, stroke width, fill style, roughness,
+bowing, hachure, curve, dash and zigzag settings, `seed` and the
+`disableMultiStroke` flags. Other options set from code or by a peer (such as
+`strokeLineDash`), which used to be kept, are dropped when the item is
+created or updated, so they are no longer drawn, exported or sent on.

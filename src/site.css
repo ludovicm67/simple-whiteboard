@@ -689,6 +689,12 @@ a:hover {
   color: var(--muted);
 }
 
+/* A link under a section's content, centred. */
+.section-more {
+  margin-top: 36px;
+  text-align: center;
+}
+
 /* -------------------------------------------------------------- feature grid */
 
 .features {
@@ -1217,9 +1223,22 @@ td code,
   padding: 1px 6px;
   border-radius: 5px;
 }
+/* A key to press, drawn as a keycap. */
+kbd {
+  font-family: var(--mono);
+  font-size: 0.8em;
+  color: var(--ink);
+  background-color: var(--surface-muted);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  padding: 0 5px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
 /* Underlined so they are distinguishable without relying on color alone. */
 .docs-main p a,
 .docs-main li a,
+.docs-main td a,
 .notfound p a,
 .board-caption a,
 .footer-brand p a {

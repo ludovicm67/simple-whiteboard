@@ -64,6 +64,23 @@ export class I18nContext {
     return translate(key, params);
   }
 
+  /**
+   * The name of a tool, which is also the name of its items: its
+   * `tool-tooltip-<name>` translation, or the name itself, capitalized, for a
+   * custom tool without one.
+   *
+   * @param name The tool's name (an item's type).
+   * @returns The name to show and announce.
+   */
+  public toolLabel(name: string): string {
+    const key = `tool-tooltip-${name}`;
+    const label = this.t(key);
+    if (!label || label === key) {
+      return name.charAt(0).toLocaleUpperCase() + name.slice(1);
+    }
+    return label;
+  }
+
   public async setLocale(lng: string): Promise<TFunction> {
     return this.instance.changeLanguage(lng);
   }

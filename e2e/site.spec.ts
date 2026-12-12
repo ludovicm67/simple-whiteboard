@@ -9,8 +9,9 @@ test.describe("landing page (index.html)", () => {
     await expect(page).toHaveTitle(/Simple Whiteboard/);
     await expect(page.locator("h1")).toContainText("whiteboard");
     await expect(page.locator(".stat-num").first()).toBeVisible();
-    // The 12 feature cards.
-    await expect(page.locator(".feature")).toHaveCount(12);
+    // The 12 feature cards, and the 6 accessibility ones.
+    await expect(page.locator("#features .feature")).toHaveCount(12);
+    await expect(page.locator("#accessibility .feature")).toHaveCount(6);
     expect(errors).toEqual([]);
   });
 

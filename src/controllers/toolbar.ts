@@ -95,17 +95,9 @@ export class ToolbarController implements ReactiveController {
     toolbar.classList.toggle("tools--more", hidden);
   }
 
-  /**
-   * Resolve the tooltip label for a tool, falling back to a capitalized version
-   * of the tool name when no translation is available.
-   */
+  /** The tooltip label of a tool (see `I18nContext.toolLabel()`). */
   private label(toolName: string): string {
-    const key = `tool-tooltip-${toolName}`;
-    const label = this.board.getI18nContext().t(key);
-    if (!label || label === key) {
-      return toolName.charAt(0).toLocaleUpperCase() + toolName.slice(1);
-    }
-    return label;
+    return this.board.getI18nContext().toolLabel(toolName);
   }
 
   /**
