@@ -1,0 +1,16 @@
+{
+  // Type-checks what runs in Node rather than in the browser: the unit tests,
+  // the Playwright specs and the build/test configs. `tsconfig.json` stays
+  // limited to `src` because unplugin-dts generates the declarations from it.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": [
+    "test",
+    "e2e",
+    "vite.config.ts",
+    "playwright.config.ts",
+    "src/vite-env.d.ts"
+  ]
+}

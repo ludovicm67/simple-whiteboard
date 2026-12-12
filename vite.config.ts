@@ -1,7 +1,6 @@
 import { execSync } from "node:child_process";
 import { defineConfig, type Plugin, type UserConfig } from "vite";
 import dts from "unplugin-dts/vite";
-import { createHtmlPlugin } from "vite-plugin-html";
 
 /** Public origin the site is deployed to (used by the sitemap). */
 const SITE_URL = "https://simple-whiteboard.ludovicm67.fr";
@@ -87,12 +86,9 @@ export default defineConfig(({ mode, command }): UserConfig => {
   // (`dist/`) only ever contains the library, never the HTML.
   if (mode === "site") {
     return {
-      plugins: [
-        createHtmlPlugin({
-          minify: true,
-        }),
-        sitemap(true),
-      ],
+      // The HTML is served as written (GitHub Pages compresses it); the JS and
+      // CSS it references are minified by Vite.
+      plugins: [sitemap(true)],
       build: {
         outDir: "dist-site",
         emptyOutDir: true,

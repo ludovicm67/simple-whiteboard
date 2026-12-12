@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { openApp, worldToClient, expect } from "./helpers";
+import { openApp, expect } from "./helpers";
 
 const zoom = (page: import("@playwright/test").Page) =>
   page.evaluate(() =>

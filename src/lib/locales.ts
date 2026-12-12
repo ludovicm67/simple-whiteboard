@@ -1,11 +1,12 @@
 import i18next, { i18n, TFunction } from "i18next";
 
-const locales = import.meta.glob("../../locales/*.json", { eager: true });
-
-const getLocaleContent = async (locale: string): Promise<any> => {
-  const match = locales[`../../locales/${locale}.json`] as { default: any };
-  return match?.default;
-};
+// One file per distinct translation. Regional variants that read exactly like
+// their base language (fr-FR, en-US, pt-BR, …) have no file of their own:
+// i18next falls back from `fr-FR` to `fr` (then to `en`) by itself.
+const locales = import.meta.glob<{ default: Record<string, unknown> }>(
+  "../../locales/*.json",
+  { eager: true }
+);
 
 export class I18nContext {
   private instance: i18n;
@@ -31,40 +32,10 @@ export class I18nContext {
   }
 
   public async init(): Promise<void> {
-    await Promise.all(
-      [
-        "cs-CZ",
-        "cs",
-        "de-DE",
-        "de",
-        "en-US",
-        "en",
-        "es-AR",
-        "es-CL",
-        "es-CO",
-        "es-ES",
-        "es-MX",
-        "es-PE",
-        "es",
-        "fr-FR",
-        "fr",
-        "it-IT",
-        "it",
-        "pl-PL",
-        "pl",
-        "pt-BR",
-        "pt-PT",
-        "pt",
-        "tr-TR",
-        "tr",
-      ].map(async (locale) => {
-        this.instance.addResourceBundle(
-          locale,
-          "translation",
-          await getLocaleContent(locale)
-        );
-      })
-    );
+    for (const [path, content] of Object.entries(locales)) {
+      const locale = path.slice(path.lastIndexOf("/") + 1, -".json".length);
+      this.instance.addResourceBundle(locale, "translation", content.default);
+    }
   }
 
   /**

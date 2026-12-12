@@ -55,4 +55,15 @@ export {
   ElementLib,
   ItemLib,
 };
+// Types that custom tools and items use in their signatures, available from
+// the package root (the `exports` map keeps `dist/` internals private).
+export type {
+  BoundingRect,
+  DrawingContext,
+  Point,
+  ResizeHandle,
+  RoughCanvas,
+  RoughCanvasOptions,
+} from "./lib/types";
+export type { CoordsContext } from "./lib/coords";
 export default SimpleWhiteboard;
