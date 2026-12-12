@@ -115,6 +115,18 @@ export class SimpleWhiteboard extends LitElement {
 
   private canvas?: HTMLCanvasElement;
 
+  // Size of the drawing surface in CSS pixels, and how many device pixels each
+  // CSS pixel has. Everything is drawn in CSS pixels; the canvas backing store
+  // holds `viewWidth * pixelRatio` device pixels so it stays sharp on HiDPI.
+  private viewWidth = 0;
+  private viewHeight = 0;
+  private pixelRatio = 1;
+
+  // Follows the canvas size (window resizes, but also a container that grows
+  // or shrinks, or a board that starts hidden), and the screen's pixel ratio.
+  private resizeObserver?: ResizeObserver;
+  private pixelRatioQuery?: MediaQueryList;
+
   // Pointer input: mouse/touch/wheel/pan/pinch. See `controllers/input.ts`.
   private readonly input = new PointerInputController(this);
 
@@ -156,6 +168,10 @@ export class SimpleWhiteboard extends LitElement {
   // removed again on disconnect.
   private readonly onKeyDown = (e: KeyboardEvent) => this.handleKeyDown(e);
   private readonly onResize = () => this.handleResize();
+  private readonly onPixelRatioChange = () => {
+    this.handleResize();
+    this.watchPixelRatio();
+  };
   private readonly onVisibilityChange = () => this.handleVisibilityChange();
   private readonly onLanguageChanged = (lang: string) => {
     this.locale = lang;
@@ -185,6 +201,7 @@ export class SimpleWhiteboard extends LitElement {
       throw new Error("Canvas context not found");
     }
     this.handleResize();
+    this.observeSize();
 
     // Establish the initial history baseline (usually an empty board).
     this.history.reset();
@@ -206,17 +223,92 @@ export class SimpleWhiteboard extends LitElement {
     }
   }
 
+  /**
+   * Match the canvas backing store to its displayed size and the screen's
+   * pixel ratio, and keep the view centred.
+   */
   handleResize() {
     if (!this.canvas) {
       return;
     }
 
-    this.canvas.width = this.canvas.clientWidth;
-    this.canvas.height = this.canvas.clientHeight;
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+    const ratio = window.devicePixelRatio || 1;
+    const pixelWidth = Math.max(1, Math.round(width * ratio));
+    const pixelHeight = Math.max(1, Math.round(height * ratio));
+    // Assigning a size clears the canvas, so only do it when it changes.
+    const resized =
+      this.canvas.width !== pixelWidth || this.canvas.height !== pixelHeight;
+    if (resized) {
+      this.canvas.width = pixelWidth;
+      this.canvas.height = pixelHeight;
+    }
+    this.viewWidth = width;
+    this.viewHeight = height;
+    this.pixelRatio = ratio;
 
-    this.coordsContext.setOffset(this.canvas.width / 2, this.canvas.height / 2);
+    this.coordsContext.setOffset(width / 2, height / 2);
 
-    this.draw();
+    // A cleared canvas is redrawn right away: resize observers run after this
+    // frame's animation callbacks, so a scheduled redraw would leave it blank
+    // for a frame.
+    if (resized) {
+      this.flushDraw();
+    } else {
+      this.draw();
+    }
+  }
+
+  /**
+   * Start following the canvas size and the screen's pixel ratio.
+   */
+  private observeSize(): void {
+    if (!this.canvas) {
+      return;
+    }
+    if (!this.resizeObserver && typeof ResizeObserver !== "undefined") {
+      this.resizeObserver = new ResizeObserver(this.onResize);
+    }
+    this.resizeObserver?.observe(this.canvas);
+    this.watchPixelRatio();
+  }
+
+  /**
+   * Stop following the canvas size and the screen's pixel ratio.
+   */
+  private unobserveSize(): void {
+    this.resizeObserver?.disconnect();
+    this.pixelRatioQuery?.removeEventListener("change", this.onPixelRatioChange);
+    this.pixelRatioQuery = undefined;
+  }
+
+  /**
+   * Listen for the next change of the screen's pixel ratio (e.g. the window
+   * moved to another screen, or the page was zoomed). A media query only
+   * matches one ratio, so it is renewed after each change.
+   */
+  private watchPixelRatio(): void {
+    this.pixelRatioQuery?.removeEventListener("change", this.onPixelRatioChange);
+    this.pixelRatioQuery = window.matchMedia?.(
+      `(resolution: ${window.devicePixelRatio || 1}dppx)`
+    );
+    this.pixelRatioQuery?.addEventListener("change", this.onPixelRatioChange);
+  }
+
+  /**
+   * Size of the drawing surface, in CSS pixels. This is the coordinate space
+   * the canvas is drawn in (`getCanvasElement().width` is in device pixels).
+   */
+  public getViewSize(): { width: number; height: number } {
+    return { width: this.viewWidth, height: this.viewHeight };
+  }
+
+  /**
+   * How many device pixels the canvas has per CSS pixel.
+   */
+  public getPixelRatio(): number {
+    return this.pixelRatio;
   }
 
   handleVisibilityChange() {
@@ -547,8 +639,9 @@ export class SimpleWhiteboard extends LitElement {
     // from hijacking the host page's own undo/Delete, and keeps several boards
     // on one page independent.
     this.addEventListener("keydown", this.onKeyDown);
-    window.addEventListener("resize", this.onResize);
     document.addEventListener("visibilitychange", this.onVisibilityChange);
+    // Re-attached after being moved in the page: follow the size again.
+    this.observeSize();
     super.connectedCallback();
   }
 
@@ -558,7 +651,7 @@ export class SimpleWhiteboard extends LitElement {
     // Only remove our own listener: the i18next instance may be shared.
     i18n.off("languageChanged", this.onLanguageChanged);
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
-    window.removeEventListener("resize", this.onResize);
+    this.unobserveSize();
     this.removeEventListener("keydown", this.onKeyDown);
 
     // The input controller (a ReactiveController) ends any in-progress pan and
@@ -883,7 +976,7 @@ export class SimpleWhiteboard extends LitElement {
    */
   setZoom(zoom: number) {
     if (this.canvas) {
-      this.setZoomAtPoint(zoom, this.canvas.width / 2, this.canvas.height / 2);
+      this.setZoomAtPoint(zoom, this.viewWidth / 2, this.viewHeight / 2);
     } else {
       this.coordsContext.setZoom(clamp(zoom, 0.25, 4));
       this.draw();

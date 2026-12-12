@@ -8,6 +8,8 @@ import {
   ResizeHandle,
   RoughCanvasOptions,
 } from "../../lib/types";
+import type { Drawable } from "roughjs/bin/core";
+import { drawInWorld } from "../../lib/canvas";
 
 export const CIRCLE_ITEM_TYPE = "circle";
 
@@ -32,6 +34,13 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
   private y: number;
   private diameter: number;
   private options: RoughCanvasOptions;
+
+  /**
+   * The shape built by Rough.js in world coordinates, drawn on every frame
+   * under the current pan and zoom. Built on first draw, dropped whenever the
+   * item changes.
+   */
+  private drawable: Drawable | null = null;
 
   constructor(item: CircleItemType, id?: string) {
     super(item, id);
@@ -76,6 +85,7 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
    * @param item item with the properties to update.
    */
   public override partialUpdate(item: Partial<CircleItemType>): void {
+    this.drawable = null;
     this.x = item.x ?? this.x;
     this.y = item.y ?? this.y;
     this.diameter = item.diameter ?? this.diameter;
@@ -89,6 +99,7 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
    * @param item item with all the properties.
    */
   public override update(item: CircleItemType): void {
+    this.drawable = null;
     this.x = item.x;
     this.y = item.y;
     this.diameter = item.diameter;
@@ -101,25 +112,18 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
    * @param context The context to draw on.
    */
   public override draw(context: DrawingContext): void {
-    // Convert the coordinates to canvas coordinates
-    const { x, y } = context.coords.convertToCanvas(this.x, this.y);
-
-    // Handle zoom
-    const zoom = context.coords.getZoom();
-    const optionsOverride: RoughCanvasOptions = {};
-    let strokeWidth = 0;
-    if (this.options.strokeWidth) {
-      strokeWidth = this.options.strokeWidth;
-      optionsOverride.strokeWidth = strokeWidth * zoom;
+    if (!this.drawable) {
+      // Keep the stroke inside the bounding box.
+      const strokeWidth = this.options.strokeWidth || 0;
+      this.drawable = context.roughCanvas.generator.circle(
+        this.x,
+        this.y,
+        this.diameter - strokeWidth,
+        { hachureGap: 6, fillWeight: 1, ...this.options }
+      );
     }
-
-    // Draw the item on the canvas
-    context.roughCanvas.circle(x, y, (this.diameter - strokeWidth) * zoom, {
-      hachureGap: 6 * zoom,
-      fillWeight: 1 * zoom,
-      ...this.options,
-      ...optionsOverride,
-    });
+    const drawable = this.drawable;
+    drawInWorld(context, () => context.roughCanvas.draw(drawable));
   }
 
   /**
@@ -135,6 +139,7 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
    * @param options The new options.
    */
   public setOptions(options: RoughCanvasOptions): void {
+    this.drawable = null;
     this.options = options;
   }
 
@@ -142,6 +147,7 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
    * Update the item's options.
    */
   public updateOptions(options: Partial<RoughCanvasOptions>): void {
+    this.drawable = null;
     this.options = {
       ...this.options,
       ...options,

@@ -5,6 +5,7 @@ import {
   WhiteboardItemType,
 } from "../../lib/item";
 import { DrawingContext, ResizeHandle } from "../../lib/types";
+import { drawInWorld } from "../../lib/canvas";
 import { getSvgPathFromStroke } from "../../lib/svg";
 import { distance, distanceToSegment } from "../../lib/geometry";
 
@@ -35,6 +36,13 @@ export interface PenItemType extends WhiteboardItemType {
 export class PenItem extends WhiteboardItem<PenItemType> {
   private path: { x: number; y: number }[];
   private options: PenItemOptions;
+
+  /**
+   * The stroke outline in world coordinates, drawn on every frame under the
+   * current pan and zoom. Built on first draw, dropped whenever the item
+   * changes.
+   */
+  private outline: Path2D | null = null;
 
   constructor(item: PenItemType, id?: string) {
     super(item, id);
@@ -75,6 +83,7 @@ export class PenItem extends WhiteboardItem<PenItemType> {
    * @param item item with the properties to update.
    */
   public override partialUpdate(item: Partial<PenItemType>): void {
+    this.outline = null;
     this.path = item.path ?? this.path;
     this.options = item.options ?? this.options;
   }
@@ -86,6 +95,7 @@ export class PenItem extends WhiteboardItem<PenItemType> {
    * @param item item with all the properties.
    */
   public override update(item: PenItemType): void {
+    this.outline = null;
     this.path = item.path;
     this.options = item.options;
   }
@@ -96,31 +106,15 @@ export class PenItem extends WhiteboardItem<PenItemType> {
    * @param context The context to draw on.
    */
   public override draw(context: DrawingContext): void {
-    // Convert the coordinates to canvas coordinates
-    const path = this.path.map(({ x, y }) =>
-      context.coords.convertToCanvas(x, y)
-    );
-
-    // Handle zoom
-    const zoom = context.coords.getZoom();
-    const optionsOverride: Partial<PenItemOptions> = {};
-    if (this.options.size) {
-      optionsOverride.size = this.options.size * zoom;
+    if (!this.outline) {
+      const outlinePoints = getStroke(this.path, this.options);
+      this.outline = new Path2D(getSvgPathFromStroke(outlinePoints));
     }
-
-    // Generate a path from the points
-    const outlinePoints = getStroke(path, {
-      ...this.options,
-      ...optionsOverride,
+    const outline = this.outline;
+    drawInWorld(context, (canvas) => {
+      canvas.fillStyle = this.options.color;
+      canvas.fill(outline);
     });
-    const pathData = getSvgPathFromStroke(outlinePoints);
-    const path2D = new Path2D(pathData);
-
-    // Draw the path on the canvas
-    const prevFillStyle = context.canvas.fillStyle;
-    context.canvas.fillStyle = this.options.color;
-    context.canvas.fill(path2D);
-    context.canvas.fillStyle = prevFillStyle;
   }
 
   /**
@@ -136,6 +130,7 @@ export class PenItem extends WhiteboardItem<PenItemType> {
    * @param options The new options.
    */
   public setOptions(options: PenItemOptions): void {
+    this.outline = null;
     this.options = options;
   }
 
@@ -143,6 +138,7 @@ export class PenItem extends WhiteboardItem<PenItemType> {
    * Update the item's options.
    */
   public updateOptions(options: Partial<PenItemOptions>): void {
+    this.outline = null;
     this.options = {
       ...this.options,
       ...options,

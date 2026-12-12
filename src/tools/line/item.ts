@@ -8,6 +8,8 @@ import {
   ResizeHandle,
   RoughCanvasOptions,
 } from "../../lib/types";
+import type { Drawable } from "roughjs/bin/core";
+import { drawInWorld } from "../../lib/canvas";
 import { distanceToSegment } from "../../lib/geometry";
 
 export const LINE_ITEM_TYPE = "line";
@@ -35,6 +37,13 @@ export class LineItem extends WhiteboardItem<LineItemType> {
   private x2: number;
   private y2: number;
   private options: RoughCanvasOptions;
+
+  /**
+   * The shape built by Rough.js in world coordinates, drawn on every frame
+   * under the current pan and zoom. Built on first draw, dropped whenever the
+   * item changes.
+   */
+  private drawable: Drawable | null = null;
 
   constructor(item: LineItemType, id?: string) {
     super(item, id);
@@ -81,6 +90,7 @@ export class LineItem extends WhiteboardItem<LineItemType> {
    * @param item item with the properties to update.
    */
   public override partialUpdate(item: Partial<LineItemType>): void {
+    this.drawable = null;
     this.x1 = item.x1 ?? this.x1;
     this.y1 = item.y1 ?? this.y1;
     this.x2 = item.x2 ?? this.x2;
@@ -95,6 +105,7 @@ export class LineItem extends WhiteboardItem<LineItemType> {
    * @param item item with all the properties.
    */
   public override update(item: LineItemType): void {
+    this.drawable = null;
     this.x1 = item.x1;
     this.y1 = item.y1;
     this.x2 = item.x2;
@@ -108,22 +119,17 @@ export class LineItem extends WhiteboardItem<LineItemType> {
    * @param context The context to draw on.
    */
   public override draw(context: DrawingContext): void {
-    // Convert the coordinates to canvas coordinates
-    const { x: x1, y: y1 } = context.coords.convertToCanvas(this.x1, this.y1);
-    const { x: x2, y: y2 } = context.coords.convertToCanvas(this.x2, this.y2);
-
-    // Handle zoom
-    const zoom = context.coords.getZoom();
-    const optionsOverride: RoughCanvasOptions = {};
-    if (this.options.strokeWidth) {
-      optionsOverride.strokeWidth = this.options.strokeWidth * zoom;
+    if (!this.drawable) {
+      this.drawable = context.roughCanvas.generator.line(
+        this.x1,
+        this.y1,
+        this.x2,
+        this.y2,
+        this.options
+      );
     }
-
-    // Draw the item on the canvas
-    context.roughCanvas.line(x1, y1, x2, y2, {
-      ...this.options,
-      ...optionsOverride,
-    });
+    const drawable = this.drawable;
+    drawInWorld(context, () => context.roughCanvas.draw(drawable));
   }
 
   /**
@@ -139,6 +145,7 @@ export class LineItem extends WhiteboardItem<LineItemType> {
    * @param options The new options.
    */
   public setOptions(options: RoughCanvasOptions): void {
+    this.drawable = null;
     this.options = options;
   }
 
@@ -146,6 +153,7 @@ export class LineItem extends WhiteboardItem<LineItemType> {
    * Update the item's options.
    */
   public updateOptions(options: Partial<RoughCanvasOptions>): void {
+    this.drawable = null;
     this.options = {
       ...this.options,
       ...options,

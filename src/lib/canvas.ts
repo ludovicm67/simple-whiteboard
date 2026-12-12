@@ -4,6 +4,8 @@
  * (which lets you grab it) need to agree on.
  */
 
+import type { DrawingContext } from "./types";
+
 /** Size, in canvas pixels, of the square resize handles. */
 export const RESIZE_HANDLE_SIZE = 9;
 
@@ -42,4 +44,33 @@ export const roundedRectPath = (
   ctx.arcTo(x, y + height, x, y, r);
   ctx.arcTo(x, y, x + width, y, r);
   ctx.closePath();
+};
+
+/**
+ * Run `draw` with the canvas set up to draw in world coordinates: the current
+ * pan and zoom are applied as a transform, on top of the existing one (the
+ * renderer's pixel-ratio scale, for instance).
+ *
+ * Items use it to draw a shape built once in world coordinates and cached (a
+ * Rough.js drawable, a `Path2D`), instead of recomputing it in screen
+ * coordinates on every frame.
+ *
+ * @param context The drawing context.
+ * @param draw Draws in world coordinates.
+ */
+export const drawInWorld = (
+  context: DrawingContext,
+  draw: (canvas: CanvasRenderingContext2D) => void
+): void => {
+  const { canvas, coords } = context;
+  const origin = coords.convertToCanvas(0, 0);
+  const zoom = coords.getZoom();
+  canvas.save();
+  try {
+    canvas.translate(origin.x, origin.y);
+    canvas.scale(zoom, zoom);
+    draw(canvas);
+  } finally {
+    canvas.restore();
+  }
 };
