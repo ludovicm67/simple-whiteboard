@@ -6,20 +6,13 @@ import { StickyItem, STICKY_DATA } from "./item";
 
 import "../../components/colorSelect";
 import { validate } from "../../lib/validate";
+import { NOTE_COLORS } from "../../lib/palette";
 
 export const STICKY_TOOL_NAME = "sticky";
 
 // Default size of a freshly created note, in world units.
 const DEFAULT_SIZE = 180;
 
-// Preset paper colors.
-const NOTE_COLORS = [
-  "#ffe084",
-  "#ffc2d1",
-  "#b8f2c9",
-  "#a9d5ff",
-  "#ffd7a8",
-];
 
 interface StickyToolOptions {
   backgroundColor: string;

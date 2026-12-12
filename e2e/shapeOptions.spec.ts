@@ -38,7 +38,7 @@ for (const { tool, fill } of [
     // Nothing selected: the options for the next shape, without Delete.
     await setTool(page, tool);
     await expect(panel.getByRole("slider", { name: "Stroke width" })).toBeVisible();
-    await expect(stroke.getByRole("radio")).toHaveCount(5);
+    await expect(stroke.getByRole("radio")).toHaveCount(6);
     await expect(fillGroup).toHaveCount(fill ? 1 : 0);
     await expect(panel.getByRole("button", { name: "Delete" })).toHaveCount(0);
 
