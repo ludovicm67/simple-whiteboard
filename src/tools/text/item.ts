@@ -363,25 +363,56 @@ export class TextItem extends WhiteboardItem<TextItemType> {
     return this.content;
   }
 
-  /**
-   * Get the bounding box of the item.
-   *
-   * The lines are drawn on successive baselines, the first one at
-   * `y + fontSize`. The box is therefore derived from the real glyph extents
-   * around those baselines (when the browser reports them), so that tall
-   * accents and descenders — which grow with the font size — stay inside it.
-   */
-  public override getBoundingBox(): {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  } | null {
-    const lines = this.content.split("\n");
-    const { fontSize, fontFamily } = this.options;
-    const firstBaseline = this.y + fontSize;
-    const lastBaseline = this.y + lines.length * fontSize;
+  /** The text last measured, and its measurements. */
+  private measured: {
+    content: string;
+    fontSize: number;
+    fontFamily: string;
+    lines: number;
+    textWidth: number;
+    ascent: number;
+    descent: number;
+  } | null = null;
 
+  /**
+   * The extent of the text's lines, measured once and kept until the text or
+   * its font changes: the box is asked for on every frame and every pointer
+   * move.
+   */
+  private measure(): {
+    lines: number;
+    textWidth: number;
+    ascent: number;
+    descent: number;
+  } {
+    const { fontSize, fontFamily } = this.options;
+    const cached = this.measured;
+    if (
+      cached &&
+      cached.content === this.content &&
+      cached.fontSize === fontSize &&
+      cached.fontFamily === fontFamily
+    ) {
+      return cached;
+    }
+    this.measured = {
+      content: this.content,
+      fontSize,
+      fontFamily,
+      ...this.measureAt(fontSize),
+    };
+    return this.measured;
+  }
+
+  /** The extent of the text's lines at a font size, measured now. */
+  private measureAt(fontSize: number): {
+    lines: number;
+    textWidth: number;
+    ascent: number;
+    descent: number;
+  } {
+    const { fontFamily } = this.options;
+    const lines = this.content.split("\n");
     let textWidth = 0;
     let ascent = fontSize * FALLBACK_ASCENT_RATIO;
     let descent = fontSize * FALLBACK_DESCENT_RATIO;
@@ -408,6 +439,27 @@ export class TextItem extends WhiteboardItem<TextItemType> {
         0
       );
     }
+    return { lines: lines.length, textWidth, ascent, descent };
+  }
+
+  /**
+   * Get the bounding box of the item.
+   *
+   * The lines are drawn on successive baselines, the first one at
+   * `y + fontSize`. The box is therefore derived from the real glyph extents
+   * around those baselines (when the browser reports them), so that tall
+   * accents and descenders — which grow with the font size — stay inside it.
+   */
+  public override getBoundingBox(): {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null {
+    const { fontSize } = this.options;
+    const { lines, textWidth, ascent, descent } = this.measure();
+    const firstBaseline = this.y + fontSize;
+    const lastBaseline = this.y + lines * fontSize;
 
     const top = firstBaseline - ascent - PADDING_Y;
     const bottom = lastBaseline + descent + PADDING_Y;
@@ -448,8 +500,19 @@ export class TextItem extends WhiteboardItem<TextItemType> {
     }
     const scale = Math.max(0, box.height - 2 * PADDING_Y) / contentHeight;
     const fontSize = Math.min(1000, Math.max(1, this.options.fontSize * scale));
+    // The padding stays the same, so the text is not quite as wide as the box
+    // asked for: keep in place the side that did not move (resizing from the
+    // other one), or else the middle (resizing from the top or bottom).
+    const width = this.measureAt(fontSize).textWidth + 2 * PADDING_X;
+    const right = box.x + box.width;
+    const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+    const left = near(box.x, current.x)
+      ? box.x
+      : near(right, current.x + current.width)
+        ? right - width
+        : box.x + (box.width - width) / 2;
     return {
-      x: box.x + PADDING_X,
+      x: left + PADDING_X,
       y: box.y + PADDING_Y + (this.y - (current.y + PADDING_Y)) * scale,
       options: { ...this.options, fontSize },
     };

@@ -384,3 +384,25 @@ test("the text editors hold no more than an item may", async ({ page }) => {
   });
   expect(lengths).toEqual([100_000, 100_000]);
 });
+
+test("a picture too large to decode safely is shown as a placeholder", async ({
+  page,
+}) => {
+  const warnings: string[] = [];
+  page.on("console", (m) => m.type() === "warning" && warnings.push(m.text()));
+  await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    // The header of a 30,000 × 30,000 PNG: decoding it would take gigabytes.
+    const bytes = [
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13,
+      0x49, 0x48, 0x44, 0x52, 0, 0, 0x75, 0x30, 0, 0, 0x75, 0x30, 8, 6, 0, 0, 0,
+    ];
+    const src = `data:image/png;base64,${btoa(String.fromCharCode(...bytes))}`;
+    app.importItems([
+      { id: "big", type: "picture", data: { x1: 0, y1: 0, x2: 100, y2: 100, src } },
+    ]);
+  });
+  await expect
+    .poll(() => warnings.join("\n"))
+    .toMatch(/Picture big: not loaded, as it is too large \(30000 × 30000 pixels\)/);
+});
