@@ -6,7 +6,8 @@ import { TextItem, TextOptions, TEXT_DATA } from "./item";
 
 import "../../components/colorSelect";
 import { STROKE_COLORS } from "../../lib/palette";
-import { validate } from "../../lib/validate";
+import { validate, MAX_TEXT_LENGTH } from "../../lib/validate";
+import type { Point } from "../../lib/types";
 
 export const TEXT_TOOL_NAME = "text";
 
@@ -84,6 +85,50 @@ export class TextTool extends WhiteboardTool<TextItem> {
     this.lastSelectedItemId = item.getId();
     item.setEditing(true);
     whiteboard.requestUpdate();
+  }
+
+  /**
+   * Pasted text becomes a text item with the current options, centred where
+   * asked, and selected.
+   */
+  public override pasteText(text: string, at?: Point): boolean {
+    const content = text.replace(/\r\n?/g, "\n").slice(0, MAX_TEXT_LENGTH);
+    if (content.trim() === "") {
+      return false;
+    }
+    const whiteboard = this.getSimpleWhiteboardInstance();
+    const size = whiteboard.getViewSize();
+    const view = whiteboard
+      .getCoordsContext()
+      .getVisibleWorldRect(size.width, size.height);
+    const center = at ?? {
+      x: view.x + view.width / 2,
+      y: view.y + view.height / 2,
+    };
+
+    const item = this.newItem({
+      x: center.x,
+      y: center.y,
+      content,
+      options: { ...this.getCurrentOptions() },
+    });
+    // Moved so that its middle, once measured, is on the centre.
+    const box = item.getBoundingBox();
+    if (box) {
+      const update = item.relativeMoveOperation(
+        center.x - (box.x + box.width / 2),
+        center.y - (box.y + box.height / 2)
+      );
+      if (update) {
+        item.partialUpdate(update);
+      }
+    }
+    if (whiteboard.getCurrentTool() !== whiteboard.getDefaultToolName()) {
+      whiteboard.setCurrentTool(whiteboard.getDefaultToolName());
+    }
+    whiteboard.addItem(item);
+    whiteboard.setSelectedItemId(item.getId());
+    return true;
   }
 
   public getCurrentOptions(): TextOptions {

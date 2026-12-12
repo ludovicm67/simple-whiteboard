@@ -179,10 +179,14 @@ export class SimpleWhiteboard extends LitElement {
     isSelectingArea: () => this.exporter.isSelectingArea,
     cancelAreaExport: () => this.exporter.cancelAreaExport(),
     openContextMenu: () => this.contextMenu.openFromKeyboard(),
+    expectClipboardEvent: (kind) => this.clipboard.expect(kind),
   });
 
   // Copy, cut, paste and duplicate. See `controllers/clipboard.ts`.
-  private readonly clipboard = new ClipboardController(this);
+  private readonly clipboard = new ClipboardController(this, {
+    getTools: () => this.registeredTools,
+    announce: (message) => this.keyboard.announce(message),
+  });
 
   // The right-click menu. See `controllers/contextMenu.ts`.
   private readonly contextMenu = new ContextMenuController(this);
@@ -1041,7 +1045,9 @@ export class SimpleWhiteboard extends LitElement {
 
   /**
    * Copy the selected items, to paste them later on this board or another
-   * one on the page.
+   * one: on the page, and also in another tab when the browser lets the
+   * system clipboard be written to (in a secure context, during a user
+   * action).
    *
    * @returns How many items were copied.
    */
@@ -1059,16 +1065,39 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
-   * Whether there is something to paste.
+   * Whether there is something to paste with `paste()`: items copied on this
+   * page.
    */
   public canPaste(): boolean {
     return this.clipboard.canPaste();
   }
 
   /**
-   * Add a copy of what was copied or cut last, and select it. Centred on
-   * `at` (world coordinates) when given, otherwise placed a little away from
-   * the copied items, further at each paste.
+   * Whether `pasteFromClipboard()` may find something to paste: items copied
+   * on this page, or a system clipboard the browser lets the board read.
+   */
+  public canPasteFromClipboard(): boolean {
+    return this.clipboard.canPasteFromClipboard();
+  }
+
+  /**
+   * Paste what the system clipboard holds, as the context menu does: items
+   * copied from a board (in any tab), otherwise a picture, otherwise text,
+   * each to the first tool that takes it. The browser may ask for permission
+   * first; when it refuses, or cannot read the clipboard, this does what
+   * `paste()` does. Centred on `at` (world coordinates) when given.
+   *
+   * @param at Where to put what is pasted.
+   */
+  public pasteFromClipboard(at?: Point): Promise<void> {
+    return this.clipboard.pasteFromClipboard(at);
+  }
+
+  /**
+   * Add a copy of what was copied or cut last on this page, and select it.
+   * Centred on `at` (world coordinates) when given, otherwise placed a little
+   * away from the copied items, further at each paste (or in the middle of
+   * the view when that would be out of sight).
    *
    * @param at Where to put the pasted items.
    * @returns The ids of the new items.

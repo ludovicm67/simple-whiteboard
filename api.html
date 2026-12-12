@@ -374,10 +374,12 @@
             <table>
               <thead><tr><th>Method</th><th>Returns</th><th>Description</th></tr></thead>
               <tbody>
-                <tr><td><code>copySelection()</code></td><td><span class="badge">number</span></td><td>Copy the selected items, to paste them on this board or another one on the page. Returns how many were copied.</td></tr>
+                <tr><td><code>copySelection()</code></td><td><span class="badge">number</span></td><td>Copy the selected items, to paste them on this board or another one: on the page, and in another tab when the browser lets the system clipboard be written to. Returns how many were copied.</td></tr>
                 <tr><td><code>cutSelection()</code></td><td><span class="badge">number</span></td><td>Copy the selected items, then remove them as one undo step.</td></tr>
-                <tr><td><code>canPaste()</code></td><td><span class="badge">boolean</span></td><td>Whether there is something to paste.</td></tr>
-                <tr><td><code>paste(at?)</code></td><td><span class="badge">string[]</span></td><td>Add a copy of what was copied last and select it: centred on <code>at</code> (world coordinates) when given, otherwise a little further from the copied items at each paste. Returns the new ids.</td></tr>
+                <tr><td><code>canPaste()</code></td><td><span class="badge">boolean</span></td><td>Whether items copied on this page can be pasted with <code>paste()</code>.</td></tr>
+                <tr><td><code>paste(at?)</code></td><td><span class="badge">string[]</span></td><td>Add a copy of what was copied last on this page and select it: centred on <code>at</code> (world coordinates) when given, otherwise a little further from the copied items at each paste (or in the middle of the view when that is out of sight). Returns the new ids.</td></tr>
+                <tr><td><code>canPasteFromClipboard()</code></td><td><span class="badge">boolean</span></td><td>Whether <code>pasteFromClipboard()</code> may find something: items copied on this page, or a system clipboard the browser lets the board read.</td></tr>
+                <tr><td><code>pasteFromClipboard(at?)</code></td><td><span class="badge">Promise&lt;void&gt;</span></td><td>Paste what the system clipboard holds, as the context menu does: items copied from a board (in any tab), otherwise a picture, otherwise text. The browser may ask for permission first; when it refuses, does what <code>paste()</code> does.</td></tr>
                 <tr><td><code>duplicateSelection()</code></td><td><span class="badge">string[]</span></td><td>Add a copy of the selected items next to them, and select it. Leaves the clipboard alone.</td></tr>
                 <tr><td><code>canEditItem(id)</code></td><td><span class="badge">boolean</span></td><td>Whether the item’s content can be edited (a text, a sticky note).</td></tr>
                 <tr><td><code>editItem(id)</code></td><td><span class="badge">boolean</span></td><td>Select the item and open its editor, as a double-click does. Returns whether editing started.</td></tr>

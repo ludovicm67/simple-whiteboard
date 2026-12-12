@@ -14,6 +14,8 @@ export interface KeyboardBridge {
   cancelAreaExport(): void;
   /** Open the context menu next to the selection. */
   openContextMenu(): void;
+  /** A copy, cut or paste shortcut was pressed: its browser event follows. */
+  expectClipboardEvent(kind: "copy" | "cut" | "paste"): void;
 }
 
 /** Arrow keys and the direction they nudge (or pan) in. */
@@ -238,22 +240,18 @@ export class KeyboardController implements ReactiveController {
     const ids = board.getSelectedItemIds();
     const hasSelection = ids.length > 0;
 
+    // Copy, cut and paste are left to the browser, whose clipboard events
+    // reach the system clipboard: the clipboard controller handles them.
     if (key === "c" && hasSelection && !e.shiftKey) {
-      e.preventDefault();
-      board.copySelection();
-      this.announce(i18n.t("whiteboard-copied", { count: ids.length }));
+      this.bridge.expectClipboardEvent("copy");
       return true;
     }
     if (key === "x" && hasSelection && !e.shiftKey) {
-      e.preventDefault();
-      board.cutSelection();
-      this.announce(i18n.t("whiteboard-cut", { count: ids.length }));
+      this.bridge.expectClipboardEvent("cut");
       return true;
     }
-    if (key === "v" && board.canPaste() && !e.shiftKey) {
-      e.preventDefault();
-      const pasted = board.paste();
-      this.announce(i18n.t("whiteboard-pasted", { count: pasted.length }));
+    if (key === "v" && !e.shiftKey) {
+      this.bridge.expectClipboardEvent("paste");
       return true;
     }
     if (key === "d" && hasSelection && !e.shiftKey) {
@@ -329,7 +327,8 @@ export class KeyboardController implements ReactiveController {
    * Announce something in the live region. The text is re-set even when it does
    * not change (with a zero-width space) so repeated actions are still spoken.
    */
-  private announce(message: string): void {
+  /** Say something to assistive technology, through the live region. */
+  announce(message: string): void {
     this.statusText =
       this.statusText === message ? `${message}\u200b` : message;
     this.board.requestUpdate();

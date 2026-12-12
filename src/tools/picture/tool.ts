@@ -4,6 +4,7 @@ import { WhiteboardTool } from "../../lib/tool";
 import { getIconSvg } from "../../lib/icons";
 import { PictureItem, PICTURE_DATA } from "./item";
 import { validate } from "../../lib/validate";
+import type { Point } from "../../lib/types";
 
 export const PICTURE_TOOL_NAME = "picture";
 
@@ -86,8 +87,10 @@ export class PictureTool extends WhiteboardTool<PictureItem> {
    * single undo step.
    *
    * @param file The image file.
+   * @param at Where to centre the picture, in world coordinates; the middle
+   * of the visible part of the board when not given.
    */
-  public async insertPicture(file: File): Promise<void> {
+  public async insertPicture(file: File, at?: Point): Promise<void> {
     const whiteboard = this.getSimpleWhiteboardInstance();
     const canvas = whiteboard.getCanvasElement();
     if (!canvas) {
@@ -116,8 +119,12 @@ export class PictureTool extends WhiteboardTool<PictureItem> {
     );
     const width = resized.width * scale;
     const height = resized.height * scale;
-    const x1 = view.x + (view.width - width) / 2;
-    const y1 = view.y + (view.height - height) / 2;
+    const center = at ?? {
+      x: view.x + view.width / 2,
+      y: view.y + view.height / 2,
+    };
+    const x1 = center.x - width / 2;
+    const y1 = center.y - height / 2;
 
     const newItem = this.newItem({
       x1,
@@ -131,8 +138,18 @@ export class PictureTool extends WhiteboardTool<PictureItem> {
     whiteboard.setSelectedItemId(newItem.getId());
   }
 
+  /** A pasted picture (the first one, if there are several) is inserted. */
+  public override pasteFiles(files: File[], at?: Point): boolean {
+    const picture = files.find((file) => file.type.startsWith("image/"));
+    if (!picture) {
+      return false;
+    }
+    void this.insertPicture(picture, at);
+    return true;
+  }
+
   /**
-   * Set the maximum height of the image to be uploaded.
+   * Set the maximum width of the image to be uploaded.
    *
    * @param maxWidth Maximum width of the image to be uploaded.
    */
