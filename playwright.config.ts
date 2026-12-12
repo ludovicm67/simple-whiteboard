@@ -24,7 +24,11 @@ export default defineConfig({
     trace: "on-first-retry",
     viewport: { width: 1280, height: 800 },
   },
-  projects: [{ name: "chromium", use: { browserName: "chromium" } }],
+  projects: [
+    { name: "chromium", use: { browserName: "chromium" } },
+    { name: "firefox", use: { browserName: "firefox" } },
+    { name: "webkit", use: { browserName: "webkit" } },
+  ],
   webServer: {
     command: "npm run dev",
     url: "http://localhost:5173/app.html",

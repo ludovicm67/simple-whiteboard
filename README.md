@@ -104,8 +104,9 @@ There are two layers of tests: fast **unit tests** for the pure `lib`/controller
 modules (`npm test`), and **end-to-end tests** under `e2e/` that drive the real
 component in a browser — drawing, editing, undo/redo, export, the menu, i18n,
 cross-tab sync and the site pages (`npm run test:e2e`, which starts the dev
-server automatically). The first run needs the browser: `npx playwright install
-chromium`.
+server automatically). They run in Chromium, Firefox and WebKit; the first run
+needs the browsers (`npx playwright install chromium firefox webkit`), and
+`npm run test:e2e -- --project=chromium` runs a single one.
 
 The dev server serves three pages:
 

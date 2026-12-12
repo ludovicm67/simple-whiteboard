@@ -97,6 +97,18 @@ export async function selectedId(page: Page): Promise<string | null> {
   );
 }
 
+/**
+ * Press Tab to move focus to the next control. WebKit on macOS follows the
+ * system's keyboard-navigation setting and only tabs to text fields unless
+ * Option is held, so it gets Alt+Tab there; everywhere else this is plain Tab.
+ */
+export async function pressTab(page: Page): Promise<void> {
+  const browser = page.context().browser()?.browserType().name();
+  const key =
+    browser === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(key);
+}
+
 /** Assert the page produced no uncaught errors during the test. */
 export function trackErrors(page: Page): string[] {
   const errors: string[] = [];

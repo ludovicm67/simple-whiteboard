@@ -1,6 +1,6 @@
 import { test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { openApp, expect } from "./helpers";
+import { openApp, pressTab, expect } from "./helpers";
 
 /** WCAG 2.0 A + AA violations on whatever is currently rendered. */
 const violations = async (page: import("@playwright/test").Page) => {
@@ -93,7 +93,7 @@ test.describe("accessibility", () => {
 
   test("the site can be entered with a skip link", async ({ page }) => {
     await page.goto("/index.html");
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     expect(await focused(page)).toBe("Skip to content");
     await page.keyboard.press("Enter");
     expect(new URL(page.url()).hash).toBe("#main");
@@ -208,7 +208,7 @@ test.describe("accessibility", () => {
         .focus();
     });
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await page.keyboard.press("Enter");
     await expect(
       page.locator("simple-whiteboard-menu .menu-item").first()
@@ -223,7 +223,7 @@ test.describe("accessibility", () => {
         .focus();
     });
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await page.keyboard.press("Enter");
     expect(
       await page.evaluate(() =>
@@ -236,7 +236,7 @@ test.describe("accessibility", () => {
     await openApp(page);
     const stops: string[] = [];
     for (let i = 0; i < 25; i++) {
-      await page.keyboard.press("Tab");
+      await pressTab(page);
       stops.push(await focused(page));
     }
     // Reaching the page's own links proves focus leaves the component.

@@ -7,9 +7,20 @@ on:
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
+permissions:
+  contents: read
+
 jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yaml
+    permissions:
+      contents: read
+
   release:
     name: Release
+    # Never open the release PR or publish from a commit that fails CI.
+    needs: ci
     runs-on: ubuntu-latest
 
     permissions:
@@ -19,25 +30,24 @@ jobs:
 
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # This makes GitHub Actions fetch all Git history so that Changesets can generate changelogs with the correct commits
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "lts/*"
           cache: "npm"
 
+      # No install scripts: this job can publish, so no dependency code runs
+      # at install time. The package is built by `prepack` during publishing.
       - name: Install Dependencies
-        run: npm ci
-
-      - name: Run the build
-        run: npm run build
+        run: npm ci --ignore-scripts
 
       - name: Create release PR or publish to NPM
         id: changesets
-        uses: changesets/action@v2
+        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           publish-script: npm run release
           commit-message: "chore: release"
