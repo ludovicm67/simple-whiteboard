@@ -958,12 +958,14 @@ a:hover {
 }
 .cta .btn-primary {
   background-color: #fff;
-  color: var(--accent);
+  /* Fixed, not the accent tokens: those are resolved on <html>, so on the
+     dark theme they would be the light blue meant for dark backgrounds. */
+  color: #135aa0;
   box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.4);
 }
 .cta .btn-primary:hover {
   background-color: #f2f4f8;
-  color: var(--accent-hover);
+  color: #0f4881;
 }
 .cta .btn-secondary {
   background-color: transparent;
