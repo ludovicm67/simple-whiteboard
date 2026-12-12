@@ -9,11 +9,7 @@ import { validate, type Validator } from "./validate";
 
 import "../components/colorSelect";
 
-/** Stroke colours offered by the shape tools. */
-const STROKE_COLORS = ["#000000", "#ff1a40", "#29b312", "#135aa0", "#fc8653"];
-
-/** Fill colours offered by the shape tools that can be filled. */
-const FILL_COLORS = ["transparent", "#ff8dad", "#9bff8c", "#8fddff", "#ffc7a9"];
+import { FILL_COLORS, STROKE_COLORS } from "./palette";
 
 /** An item drawn with Rough.js options, as the shape tools create. */
 export type RoughShapeItem = WhiteboardItem<WhiteboardItemType> & {

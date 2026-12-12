@@ -5,6 +5,7 @@ import { getIconSvg } from "../../lib/icons";
 import { PenItem, PenItemOptions, PEN_DATA } from "./item";
 
 import "../../components/colorSelect";
+import { STROKE_COLORS } from "../../lib/palette";
 import { validate } from "../../lib/validate";
 
 export const PEN_TOOL_NAME = "pen";
@@ -124,7 +125,7 @@ export class PenTool extends WhiteboardTool<PenItem> {
         <p>${i18n.t("tool-options-color")}</p>
         ${this.renderColorSelect(
           i18n.t("tool-options-color"),
-          ["#000000", "#ff1a40", "#29b312", "#135aa0", "#fc8653"],
+          STROKE_COLORS,
           currentOptions.color || "#000000",
           (color) => {
             this.updateCurrentOptions({
@@ -164,7 +165,7 @@ export class PenTool extends WhiteboardTool<PenItem> {
       <p>${i18n.t("tool-options-color")}</p>
       ${this.renderColorSelect(
         i18n.t("tool-options-color"),
-        ["#000000", "#ff1a40", "#29b312", "#135aa0", "#fc8653"],
+        STROKE_COLORS,
         currentOptions.color || "#000000",
         (color) => {
           this.updateCurrentOptions({

@@ -1,5 +1,7 @@
 import { html, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import { styleMap } from "lit/directives/style-map.js";
+import { isHexColor } from "./palette";
 import { getIconSvg } from "./icons";
 import { SimpleWhiteboard } from "../simple-whiteboard";
 import {
@@ -121,11 +123,14 @@ export abstract class WhiteboardTool<
   }
 
   /**
-   * Render a labelled group of colour swatches.
+   * Render a labelled group of colour swatches, followed by a custom colour
+   * picker.
    *
    * The swatches are radio buttons, so they are announced as one named group
-   * ("Stroke: Red, selected, 2 of 5") and can be reached and chosen with the
-   * keyboard alone.
+   * ("Stroke: Red, selected, 2 of 6") and can be reached and chosen with the
+   * keyboard alone. The picker is a native colour input next to the group:
+   * while the colour in use is none of the presets, it shows that colour and
+   * is ringed as the current choice.
    *
    * @param label Name of the group, e.g. the "Stroke" or "Fill" heading.
    * @param colors The colours to offer.
@@ -138,17 +143,39 @@ export abstract class WhiteboardTool<
     currentColor: string,
     clickCallback: (color: string) => void
   ): TemplateResult {
-    return html`<div role="radiogroup" aria-label=${label}>
-      ${colors.map(
-        (color) => html`<color-select
-          color=${color}
-          .selected=${currentColor === color}
-          @color-click=${(e: CustomEvent) => {
-            clickCallback(e.detail.color);
-            this.getSimpleWhiteboardInstance().requestUpdate();
-          }}
-        ></color-select>`
-      )}
+    const whiteboard = this.getSimpleWhiteboardInstance();
+    const pick = (color: string) => {
+      clickCallback(color);
+      whiteboard.requestUpdate();
+    };
+    const current = currentColor.toLowerCase();
+    const isPreset = colors.some((color) => color.toLowerCase() === current);
+    // Only a hex colour is shown in the picker (a colour from a peer is any
+    // string, and a colour input only takes hex anyway).
+    const custom = !isPreset && isHexColor(current) ? current : null;
+    const customLabel = whiteboard
+      .getI18nContext()
+      .t("tool-options-custom-color");
+
+    return html`<div class="color-row">
+      <div role="radiogroup" aria-label=${label}>
+        ${colors.map(
+          (color) => html`<color-select
+            color=${color}
+            .selected=${current === color.toLowerCase()}
+            @color-click=${(e: CustomEvent) => pick(e.detail.color)}
+          ></color-select>`
+        )}
+      </div>
+      <input
+        type="color"
+        class=${custom ? "color-custom color-custom--active" : "color-custom"}
+        style=${styleMap(custom ? { "--custom-color": custom } : {})}
+        aria-label=${`${label}: ${customLabel}`}
+        title=${customLabel}
+        .value=${custom ?? "#000000"}
+        @input=${(e: Event) => pick((e.target as HTMLInputElement).value)}
+      />
     </div>`;
   }
 

@@ -264,7 +264,7 @@ export const styles = css`
     z-index: 1;
     top: 76px;
     left: 16px;
-    width: 224px;
+    width: 240px;
     padding: 14px 16px 16px;
     max-height: calc(100% - 160px);
     overflow-y: auto;
@@ -285,10 +285,82 @@ export const styles = css`
     margin-top: 16px;
   }
 
+  /* A row of colour swatches: the presets, then the custom colour picker. */
+  .color-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
   .tools-options [role="radiogroup"] {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+  }
+
+  /*
+   * The custom colour picker, drawn as one more swatch: a colour wheel until a
+   * custom colour is in use, then that colour, ringed like a chosen swatch.
+   * The input's own swatch is hidden so its background shows instead.
+   */
+  .color-custom {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    border-radius: 50%;
+    background: conic-gradient(
+      #ff1a40,
+      #fc8653,
+      #ffe084,
+      #29b312,
+      #8fddff,
+      #135aa0,
+      #8b3fd9,
+      #ff1a40
+    );
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14);
+    cursor: pointer;
+    transition:
+      box-shadow 0.15s ease,
+      transform 0.12s ease;
+  }
+
+  .color-custom::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+
+  /* Separate rules: a browser drops a whole rule naming a pseudo-element it
+     does not know. */
+  .color-custom::-webkit-color-swatch {
+    opacity: 0;
+  }
+
+  .color-custom::-moz-color-swatch {
+    opacity: 0;
+  }
+
+  .color-custom:hover {
+    transform: scale(1.1);
+  }
+
+  .color-custom--active {
+    background: var(--custom-color);
+    box-shadow:
+      inset 0 0 0 1px rgba(15, 23, 42, 0.14),
+      0 0 0 2px var(--sw-surface),
+      0 0 0 4px var(--sw-accent);
+  }
+
+  .color-custom:focus-visible {
+    outline: 2px solid var(--sw-accent);
+    outline-offset: 5px;
   }
 
   /* A slim range slider with a round thumb, following the accent colour. */

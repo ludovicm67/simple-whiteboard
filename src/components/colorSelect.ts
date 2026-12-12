@@ -13,17 +13,20 @@ const COLOR_NAMES: Record<string, string> = {
   "#29b312": "Green",
   "#135aa0": "Blue",
   "#fc8653": "Orange",
+  "#8b3fd9": "Violet",
   // Fill palette
   "#ff8dad": "Pink",
   "#9bff8c": "Light green",
   "#8fddff": "Light blue",
   "#ffc7a9": "Peach",
+  "#d3b8ff": "Lavender",
   // Sticky-note paper
   "#ffe084": "Yellow",
   "#ffc2d1": "Pink",
   "#b8f2c9": "Mint",
   "#a9d5ff": "Sky blue",
   "#ffd7a8": "Peach",
+  "#dccbff": "Lavender",
 };
 
 const colorName = (color: string): string =>
@@ -38,8 +41,8 @@ export class ColorSelect extends LitElement {
 
     button {
       display: inline-block;
-      width: 26px;
-      height: 26px;
+      width: 24px;
+      height: 24px;
       padding: 0;
       margin: 0;
       border: none;
