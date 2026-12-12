@@ -1,7 +1,7 @@
 import {
   ExportedWhiteboardItem,
   WhiteboardItem,
-  WhiteboardItemType,
+  RotatableItemType,
 } from "../../lib/item";
 import {
   BoundingRect,
@@ -13,6 +13,8 @@ import type { Drawable } from "roughjs/bin/core";
 import { drawInWorld, drawRough } from "../../lib/canvas";
 import { distance } from "../../lib/geometry";
 import {
+  optional,
+  angle,
   coordinate,
   MAX_COORDINATE,
   number,
@@ -28,6 +30,7 @@ export const CIRCLE_ITEM_TYPE = "circle";
  * board (an import, a peer's change) before it is built.
  */
 export const CIRCLE_DATA: Validator = object({
+  rotation: optional(angle),
   x: coordinate,
   y: coordinate,
   diameter: number(0, 2 * MAX_COORDINATE),
@@ -40,7 +43,7 @@ export const itemBuilder = (item: CircleItemType, id?: string) =>
 /**
  * Type for a circle item.
  */
-export interface CircleItemType extends WhiteboardItemType {
+export interface CircleItemType extends RotatableItemType {
   x: number;
   y: number;
   diameter: number;
@@ -81,6 +84,10 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
     return CIRCLE_ITEM_TYPE;
   }
 
+  public override canRotate(): boolean {
+    return true;
+  }
+
   /**
    * Export the circle item to a JSON object.
    *
@@ -91,6 +98,7 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
       id: this.getId(),
       type: this.getType(),
       data: {
+        ...this.rotationData(),
         x: this.x,
         y: this.y,
         diameter: this.diameter,
@@ -106,6 +114,7 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
    * @param item item with the properties to update.
    */
   public override partialUpdate(item: Partial<CircleItemType>): void {
+    this.applyRotation(item, false);
     this.drawable = null;
     this.x = item.x ?? this.x;
     this.y = item.y ?? this.y;
@@ -120,6 +129,7 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
    * @param item item with all the properties.
    */
   public override update(item: CircleItemType): void {
+    this.applyRotation(item, true);
     this.drawable = null;
     this.x = item.x;
     this.y = item.y;

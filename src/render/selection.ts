@@ -4,6 +4,8 @@ import type { Point } from "../lib/types";
 import {
   BOX_PADDING,
   RESIZE_HANDLE_SIZE,
+  ROTATE_HANDLE,
+  ROTATE_HANDLE_OFFSET,
   roundedRectPath,
 } from "../lib/canvas";
 import {
@@ -62,7 +64,12 @@ export interface SelectionOptions {
   handles?: boolean;
   /** Name of the handle under the pointer, highlighted. */
   hoveredHandle?: string | null;
+  /** Whether to draw the handle that turns the item (or the group). */
+  rotateHandle?: boolean;
 }
+
+/** The round handle that turns the selection, and its stem. */
+const ROTATE_HANDLE_RADIUS = 5;
 
 /**
  * Outline an item as selected (or hovered): a thin box with eight handles for
@@ -75,6 +82,33 @@ export const drawSelection = (
   coords: CoordsContext,
   colors: SelectionColors,
   options: SelectionOptions = {}
+): void => {
+  // A turned item is outlined in its own frame, turned like it.
+  const rotation = item.getRotation();
+  const bounds = rotation === 0 ? null : item.getBoundingBox();
+  if (!bounds) {
+    drawUnrotatedSelection(context, item, coords, colors, options);
+    return;
+  }
+  const center = coords.convertToCanvas(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2
+  );
+  context.save();
+  context.translate(center.x, center.y);
+  context.rotate((rotation * Math.PI) / 180);
+  context.translate(-center.x, -center.y);
+  drawUnrotatedSelection(context, item, coords, colors, options);
+  context.restore();
+};
+
+/** The selection of an item, in its own (unrotated) frame. */
+const drawUnrotatedSelection = (
+  context: CanvasRenderingContext2D,
+  item: WhiteboardItem<WhiteboardItemType>,
+  coords: CoordsContext,
+  colors: SelectionColors,
+  options: SelectionOptions
 ): void => {
   const path = item.getSelectionPath();
   if (path && path.length > 1) {
@@ -99,6 +133,9 @@ export const drawSelection = (
     return;
   }
   drawBoxOutline(context, box, colors, options);
+  if (options.rotateHandle) {
+    drawRotateHandle(context, box, colors, options.hoveredHandle === ROTATE_HANDLE);
+  }
   if (!options.handles) {
     return;
   }
@@ -142,9 +179,38 @@ export const drawGroupSelection = (
   }
   const box = screenBoxOf(bounds, coords);
   drawBoxOutline(context, box, colors, {});
+  if (options.rotateHandle) {
+    drawRotateHandle(context, box, colors, options.hoveredHandle === ROTATE_HANDLE);
+  }
   if (options.handles) {
     drawBoxHandles(context, box, colors, options.hoveredHandle ?? null);
   }
+};
+
+/**
+ * The handle that turns the selection: a round handle above the middle of
+ * the box's top side, joined to it by a short stem.
+ */
+const drawRotateHandle = (
+  context: CanvasRenderingContext2D,
+  box: Box,
+  colors: SelectionColors,
+  hovered: boolean
+): void => {
+  const x = box.x + box.width / 2;
+  const y = box.y - ROTATE_HANDLE_OFFSET;
+  context.save();
+  context.strokeStyle = colors.accent;
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(x, box.y);
+  context.lineTo(x, y + ROTATE_HANDLE_RADIUS);
+  context.stroke();
+  context.restore();
+  const radius = ROTATE_HANDLE_RADIUS + (hovered ? HANDLE_HOVER_GROWTH / 2 : 0);
+  context.beginPath();
+  context.arc(x, y, radius, 0, Math.PI * 2);
+  paintHandle(context, colors, hovered);
 };
 
 /**
@@ -340,5 +406,31 @@ export const drawMarquee = (
   context.strokeStyle = accent;
   context.lineWidth = 1;
   context.strokeRect(left, top, width, height);
+  context.restore();
+};
+
+/**
+ * A small label next to the pointer, e.g. the angle while turning the
+ * selection: a rounded pill in the tooltip colours.
+ */
+export const drawAngleLabel = (
+  context: CanvasRenderingContext2D,
+  label: string,
+  at: { x: number; y: number },
+  colors: { background: string; text: string }
+): void => {
+  context.save();
+  context.font = "12px system-ui, sans-serif";
+  const width = Math.ceil(context.measureText(label).width) + 12;
+  const height = 20;
+  const x = Math.round(at.x + 14);
+  const y = Math.round(at.y + 14);
+  roundedRectPath(context, x, y, width, height, height / 2);
+  context.fillStyle = colors.background;
+  context.fill();
+  context.fillStyle = colors.text;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(label, x + width / 2, y + height / 2 + 0.5);
   context.restore();
 };

@@ -22,6 +22,10 @@ This allows the whiteboard to be easily embedded in any web application regardle
   - Sticky note
   - Picture
 - Move the canvas using the Move tool, the middle mouse button, or scrolling
+- Select several items with a selection rectangle or `Shift`+click, then move,
+  resize, turn, duplicate or delete them together
+- Turn items with the handle above the selection (`Shift` snaps to 15°)
+- Right-click menu, copy / cut / paste and duplicate
 - Reorder items in the stacking order (bring forward / send backward / to front / to back)
 - Erase items by dragging the Eraser over them
 - Clear the canvas
@@ -94,6 +98,22 @@ whiteboard.getSelectedItems(); // the items, in stacking order
 
 `getSelectedItemId()` and `getSelectedItem()` only return something when
 exactly one item is selected.
+
+### Rotation
+
+Drag the round handle above the selection to turn it: a single item turns
+around its centre, several items around the middle of their group. Hold
+`Shift` to snap to steps of 15°. The context menu also turns the selection by
+a quarter, either way.
+
+A turned item keeps its angle in its data, in degrees clockwise, as
+`rotation` (left out when it is not turned). Lines and arrows turn by moving
+their ends instead. From code:
+
+```js
+whiteboard.rotateItems(["a", "b"], 90); // as one undo step
+whiteboard.getItemById("a").getRotation(); // 90
+```
 
 ### Context menu and shortcuts
 

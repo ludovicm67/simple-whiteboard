@@ -2,7 +2,7 @@ import getStroke from "perfect-freehand";
 import {
   ExportedWhiteboardItem,
   WhiteboardItem,
-  WhiteboardItemType,
+  RotatableItemType,
 } from "../../lib/item";
 import { BoundingRect, DrawingContext, ResizeHandle } from "../../lib/types";
 import { mapPoint, padBox } from "../../lib/selectionBox";
@@ -10,6 +10,7 @@ import { drawInWorld, themeColor } from "../../lib/canvas";
 import { getSvgPathFromStroke } from "../../lib/svg";
 import { distance, distanceToSegment } from "../../lib/geometry";
 import {
+  angle,
   arrayOf,
   MAX_POINTS,
   number,
@@ -27,6 +28,7 @@ export const PEN_ITEM_TYPE = "pen";
  * board (an import, a peer's change) before it is built.
  */
 export const PEN_DATA: Validator = object({
+  rotation: optional(angle),
   path: arrayOf(point, MAX_POINTS),
   options: object({
     color: optional(string()),
@@ -51,7 +53,7 @@ export interface PenItemOptions {
 /**
  * Type for a pen item.
  */
-export interface PenItemType extends WhiteboardItemType {
+export interface PenItemType extends RotatableItemType {
   path: { x: number; y: number }[];
   options: PenItemOptions;
 }
@@ -110,6 +112,10 @@ export class PenItem extends WhiteboardItem<PenItemType> {
     return PEN_ITEM_TYPE;
   }
 
+  public override canRotate(): boolean {
+    return true;
+  }
+
   /**
    * Export the pen item to a JSON object.
    *
@@ -120,6 +126,7 @@ export class PenItem extends WhiteboardItem<PenItemType> {
       id: this.getId(),
       type: this.getType(),
       data: {
+        ...this.rotationData(),
         path: this.path,
         options: this.options,
       },
@@ -133,6 +140,7 @@ export class PenItem extends WhiteboardItem<PenItemType> {
    * @param item item with the properties to update.
    */
   public override partialUpdate(item: Partial<PenItemType>): void {
+    this.applyRotation(item, false);
     this.outline = null;
     this.path = item.path ?? this.path;
     this.options = item.options ?? this.options;
@@ -145,6 +153,7 @@ export class PenItem extends WhiteboardItem<PenItemType> {
    * @param item item with all the properties.
    */
   public override update(item: PenItemType): void {
+    this.applyRotation(item, true);
     this.outline = null;
     this.path = item.path;
     this.options = item.options;

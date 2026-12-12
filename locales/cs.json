@@ -9,6 +9,8 @@
   "context-menu-copy": "Kopírovat",
   "context-menu-paste": "Vložit",
   "context-menu-duplicate": "Duplikovat",
+  "context-menu-rotate-left": "Otočit doleva",
+  "context-menu-rotate-right": "Otočit doprava",
   "context-menu-select-all": "Vybrat vše",
   "footer-zoom": "Přiblížení",
   "history-redo": "Znovu",

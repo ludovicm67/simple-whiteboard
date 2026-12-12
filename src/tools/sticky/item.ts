@@ -1,7 +1,7 @@
 import {
   ExportedWhiteboardItem,
   WhiteboardItem,
-  WhiteboardItemType,
+  RotatableItemType,
 } from "../../lib/item";
 import { BoundingRect, DrawingContext, ResizeHandle } from "../../lib/types";
 import { fitPointsToBox } from "../../lib/selectionBox";
@@ -9,6 +9,7 @@ import { SimpleWhiteboard } from "../../simple-whiteboard";
 import { findParentWhiteboard } from "../../lib/dom";
 import { roundedRectPath } from "../../lib/canvas";
 import {
+  angle,
   coordinate,
   MAX_TEXT_LENGTH,
   number,
@@ -30,6 +31,7 @@ const LINE_HEIGHT_FACTOR = 1.3;
  * board (an import, a peer's change) before it is built.
  */
 export const STICKY_DATA: Validator = object({
+  rotation: optional(angle),
   x1: coordinate,
   y1: coordinate,
   x2: coordinate,
@@ -46,7 +48,7 @@ export const itemBuilder = (item: StickyItemType, id?: string) =>
 /**
  * Type for a sticky-note item.
  */
-export interface StickyItemType extends WhiteboardItemType {
+export interface StickyItemType extends RotatableItemType {
   x1: number;
   y1: number;
   x2: number;
@@ -122,11 +124,16 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
     return STICKY_ITEM_TYPE;
   }
 
+  public override canRotate(): boolean {
+    return true;
+  }
+
   public override export(): ExportedWhiteboardItem<StickyItemType> {
     return {
       id: this.getId(),
       type: this.getType(),
       data: {
+        ...this.rotationData(),
         x1: this.x1,
         y1: this.y1,
         x2: this.x2,
@@ -140,6 +147,7 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
   }
 
   public override partialUpdate(item: Partial<StickyItemType>): void {
+    this.applyRotation(item, false);
     this.x1 = item.x1 ?? this.x1;
     this.y1 = item.y1 ?? this.y1;
     this.x2 = item.x2 ?? this.x2;
@@ -151,6 +159,7 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
   }
 
   public override update(item: StickyItemType): void {
+    this.applyRotation(item, true);
     this.x1 = item.x1;
     this.y1 = item.y1;
     this.x2 = item.x2;
@@ -259,6 +268,9 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
     textarea.style.top = `${y + padding}px`;
     textarea.style.width = `${Math.max(0, width - 2 * padding)}px`;
     textarea.style.height = `${Math.max(0, height - 2 * padding)}px`;
+    // Turned like the note, around its centre (which is the editor's too).
+    textarea.style.transformOrigin = "center";
+    textarea.style.transform = this.rotation ? `rotate(${this.rotation}deg)` : "";
     textarea.style.boxSizing = "border-box";
     textarea.style.margin = "0";
     textarea.style.padding = "0";

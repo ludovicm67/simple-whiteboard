@@ -12,7 +12,7 @@ import {
   drawSelection,
   type SelectionColors,
 } from "../render/selection";
-import { isGroupResizable } from "../lib/group";
+import { isGroupResizable, showsRotateHandle } from "../lib/group";
 import { toDarkColor } from "../lib/theme";
 
 /** Fill of an idle resize handle, when `--sw-surface` cannot be resolved. */
@@ -242,11 +242,13 @@ export class CanvasRenderer {
       drawSelection(context, selectedItem, coords, colors, {
         handles: selectedItem.isResizable(),
         hoveredHandle,
+        rotateHandle: showsRotateHandle(selectedItems),
       });
     } else if (selectedItems.length > 1) {
       drawGroupSelection(context, selectedItems, coords, colors, {
         handles: isGroupResizable(selectedItems),
         hoveredHandle,
+        rotateHandle: showsRotateHandle(selectedItems),
       });
     }
 

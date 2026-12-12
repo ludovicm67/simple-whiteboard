@@ -9,6 +9,8 @@
   "context-menu-copy": "Copia",
   "context-menu-paste": "Incolla",
   "context-menu-duplicate": "Duplica",
+  "context-menu-rotate-left": "Ruota a sinistra",
+  "context-menu-rotate-right": "Ruota a destra",
   "context-menu-select-all": "Seleziona tutto",
   "footer-zoom": "Zoom",
   "history-redo": "Ripeti",

@@ -84,7 +84,11 @@ export class EraserTool extends WhiteboardTool<EraserItem> {
     // Collect first, then remove: removing mutates the items array.
     const hitItems = whiteboard
       .getItems()
-      .filter((item) => item.isHitByEraser(x, y, radius));
+      .filter((item) => {
+        // In the item's own frame, for turned items.
+        const local = item.toLocal(x, y);
+        return item.isHitByEraser(local.x, local.y, radius);
+      });
 
     for (const item of hitItems) {
       whiteboard.removeItemById(item.getId(), true);

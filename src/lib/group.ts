@@ -1,5 +1,5 @@
 import type { WhiteboardItem, WhiteboardItemType } from "./item";
-import { unionBox, type Box } from "./selectionBox";
+import { mapPoint, unionBox, type Box } from "./selectionBox";
 
 type Item = WhiteboardItem<WhiteboardItemType>;
 
@@ -7,7 +7,7 @@ type Item = WhiteboardItem<WhiteboardItemType>;
  * The box around several items: the selection box of a group.
  */
 export const groupBox = (items: Item[]): Box | null =>
-  unionBox(items.map((item) => item.getBoundingBox()));
+  unionBox(items.map((item) => item.getBounds()));
 
 /**
  * Whether a group of items can be resized with its box: every item has to be
@@ -19,7 +19,47 @@ export const isGroupResizable = (items: Item[]): boolean =>
 
 /**
  * Whether resizing the group keeps its proportions, which it does as soon as
- * one of its items keeps its own (a circle stays round in the group too).
+ * one of its items keeps its own (a circle stays round in the group too), or
+ * is turned: stretching a turned box along the board's axes would skew it.
  */
 export const groupKeepsAspectRatio = (items: Item[]): boolean =>
-  items.some((item) => item.keepsAspectRatio());
+  items.some((item) => item.keepsAspectRatio() || item.getRotation() !== 0);
+
+/**
+ * Whether the selection gets a handle to turn it: a single item that can
+ * turn (but not a line or an arrow, which its end handles already turn), or
+ * several items that can all turn.
+ */
+export const showsRotateHandle = (items: Item[]): boolean => {
+  if (items.length === 1) {
+    const [item] = items;
+    return (
+      item.canRotate() &&
+      !item.getSelectionPath() &&
+      item.getBoundingBox() !== null
+    );
+  }
+  return items.length > 1 && items.every((item) => item.canRotate());
+};
+
+/**
+ * The box of a turned item when the group it belongs to is scaled from
+ * `from` to `to` (keeping its proportions): its centre follows the group, and
+ * its size scales by as much, in its own frame.
+ */
+export const scaleTurnedBox = (itemBox: Box, from: Box, to: Box): Box => {
+  const scale =
+    from.width > 0
+      ? to.width / from.width
+      : from.height > 0
+        ? to.height / from.height
+        : 1;
+  const center = mapPoint(
+    { x: itemBox.x + itemBox.width / 2, y: itemBox.y + itemBox.height / 2 },
+    from,
+    to
+  );
+  const width = itemBox.width * scale;
+  const height = itemBox.height * scale;
+  return { x: center.x - width / 2, y: center.y - height / 2, width, height };
+};

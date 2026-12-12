@@ -3,11 +3,12 @@ import type { RoughGenerator } from "roughjs/bin/generator";
 import {
   ExportedWhiteboardItem,
   WhiteboardItem,
-  WhiteboardItemType,
+  RotatableItemType,
 } from "./item";
 import { drawInWorld, drawRough } from "./canvas";
 import { distanceToSegment } from "./geometry";
 import { fitPointsToBox, mapPoint } from "./selectionBox";
+import { rotatePoint } from "./rotation";
 import type {
   BoundingRect,
   DrawingContext,
@@ -16,6 +17,8 @@ import type {
   RoughCanvasOptions,
 } from "./types";
 import {
+  optional,
+  angle,
   coordinate,
   object,
   roughOptions,
@@ -32,7 +35,7 @@ import {
  */
 const MIN_SEGMENT_EXTENT = 0.01;
 
-export interface TwoPointItemType extends WhiteboardItemType {
+export interface TwoPointItemType extends RotatableItemType {
   x1: number;
   y1: number;
   x2: number;
@@ -42,6 +45,7 @@ export interface TwoPointItemType extends WhiteboardItemType {
 
 /** The shape of a two-point item's data, checked for items from outside. */
 export const TWO_POINT_DATA: Validator = object({
+  rotation: optional(angle),
   x1: coordinate,
   y1: coordinate,
   x2: coordinate,
@@ -87,11 +91,16 @@ export abstract class TwoPointItem<
    */
   protected abstract buildDrawables(generator: RoughGenerator): Drawable[];
 
+  public override canRotate(): boolean {
+    return true;
+  }
+
   public override export(): ExportedWhiteboardItem<T> {
     return {
       id: this.getId(),
       type: this.getType(),
       data: {
+        ...this.rotationData(),
         x1: this.x1,
         y1: this.y1,
         x2: this.x2,
@@ -105,6 +114,7 @@ export abstract class TwoPointItem<
    * Update the properties that are passed in, keeping the others.
    */
   public override partialUpdate(item: Partial<T>): void {
+    this.applyRotation(item, false);
     this.drawables = null;
     this.x1 = item.x1 ?? this.x1;
     this.y1 = item.y1 ?? this.y1;
@@ -117,6 +127,7 @@ export abstract class TwoPointItem<
    * Replace every property with the ones passed in.
    */
   public override update(item: T): void {
+    this.applyRotation(item, true);
     this.drawables = null;
     this.x1 = item.x1;
     this.y1 = item.y1;
@@ -211,6 +222,23 @@ export abstract class TwoPointItem<
       { x1: this.x1, y1: this.y1, x2: this.x2, y2: this.y2 },
       box
     ) as Partial<T>;
+  }
+
+  /**
+   * Lines and arrows turn by moving their two ends around the pivot: they
+   * stay plain segments, with no rotation of their own. Rectangles (resized
+   * with their box) turn as a whole, like the other items.
+   */
+  public override rotateOperation(
+    degrees: number,
+    pivot: Point
+  ): Partial<T> | null {
+    if (this.resizesAsBox() || this.rotation !== 0) {
+      return super.rotateOperation(degrees, pivot);
+    }
+    const p1 = rotatePoint({ x: this.x1, y: this.y1 }, pivot, degrees);
+    const p2 = rotatePoint({ x: this.x2, y: this.y2 }, pivot, degrees);
+    return { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y } as Partial<T>;
   }
 
   public override canResizeToBox(): boolean {

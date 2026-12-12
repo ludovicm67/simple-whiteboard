@@ -1,13 +1,14 @@
 import {
   ExportedWhiteboardItem,
   WhiteboardItem,
-  WhiteboardItemType,
+  RotatableItemType,
 } from "../../lib/item";
 import { BoundingRect, DrawingContext } from "../../lib/types";
 import { themeColor } from "../../lib/canvas";
 import { SimpleWhiteboard } from "../../simple-whiteboard";
 import { findParentWhiteboard } from "../../lib/dom";
 import {
+  angle,
   coordinate,
   MAX_TEXT_LENGTH,
   number,
@@ -42,6 +43,7 @@ const FALLBACK_DESCENT_RATIO = 0.25;
  * board (an import, a peer's change) before it is built.
  */
 export const TEXT_DATA: Validator = object({
+  rotation: optional(angle),
   x: coordinate,
   y: coordinate,
   content: string(MAX_TEXT_LENGTH),
@@ -67,7 +69,7 @@ export type TextOptions = {
 /**
  * Type for a text item.
  */
-export interface TextItemType extends WhiteboardItemType {
+export interface TextItemType extends RotatableItemType {
   x: number;
   y: number;
   content: string;
@@ -112,6 +114,10 @@ export class TextItem extends WhiteboardItem<TextItemType> {
     return TEXT_ITEM_TYPE;
   }
 
+  public override canRotate(): boolean {
+    return true;
+  }
+
   /**
    * Export the text item to a JSON object.
    *
@@ -122,6 +128,7 @@ export class TextItem extends WhiteboardItem<TextItemType> {
       id: this.getId(),
       type: this.getType(),
       data: {
+        ...this.rotationData(),
         x: this.x,
         y: this.y,
         content: this.content,
@@ -137,6 +144,7 @@ export class TextItem extends WhiteboardItem<TextItemType> {
    * @param item item with the properties to update.
    */
   public override partialUpdate(item: Partial<TextItemType>): void {
+    this.applyRotation(item, false);
     this.x = item.x ?? this.x;
     this.y = item.y ?? this.y;
     this.content = item.content ?? this.content;
@@ -150,6 +158,7 @@ export class TextItem extends WhiteboardItem<TextItemType> {
    * @param item item with all the properties.
    */
   public override update(item: TextItemType): void {
+    this.applyRotation(item, true);
     this.x = item.x;
     this.y = item.y;
     this.content = item.content;
@@ -250,6 +259,16 @@ export class TextItem extends WhiteboardItem<TextItemType> {
       textareaElement.style.position = "absolute";
       textareaElement.style.left = `${x}px`;
       textareaElement.style.top = `${y}px`;
+      // Turned like the text, around the centre of its box.
+      const box = this.getBoundingBox();
+      textareaElement.style.transformOrigin = box
+        ? `${(box.x + box.width / 2 - this.x) * zoom}px ${
+            (box.y + box.height / 2 - this.y) * zoom
+          }px`
+        : "0 0";
+      textareaElement.style.transform = this.rotation
+        ? `rotate(${this.rotation}deg)`
+        : "";
       textareaElement.style.outline = "none";
       textareaElement.style.resize = "none";
       textareaElement.style.margin = "0";

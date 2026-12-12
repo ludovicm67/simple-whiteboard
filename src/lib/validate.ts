@@ -179,3 +179,6 @@ export const validate = (
   validator: Validator,
   path = "data"
 ): string | null => validator(value, path);
+
+/** An angle in degrees (any number of turns, either way). */
+export const angle: Validator = number(-MAX_COORDINATE, MAX_COORDINATE);

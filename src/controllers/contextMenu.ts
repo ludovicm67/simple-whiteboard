@@ -218,13 +218,17 @@ export class ContextMenuController implements ReactiveController {
     }
     if (!item) {
       // Inside the box drawn around the selection: it is what was clicked.
+      // A single item's box is in its own (maybe turned) frame.
+      const margin = BOX_PADDING / board.getCoordsContext().getZoom();
+      const single = selected.length === 1 ? selected[0] : null;
+      const local = single ? single.toLocal(world.x, world.y) : world;
       const box =
-        selected.length > 1 ||
-        (selected.length === 1 && !selected[0].getSelectionPath())
+        selected.length > 1
           ? groupBox(selected)
-          : null;
-      const zoom = board.getCoordsContext().getZoom();
-      if (!box || !boxContains(box, world.x, world.y, BOX_PADDING / zoom)) {
+          : single && !single.getSelectionPath()
+            ? single.getBoundingBox()
+            : null;
+      if (!box || !boxContains(box, local.x, local.y, margin)) {
         board.setSelectedItemId(null);
       }
       return;
@@ -322,6 +326,23 @@ export class ContextMenuController implements ReactiveController {
         shortcut: { key: "D", mod: true },
         run: () => board.duplicateSelection(),
       },
+      ...(selected.every((item) => item.canRotate())
+        ? [
+            null,
+            {
+              id: "rotate-left",
+              label: i18n.t("context-menu-rotate-left"),
+              icon: "RotateCcw",
+              run: () => board.rotateItems(ids, -90),
+            },
+            {
+              id: "rotate-right",
+              label: i18n.t("context-menu-rotate-right"),
+              icon: "RotateCw",
+              run: () => board.rotateItems(ids, 90),
+            },
+          ]
+        : []),
       null,
       arrange("front", "tool-options-bring-to-front", "ArrowUpToLine", {
         key: "]",

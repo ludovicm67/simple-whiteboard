@@ -9,6 +9,8 @@
   "context-menu-copy": "Kopiuj",
   "context-menu-paste": "Wklej",
   "context-menu-duplicate": "Duplikuj",
+  "context-menu-rotate-left": "Obróć w lewo",
+  "context-menu-rotate-right": "Obróć w prawo",
   "context-menu-select-all": "Zaznacz wszystko",
   "footer-zoom": "Powiększenie",
   "history-redo": "Ponów",

@@ -29,6 +29,7 @@ import { renderToolsOptions } from "./render/toolOptions";
 import { ItemStore, type ItemInput } from "./controllers/items";
 import { arrangeOrder, type Placement } from "./lib/arrange";
 import { topmostItemAt } from "./lib/hitTest";
+import { groupBox } from "./lib/group";
 import { ClipboardController } from "./controllers/clipboard";
 import { ContextMenuController } from "./controllers/contextMenu";
 import { HIT_TOLERANCE } from "./lib/canvas";
@@ -289,7 +290,7 @@ export class SimpleWhiteboard extends LitElement {
   getBoundingRect(
     item: WhiteboardItem<WhiteboardItemType>,
   ): { x: number; y: number; width: number; height: number } | null {
-    return item.getBoundingBox();
+    return item.getBounds();
   }
 
   drawItemBox(
@@ -1216,6 +1217,38 @@ export class SimpleWhiteboard extends LitElement {
       return;
     }
     this.applyItemsOrder(arranged, sendEvent);
+  }
+
+  /**
+   * Turn items together around the middle of the box around them (an item
+   * alone turns around its own centre), as one undo step. Items that cannot
+   * turn are left as they are.
+   *
+   * @param itemIds The IDs of the items to turn.
+   * @param degrees How much to turn them, clockwise.
+   * @param sendEvent Whether to send an event for each change.
+   */
+  public rotateItems(
+    itemIds: string[],
+    degrees: number,
+    sendEvent = true,
+  ): void {
+    const items = itemIds
+      .map((id) => this.getItemById(id))
+      .filter((item) => item !== null);
+    const box = groupBox(items);
+    if (!box || degrees === 0) {
+      return;
+    }
+    const pivot = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    this.batch(() => {
+      items.forEach((item) => {
+        const update = item.rotateOperation(degrees, pivot);
+        if (update) {
+          this.partialItemUpdateById(item.getId(), update, sendEvent);
+        }
+      });
+    });
   }
 
   /**

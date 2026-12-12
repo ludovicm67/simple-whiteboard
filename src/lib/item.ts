@@ -1,11 +1,29 @@
 import { v4 as uuidv4 } from "uuid";
 import { BoundingRect, DrawingContext, Point, ResizeHandle } from "./types";
 import { circleIntersectsRect, rectsIntersect, type Rect } from "./geometry";
+import {
+  boxCenter,
+  normalizeDegrees,
+  rotatedBounds,
+  rotatePoint,
+  toLocalPoint,
+} from "./rotation";
 
 /**
  * Interface for the type of a whiteboard item.
  */
 export interface WhiteboardItemType {}
+
+/**
+ * The data of an item that can be turned.
+ */
+export interface RotatableItemType extends WhiteboardItemType {
+  /**
+   * How much the item is turned around the centre of its box, in degrees
+   * (clockwise on screen). Left out when it is not turned.
+   */
+  rotation?: number;
+}
 
 /**
  * Interface for the exported whiteboard item.
@@ -56,8 +74,17 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
 {
   private id: string;
 
-  constructor(_item: WhiteboardItemType, id?: string) {
+  /**
+   * How much the item is turned around the centre of its box, in degrees.
+   * Its geometry (box, hit tests, resize) stays in its unrotated frame: the
+   * board draws it turned, and brings points into that frame with
+   * `toLocal()`.
+   */
+  protected rotation = 0;
+
+  constructor(item: WhiteboardItemType, id?: string) {
     this.id = id ?? uuidv4();
+    this.applyRotation(item, true);
   }
 
   /**
@@ -182,7 +209,7 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
    * Whether the pointer at (`x`, `y`), in world coordinates, is on the item:
    * what decides which item is hovered and which one a click picks.
    *
-   * \`tolerance\` (in world units) widens the item a little, so a thin stroke
+   * `tolerance` (in world units) widens the item a little, so a thin stroke
    * can be picked without pixel-perfect aim. By default the item is hit where
    * an eraser of that radius would touch it: anywhere in its box for area-like
    * items, only near the stroke itself for lines, arrows and freehand strokes.
@@ -190,7 +217,7 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
    * @param x The x-coordinate of the pointer, in world coordinates.
    * @param y The y-coordinate of the pointer, in world coordinates.
    * @param tolerance How far from the item still counts, in world units.
-   * @returns \`true\` if the pointer is on the item, \`false\` otherwise.
+   * @returns `true` if the pointer is on the item, `false` otherwise.
    */
   public isHitAt(x: number, y: number, tolerance: number): boolean {
     return this.isHitByEraser(x, y, tolerance);
@@ -282,6 +309,96 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
     return null;
   }
 
+  // --- Rotation ----------------------------------------------------------------
+
+  /**
+   * How much the item is turned around the centre of its box, in degrees
+   * (clockwise on screen, from 0 to 360).
+   */
+  public getRotation(): number {
+    return this.rotation;
+  }
+
+  /**
+   * Whether the item can be turned. Items that opt in must keep
+   * `rotation` in their data: see `rotationData()` and `applyRotation()`.
+   */
+  public canRotate(): boolean {
+    return false;
+  }
+
+  /**
+   * The box around the item as it is drawn on the board: its own box
+   * (`getBoundingBox()`), turned by its rotation.
+   */
+  public getBounds(): BoundingRect | null {
+    const box = this.getBoundingBox();
+    return box ? rotatedBounds(box, this.rotation) : null;
+  }
+
+  /**
+   * A point of the board in the item's own, unrotated frame: the one its
+   * box, hit tests and handles are in.
+   */
+  public toLocal(x: number, y: number): Point {
+    if (this.rotation === 0) {
+      return { x, y };
+    }
+    const box = this.getBoundingBox();
+    return box ? toLocalPoint({ x, y }, box, this.rotation) : { x, y };
+  }
+
+  /**
+   * The update that turns the item by `degrees` around `pivot` (its own
+   * centre, or the centre of several items turned together): it moves along
+   * the circle around the pivot, and turns by as much.
+   *
+   * @param degrees How much to turn, clockwise on screen.
+   * @param pivot The point to turn around, in world coordinates.
+   * @returns the partial update to perform, or `null` if the item cannot turn.
+   */
+  public rotateOperation(degrees: number, pivot: Point): Partial<T> | null {
+    if (!this.canRotate()) {
+      return null;
+    }
+    const box = this.getBoundingBox();
+    if (!box) {
+      return null;
+    }
+    const center = boxCenter(box);
+    const moved = rotatePoint(center, pivot, degrees);
+    const move = this.relativeMoveOperation(
+      moved.x - center.x,
+      moved.y - center.y
+    );
+    if (move === null) {
+      return null;
+    }
+    return {
+      ...move,
+      rotation: normalizeDegrees(this.rotation + degrees),
+    } as Partial<T>;
+  }
+
+  /** The rotation to add to the exported data: nothing when not turned. */
+  protected rotationData(): { rotation?: number } {
+    return this.rotation === 0 ? {} : { rotation: this.rotation };
+  }
+
+  /**
+   * Take the rotation of some data in: from a partial update (where a missing
+   * rotation keeps the current one), or from complete data (`replace`, where
+   * it means not turned).
+   */
+  protected applyRotation(item: unknown, replace: boolean): void {
+    const rotation = (item as { rotation?: unknown } | null)?.rotation;
+    if (typeof rotation === "number" && Number.isFinite(rotation)) {
+      this.rotation = normalizeDegrees(rotation);
+    } else if (replace) {
+      this.rotation = 0;
+    }
+  }
+
   /**
    * Resolves once the item can be drawn completely, e.g. when its picture has
    * loaded (or failed to). Exports wait for it so nothing is missing from the
@@ -325,13 +442,25 @@ export function drawItemSafely(
   let saved = false;
   try {
     if (visibleRect) {
-      const box = item.getBoundingBox();
+      const box = item.getBounds();
       if (box && !rectsIntersect(box, visibleRect)) {
         return;
       }
     }
     context.canvas.save();
     saved = true;
+    // A turned item is drawn in its own frame, turned around its centre.
+    const rotation = item.getRotation();
+    const box = rotation === 0 ? null : item.getBoundingBox();
+    if (box) {
+      const center = context.coords.convertToCanvas(
+        box.x + box.width / 2,
+        box.y + box.height / 2
+      );
+      context.canvas.translate(center.x, center.y);
+      context.canvas.rotate((rotation * Math.PI) / 180);
+      context.canvas.translate(-center.x, -center.y);
+    }
     item.draw(context);
   } catch (error) {
     if (!failedItems.has(item)) {

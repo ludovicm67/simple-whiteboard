@@ -320,6 +320,7 @@
               <tbody>
                 <tr><td><code>getItems()</code></td><td><span class="badge">Item[]</span></td><td>The current items, in stacking order.</td></tr>
                 <tr><td><code>getItemById(id)</code></td><td><span class="badge">Item | null</span></td><td>Look up a single item.</td></tr>
+                <tr><td><code>item.getRotation()</code></td><td><span class="badge">number</span></td><td>How much an item is turned around its centre, in degrees clockwise (0–360). It is saved in the item’s data as <code>rotation</code>, left out when 0. <code>item.getBoundingBox()</code> is the item’s own box before turning; <code>item.getBounds()</code> the box around it as drawn.</td></tr>
                 <tr><td><code>getItemAt(x, y)</code></td><td><span class="badge">Item | null</span></td><td>The topmost item at a point in world coordinates, judged by its shape (near a line’s stroke, not anywhere in its box).</td></tr>
                 <tr><td><code>exportItems()</code></td><td><span class="badge">Exported[]</span></td><td>Serialize every item to plain JSON.</td></tr>
                 <tr><td><code>importItems(items, options?)</code></td><td><span class="badge">void</span></td><td>Replace the board with the given exported items, without emitting events. Starts a fresh undo history, unless <code>{ resetHistory: false }</code> (for syncing with peers).</td></tr>
@@ -345,6 +346,7 @@
                 <tr><td><code>sendItemToBack(id, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move an item behind everything. Emits <code>reorder</code>.</td></tr>
                 <tr><td><code>moveItemForward(id, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move an item one step towards the front. Emits <code>reorder</code>.</td></tr>
                 <tr><td><code>moveItemBackward(id, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move an item one step towards the back. Emits <code>reorder</code>.</td></tr>
+                <tr><td><code>rotateItems(ids, degrees, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Turn items clockwise around the middle of the box around them (an item alone around its own centre), as one undo step. Emits <code>partial-update</code> for each.</td></tr>
                 <tr><td><code>arrangeItems(ids, placement, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move several items together, keeping their order among themselves: <code>placement</code> is <code>"front"</code>, <code>"back"</code>, <code>"forward"</code> or <code>"backward"</code>. Emits <code>reorder</code>.</td></tr>
                 <tr><td><code>applyItemsOrder(orderIds, sendEvent = false)</code></td><td><span class="badge">void</span></td><td>Reorder every item to match a list of ids (e.g. a peer’s <code>reorder</code>). Silent by default.</td></tr>
               </tbody>
