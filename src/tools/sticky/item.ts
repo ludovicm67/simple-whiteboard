@@ -3,7 +3,8 @@ import {
   WhiteboardItem,
   WhiteboardItemType,
 } from "../../lib/item";
-import { DrawingContext, ResizeHandle } from "../../lib/types";
+import { BoundingRect, DrawingContext, ResizeHandle } from "../../lib/types";
+import { fitPointsToBox } from "../../lib/selectionBox";
 import { SimpleWhiteboard } from "../../simple-whiteboard";
 import { findParentWhiteboard } from "../../lib/dom";
 import { roundedRectPath } from "../../lib/canvas";
@@ -342,6 +343,17 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
       default:
         return null;
     }
+  }
+
+  public override resizesAsBox(): boolean {
+    return true;
+  }
+
+  public override resizeToBox(box: BoundingRect): Partial<StickyItemType> {
+    return fitPointsToBox(
+      { x1: this.x1, y1: this.y1, x2: this.x2, y2: this.y2 },
+      box
+    );
   }
 
   public override getResizeHandles(): ResizeHandle[] {

@@ -1,0 +1,275 @@
+import type { CoordsContext } from "../lib/coords";
+import type { WhiteboardItem, WhiteboardItemType } from "../lib/item";
+import type { Point } from "../lib/types";
+import {
+  BOX_PADDING,
+  RESIZE_HANDLE_SIZE,
+  roundedRectPath,
+} from "../lib/canvas";
+import {
+  BOX_HANDLE_PREFIX,
+  boxHandles,
+  isCorner,
+  type Box,
+} from "../lib/selectionBox";
+
+/** Thickness of the selection outline, in canvas pixels. */
+const OUTLINE_WIDTH = 1.5;
+
+/** The hover outline: thinner and fainter than the selection. */
+const HOVER_OUTLINE_WIDTH = 1;
+const HOVER_ALPHA = 0.55;
+
+/**
+ * Lines and arrows are outlined by a soft band along their path rather than
+ * by a box: its width and opacity, for the selection and for hover.
+ */
+const PATH_WIDTH = 10;
+const PATH_ALPHA = 0.25;
+const PATH_HOVER_ALPHA = 0.14;
+
+/** Corner radius of the square handles. */
+const HANDLE_RADIUS = 2;
+
+/** How much a hovered handle grows, in canvas pixels. */
+const HANDLE_HOVER_GROWTH = 2;
+
+/** The edge handles: small pills in the middle of each side. */
+const EDGE_HANDLE_LENGTH = 16;
+const EDGE_HANDLE_THICKNESS = 6;
+
+/**
+ * Edge handles are only drawn on sides at least this long (in canvas pixels),
+ * so small items are not crowded with handles. Their sides still resize.
+ */
+const EDGE_HANDLE_MIN_SIDE = 64;
+
+/** The round handles at the ends of a line or an arrow. */
+const POINT_HANDLE_RADIUS = 5;
+
+/** The colours the selection is drawn with, from the whiteboard's tokens. */
+export interface SelectionColors {
+  accent: string;
+  /** Fill of an idle handle. */
+  surface: string;
+}
+
+export interface SelectionOptions {
+  /** The quiet hover outline, rather than the selection. */
+  hover?: boolean;
+  /** Whether to draw the resize handles. */
+  handles?: boolean;
+  /** Name of the handle under the pointer, highlighted. */
+  hoveredHandle?: string | null;
+}
+
+/**
+ * Outline an item as selected (or hovered): a thin box with eight handles for
+ * items resized with their box, a soft band with a handle at each end for
+ * lines and arrows, and a box with the item's own handles otherwise.
+ */
+export const drawSelection = (
+  context: CanvasRenderingContext2D,
+  item: WhiteboardItem<WhiteboardItemType>,
+  coords: CoordsContext,
+  colors: SelectionColors,
+  options: SelectionOptions = {}
+): void => {
+  const path = item.getSelectionPath();
+  if (path && path.length > 1) {
+    drawPathOutline(context, path, coords, colors, options);
+    if (options.handles) {
+      item.getResizeHandles().forEach((handle) => {
+        const { x, y } = coords.convertToCanvas(handle.x, handle.y);
+        drawPointHandle(
+          context,
+          x,
+          y,
+          colors,
+          handle.name === options.hoveredHandle
+        );
+      });
+    }
+    return;
+  }
+
+  const box = screenBox(item, coords);
+  if (!box) {
+    return;
+  }
+  drawBoxOutline(context, box, colors, options);
+  if (!options.handles) {
+    return;
+  }
+
+  if (item.resizesAsBox()) {
+    boxHandles(box).forEach(({ handle, x, y }) => {
+      const hovered = BOX_HANDLE_PREFIX + handle === options.hoveredHandle;
+      if (isCorner(handle)) {
+        drawSquareHandle(context, x, y, colors, hovered);
+        return;
+      }
+      const horizontal = handle === "n" || handle === "s";
+      const side = horizontal ? box.width : box.height;
+      if (side >= EDGE_HANDLE_MIN_SIDE || hovered) {
+        drawEdgeHandle(context, x, y, horizontal, colors, hovered);
+      }
+    });
+    return;
+  }
+
+  // An item with handles of its own (a custom item).
+  item.getResizeHandles().forEach((handle) => {
+    const { x, y } = coords.convertToCanvas(handle.x, handle.y);
+    drawSquareHandle(
+      context,
+      x,
+      y,
+      colors,
+      handle.name === options.hoveredHandle
+    );
+  });
+};
+
+/**
+ * The item's box on screen, padded a little away from it and aligned on half
+ * pixels so its thin outline stays crisp.
+ */
+const screenBox = (
+  item: WhiteboardItem<WhiteboardItemType>,
+  coords: CoordsContext
+): Box | null => {
+  const bounds = item.getBoundingBox();
+  if (!bounds) {
+    return null;
+  }
+  const zoom = coords.getZoom();
+  const { x, y } = coords.convertToCanvas(bounds.x, bounds.y);
+  const left = Math.round(x - BOX_PADDING) + 0.5;
+  const top = Math.round(y - BOX_PADDING) + 0.5;
+  const right = Math.round(x + bounds.width * zoom + BOX_PADDING) + 0.5;
+  const bottom = Math.round(y + bounds.height * zoom + BOX_PADDING) + 0.5;
+  return { x: left, y: top, width: right - left, height: bottom - top };
+};
+
+const drawBoxOutline = (
+  context: CanvasRenderingContext2D,
+  box: Box,
+  colors: SelectionColors,
+  options: SelectionOptions
+): void => {
+  context.save();
+  context.strokeStyle = colors.accent;
+  context.globalAlpha = options.hover ? HOVER_ALPHA : 1;
+  context.lineWidth = options.hover ? HOVER_OUTLINE_WIDTH : OUTLINE_WIDTH;
+  context.strokeRect(box.x, box.y, box.width, box.height);
+  context.restore();
+};
+
+const drawPathOutline = (
+  context: CanvasRenderingContext2D,
+  path: Point[],
+  coords: CoordsContext,
+  colors: SelectionColors,
+  options: SelectionOptions
+): void => {
+  context.save();
+  context.beginPath();
+  path.forEach((point, index) => {
+    const { x, y } = coords.convertToCanvas(point.x, point.y);
+    if (index === 0) {
+      context.moveTo(x, y);
+    } else {
+      context.lineTo(x, y);
+    }
+  });
+  context.strokeStyle = colors.accent;
+  context.globalAlpha = options.hover ? PATH_HOVER_ALPHA : PATH_ALPHA;
+  context.lineWidth = PATH_WIDTH;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.stroke();
+  context.restore();
+};
+
+/** A soft shadow that lifts the handles off the content under them. */
+const withHandleShadow = (
+  context: CanvasRenderingContext2D,
+  draw: () => void
+): void => {
+  context.save();
+  context.shadowColor = "rgba(15, 23, 42, 0.25)";
+  context.shadowBlur = 3;
+  context.shadowOffsetY = 1;
+  draw();
+  context.restore();
+};
+
+/** Fill the current path (with a shadow), then stroke it. */
+const paintHandle = (
+  context: CanvasRenderingContext2D,
+  colors: SelectionColors,
+  hovered: boolean
+): void => {
+  withHandleShadow(context, () => {
+    context.fillStyle = hovered ? colors.accent : colors.surface;
+    context.fill();
+  });
+  context.save();
+  context.strokeStyle = colors.accent;
+  context.lineWidth = OUTLINE_WIDTH;
+  context.stroke();
+  context.restore();
+};
+
+const drawSquareHandle = (
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  colors: SelectionColors,
+  hovered: boolean
+): void => {
+  const size = RESIZE_HANDLE_SIZE + (hovered ? HANDLE_HOVER_GROWTH : 0);
+  const left = Math.round(x - size / 2) + 0.5;
+  const top = Math.round(y - size / 2) + 0.5;
+  roundedRectPath(context, left, top, size, size, HANDLE_RADIUS);
+  paintHandle(context, colors, hovered);
+};
+
+const drawEdgeHandle = (
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  horizontal: boolean,
+  colors: SelectionColors,
+  hovered: boolean
+): void => {
+  const grow = hovered ? HANDLE_HOVER_GROWTH : 0;
+  const width = (horizontal ? EDGE_HANDLE_LENGTH : EDGE_HANDLE_THICKNESS) + grow;
+  const height =
+    (horizontal ? EDGE_HANDLE_THICKNESS : EDGE_HANDLE_LENGTH) + grow;
+  const left = Math.round(x - width / 2) + 0.5;
+  const top = Math.round(y - height / 2) + 0.5;
+  roundedRectPath(
+    context,
+    left,
+    top,
+    width,
+    height,
+    Math.min(width, height) / 2
+  );
+  paintHandle(context, colors, hovered);
+};
+
+const drawPointHandle = (
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  colors: SelectionColors,
+  hovered: boolean
+): void => {
+  const radius = POINT_HANDLE_RADIUS + (hovered ? HANDLE_HOVER_GROWTH / 2 : 0);
+  context.beginPath();
+  context.arc(x, y, radius, 0, Math.PI * 2);
+  paintHandle(context, colors, hovered);
+};

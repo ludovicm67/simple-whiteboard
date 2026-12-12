@@ -7,9 +7,11 @@ import {
 } from "./item";
 import { drawInWorld, drawRough } from "./canvas";
 import { distanceToSegment } from "./geometry";
+import { fitPointsToBox } from "./selectionBox";
 import type {
   BoundingRect,
   DrawingContext,
+  Point,
   ResizeHandle,
   RoughCanvasOptions,
 } from "./types";
@@ -194,6 +196,22 @@ export abstract class TwoPointItem<
     return [
       { x: this.x1, y: this.y1, name: "point-1" },
       { x: this.x2, y: this.y2, name: "point-2" },
+    ];
+  }
+
+  /** The update that makes the two points span a new box (see \`resizeToBox\`). */
+  protected fitToBox(box: BoundingRect): Partial<T> {
+    return fitPointsToBox(
+      { x1: this.x1, y1: this.y1, x2: this.x2, y2: this.y2 },
+      box
+    ) as Partial<T>;
+  }
+
+  /** The segment between the two points, along which lines are outlined. */
+  protected segment(): Point[] {
+    return [
+      { x: this.x1, y: this.y1 },
+      { x: this.x2, y: this.y2 },
     ];
   }
 

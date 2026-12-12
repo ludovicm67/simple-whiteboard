@@ -5,7 +5,7 @@ import {
   TwoPointItem,
   type TwoPointItemType,
 } from "../../lib/twoPointItem";
-import type { BoundingRect } from "../../lib/types";
+import type { BoundingRect, Point } from "../../lib/types";
 import type { Validator } from "../../lib/validate";
 
 export const LINE_ITEM_TYPE = "line";
@@ -30,6 +30,10 @@ export interface LineItemType extends TwoPointItemType {}
 export class LineItem extends TwoPointItem<LineItemType> {
   public override getType(): string {
     return LINE_ITEM_TYPE;
+  }
+
+  public override getSelectionPath(): Point[] {
+    return this.segment();
   }
 
   protected override buildDrawables(generator: RoughGenerator): Drawable[] {

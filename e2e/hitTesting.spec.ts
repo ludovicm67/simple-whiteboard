@@ -98,15 +98,15 @@ test("area-like items are still picked anywhere inside", async ({ page }) => {
   expect(await selectedId(page)).toBe("rect");
 });
 
-test("the selected item can be dragged from anywhere in its box", async ({
+test("a selected stroke can be dragged from anywhere in its box", async ({
   page,
 }) => {
-  await selectAt(page, -200, -100);
-  expect(await selectedId(page)).toBe("line");
+  await selectAt(page, 0, -100);
+  expect(await selectedId(page)).toBe("pen");
 
-  // Away from the stroke, but inside the drawn selection box.
-  const from = await worldToClient(page, -120, -180);
-  const to = await worldToClient(page, -70, -130);
+  // Inside the L, away from the stroke, but inside the drawn selection box.
+  const from = await worldToClient(page, 100, -100);
+  const to = await worldToClient(page, 150, -50);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 5 });
@@ -116,10 +116,20 @@ test("the selected item can be dragged from anywhere in its box", async ({
     () =>
       (document.getElementById("app") as any)
         .exportItems()
-        .find((item: any) => item.id === "line").data
+        .find((item: any) => item.id === "pen").data
   );
-  expect(data.x1).toBeCloseTo(-250, 0);
-  expect(data.y1).toBeCloseTo(-150, 0);
+  expect(data.path[0].x).toBeCloseTo(50, 0);
+  expect(data.path[0].y).toBeCloseTo(-150, 0);
+});
+
+test("a selected line has no box to grab: only the line itself", async ({
+  page,
+}) => {
+  await selectAt(page, -200, -100);
+  expect(await selectedId(page)).toBe("line");
+  // Far from the line, inside its box: this clears the selection instead.
+  await selectAt(page, -120, -180);
+  expect(await selectedId(page)).toBeNull();
 });
 
 test("the topmost item under the pointer wins", async ({ page }) => {

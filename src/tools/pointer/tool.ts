@@ -7,9 +7,20 @@ import { WhiteboardItem, WhiteboardItemType } from "../../lib/item";
 import { ResizeHandle } from "../../lib/types";
 import {
   BOX_PADDING,
+  EDGE_HIT_TOLERANCE,
   HIT_TOLERANCE,
+  MIN_RESIZE_SIZE,
   RESIZE_HANDLE_HIT_SIZE,
 } from "../../lib/canvas";
+import {
+  BOX_HANDLE_PREFIX,
+  boxHandleAt,
+  boxHandleCursor,
+  padBox,
+  resizeBox,
+  type Box,
+  type BoxHandle,
+} from "../../lib/selectionBox";
 
 export const POINTER_TOOL_NAME = "pointer";
 
@@ -73,6 +84,14 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
   // The latest pointer move not handled yet: hover is updated once per frame.
   private pendingMove: MouseEvent | null = null;
 
+  // A resize with the selection box: the handle being dragged, and the box
+  // and pointer position the drag started from.
+  private boxHandle: BoxHandle | null = null;
+  private resizeStart: { box: Box; x: number; y: number } | null = null;
+
+  // Whether Shift is held, which keeps the proportions while resizing.
+  private shiftKey = false;
+
   /**
    * Get the icon of the tool.
    * Return `null` if the tool does not have an icon.
@@ -101,7 +120,8 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
    * The topmost item whose own shape is under the pointer wins: a diagonal
    * line or a freehand stroke is only picked near the stroke, not anywhere in
    * its (mostly empty) box. Failing that, the selected item is picked anywhere
-   * inside its selection box, as that box is drawn and invites grabbing it.
+   * inside its selection box, as that box is drawn and invites grabbing it
+   * (lines and arrows are outlined along their path instead: no box there).
    */
   private findItemUnderPointer(
     x: number,
@@ -125,11 +145,40 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
     const selected = whiteboard.getSelectedItem();
     if (
       selected &&
+      !selected.getSelectionPath() &&
       boxContains(selected.getBoundingBox(), x, y, BOX_PADDING / zoom)
     ) {
       return selected;
     }
     return null;
+  }
+
+  /**
+   * The handle of the item's selection box under the pointer, if the item is
+   * resized with its box. The box is drawn a little away from the item, and
+   * the handles are sized in canvas pixels, so both are converted to world
+   * units.
+   */
+  private boxHandleUnder(
+    item: WhiteboardItem<WhiteboardItemType> | null,
+    x: number,
+    y: number
+  ): BoxHandle | null {
+    if (!item || !item.isResizable() || !item.resizesAsBox()) {
+      return null;
+    }
+    const box = item.getBoundingBox();
+    if (!box) {
+      return null;
+    }
+    const zoom = this.getSimpleWhiteboardInstance().getCoordsContext().getZoom();
+    return boxHandleAt(
+      padBox(box, BOX_PADDING / zoom),
+      x,
+      y,
+      RESIZE_HANDLE_HIT_SIZE / zoom,
+      EDGE_HIT_TOLERANCE / zoom
+    );
   }
 
   /**
@@ -165,8 +214,18 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
     // it is what a click would grab. Highlight it and show which way it
     // resizes, so the handles feel grabbable before being pressed.
     const selectedItem = whiteboard.getSelectedItem();
+    const boxHandle = this.boxHandleUnder(selectedItem, whiteboardX, whiteboardY);
+    if (boxHandle) {
+      whiteboard.setHoveredResizeHandle(BOX_HANDLE_PREFIX + boxHandle);
+      whiteboard.setHoveredItemId(null);
+      this.setCursor(boxHandleCursor(boxHandle));
+      return;
+    }
+
     const handle =
-      selectedItem && selectedItem.isResizable()
+      selectedItem &&
+      selectedItem.isResizable() &&
+      !selectedItem.resizesAsBox()
         ? this.resizeHandleMatch(
             selectedItem.getResizeHandles(),
             whiteboardX,
@@ -188,6 +247,7 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
   }
 
   public override handleMouseMove(e: MouseEvent): void {
+    this.shiftKey = e.shiftKey;
     const scheduled = this.pendingMove !== null;
     this.pendingMove = e;
     if (scheduled) {
@@ -228,6 +288,35 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
         return;
       }
       whiteboard.partialItemUpdateById(this.clickedItemId, partialUpdate);
+    }
+
+    if (
+      this.action === PointerAction.RESIZE &&
+      this.clickedItemId &&
+      this.boxHandle &&
+      this.resizeStart
+    ) {
+      const item = whiteboard.getItemById(this.clickedItemId);
+      if (!item) {
+        return;
+      }
+      // From where the drag started, so the box never drifts from the pointer.
+      const { box, x: startX, y: startY } = this.resizeStart;
+      const newBox = resizeBox(
+        box,
+        this.boxHandle,
+        whiteboardX - startX,
+        whiteboardY - startY,
+        {
+          keepAspect: item.keepsAspectRatio() || this.shiftKey,
+          minSize: MIN_RESIZE_SIZE / coordsContext.getZoom(),
+        }
+      );
+      const partialUpdate = item.resizeToBox(newBox);
+      if (partialUpdate !== null) {
+        whiteboard.partialItemUpdateById(this.clickedItemId, partialUpdate);
+      }
+      return;
     }
 
     if (
@@ -298,7 +387,25 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
 
     const currentSelectedItem = whiteboard.getSelectedItem();
 
-    if (currentSelectedItem && currentSelectedItem.isResizable()) {
+    const boxHandle = this.boxHandleUnder(
+      currentSelectedItem,
+      whiteboardX,
+      whiteboardY
+    );
+    const startBox = currentSelectedItem?.getBoundingBox();
+    if (currentSelectedItem && boxHandle && startBox) {
+      this.action = PointerAction.RESIZE;
+      this.clickedItemId = currentSelectedItem.getId();
+      this.boxHandle = boxHandle;
+      this.resizeStart = { box: startBox, x: whiteboardX, y: whiteboardY };
+      return;
+    }
+
+    if (
+      currentSelectedItem &&
+      currentSelectedItem.isResizable() &&
+      !currentSelectedItem.resizesAsBox()
+    ) {
       const resizeHandles = currentSelectedItem.getResizeHandles();
       const resizeHandle = this.resizeHandleMatch(
         resizeHandles,
@@ -333,6 +440,8 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
 
   public override handleDrawingEnd(): void {
     this.clickedItemId = null;
+    this.boxHandle = null;
+    this.resizeStart = null;
     this.action = PointerAction.SELECT;
     this.coords = null;
     this.resizeHandleName = null;

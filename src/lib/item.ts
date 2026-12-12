@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
-import { DrawingContext, ResizeHandle } from "./types";
+import { BoundingRect, DrawingContext, Point, ResizeHandle } from "./types";
 import { circleIntersectsRect, rectsIntersect, type Rect } from "./geometry";
 
 /**
@@ -233,6 +233,44 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
 
   public getResizeHandles(): ResizeHandle[] {
     return [];
+  }
+
+  /**
+   * Whether the item is resized with the eight handles of its selection box
+   * (corners and edges), through `resizeToBox()`, rather than with its own
+   * `getResizeHandles()` and `relativeResizeOperation()`.
+   */
+  public resizesAsBox(): boolean {
+    return false;
+  }
+
+  /**
+   * The update that makes the item fill a new bounding box, when it is
+   * resized with the handles of its selection box. See `resizesAsBox()`.
+   *
+   * @param _box The new bounding box, in world coordinates.
+   * @returns the partial update to perform, or `null` if the item cannot fit it.
+   */
+  public resizeToBox(_box: BoundingRect): Partial<T> | null {
+    return null;
+  }
+
+  /**
+   * Whether resizing the item with its selection box always keeps its
+   * proportions (a circle stays round, text keeps its shape). Any item keeps
+   * them while Shift is held.
+   */
+  public keepsAspectRatio(): boolean {
+    return false;
+  }
+
+  /**
+   * The points the selection is drawn along, for items better outlined by
+   * their own shape than by a box (a line, an arrow). \`null\`, the default,
+   * draws the usual box.
+   */
+  public getSelectionPath(): Point[] | null {
+    return null;
   }
 
   /**

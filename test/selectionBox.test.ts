@@ -1,0 +1,145 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  boxHandleAt,
+  boxHandleCursor,
+  boxHandles,
+  fitPointsToBox,
+  mapPoint,
+  resizeBox,
+} from "../src/lib/selectionBox.ts";
+
+const BOX = { x: 0, y: 0, width: 100, height: 50 };
+
+test("lists the eight handles, corners first", () => {
+  const handles = boxHandles(BOX);
+  assert.deepEqual(
+    handles.map(({ handle }) => handle),
+    ["nw", "ne", "se", "sw", "n", "e", "s", "w"]
+  );
+  assert.deepEqual(handles.find((h) => h.handle === "e"), {
+    handle: "e",
+    x: 100,
+    y: 25,
+  });
+});
+
+test("finds the corner, then the edge under the pointer", () => {
+  assert.equal(boxHandleAt(BOX, 1, 2, 10, 4), "nw");
+  assert.equal(boxHandleAt(BOX, 103, 52, 10, 4), "se");
+  // Anywhere along a side, not only at its middle.
+  assert.equal(boxHandleAt(BOX, 20, -3, 10, 4), "n");
+  assert.equal(boxHandleAt(BOX, 80, 51, 10, 4), "s");
+  assert.equal(boxHandleAt(BOX, 102, 40, 10, 4), "e");
+  assert.equal(boxHandleAt(BOX, -2, 30, 10, 4), "w");
+  // Inside, or away from the box.
+  assert.equal(boxHandleAt(BOX, 50, 25, 10, 4), null);
+  assert.equal(boxHandleAt(BOX, 50, 70, 10, 4), null);
+});
+
+test("gives each handle the cursor of its direction", () => {
+  assert.equal(boxHandleCursor("n"), "ns-resize");
+  assert.equal(boxHandleCursor("w"), "ew-resize");
+  assert.equal(boxHandleCursor("se"), "nwse-resize");
+  assert.equal(boxHandleCursor("ne"), "nesw-resize");
+});
+
+test("moves the dragged sides and keeps the opposite ones", () => {
+  assert.deepEqual(resizeBox(BOX, "se", 20, 10), {
+    x: 0,
+    y: 0,
+    width: 120,
+    height: 60,
+  });
+  assert.deepEqual(resizeBox(BOX, "nw", 10, 5), {
+    x: 10,
+    y: 5,
+    width: 90,
+    height: 45,
+  });
+  // An edge only moves its own side.
+  assert.deepEqual(resizeBox(BOX, "e", 30, 40), {
+    x: 0,
+    y: 0,
+    width: 130,
+    height: 50,
+  });
+});
+
+test("never shrinks below the minimum size, nor flips", () => {
+  assert.deepEqual(resizeBox(BOX, "e", -500, 0, { minSize: 4 }), {
+    x: 0,
+    y: 0,
+    width: 4,
+    height: 50,
+  });
+  assert.deepEqual(resizeBox(BOX, "n", 0, 500, { minSize: 4 }), {
+    x: 0,
+    y: 46,
+    width: 100,
+    height: 4,
+  });
+});
+
+test("keeps the proportions when asked", () => {
+  // A corner follows the axis dragged the most.
+  assert.deepEqual(resizeBox(BOX, "se", 100, 0, { keepAspect: true }), {
+    x: 0,
+    y: 0,
+    width: 200,
+    height: 100,
+  });
+  // Anchored on the opposite corner.
+  assert.deepEqual(resizeBox(BOX, "nw", -100, 0, { keepAspect: true }), {
+    x: -100,
+    y: -50,
+    width: 200,
+    height: 100,
+  });
+  // An edge grows the other axis around the middle.
+  assert.deepEqual(resizeBox(BOX, "e", 100, 0, { keepAspect: true }), {
+    x: 0,
+    y: -25,
+    width: 200,
+    height: 100,
+  });
+  // A flat box cannot keep proportions: resized freely.
+  assert.deepEqual(
+    resizeBox({ x: 0, y: 0, width: 100, height: 0 }, "se", 10, 10, {
+      keepAspect: true,
+    }),
+    { x: 0, y: 0, width: 110, height: 10 }
+  );
+});
+
+test("maps points between boxes", () => {
+  assert.deepEqual(
+    mapPoint({ x: 50, y: 25 }, BOX, { x: 10, y: 10, width: 200, height: 100 }),
+    { x: 110, y: 60 }
+  );
+  // A flat box keeps the offset on its flat axis.
+  assert.deepEqual(
+    mapPoint(
+      { x: 5, y: 0 },
+      { x: 0, y: 0, width: 10, height: 0 },
+      { x: 0, y: 3, width: 20, height: 7 }
+    ),
+    { x: 10, y: 3 }
+  );
+});
+
+test("fits two corner points to a box, each on its own side", () => {
+  const box = { x: 0, y: 0, width: 10, height: 20 };
+  assert.deepEqual(fitPointsToBox({ x1: 1, y1: 1, x2: 5, y2: 5 }, box), {
+    x1: 0,
+    y1: 0,
+    x2: 10,
+    y2: 20,
+  });
+  assert.deepEqual(fitPointsToBox({ x1: 5, y1: 1, x2: 1, y2: 5 }, box), {
+    x1: 10,
+    y1: 0,
+    x2: 0,
+    y2: 20,
+  });
+});

@@ -5,6 +5,7 @@ import {
   TwoPointItem,
   type TwoPointItemType,
 } from "../../lib/twoPointItem";
+import type { BoundingRect } from "../../lib/types";
 import type { Validator } from "../../lib/validate";
 
 export const RECT_ITEM_TYPE = "rect";
@@ -29,6 +30,14 @@ export interface RectItemType extends TwoPointItemType {}
 export class RectItem extends TwoPointItem<RectItemType> {
   public override getType(): string {
     return RECT_ITEM_TYPE;
+  }
+
+  public override resizesAsBox(): boolean {
+    return true;
+  }
+
+  public override resizeToBox(box: BoundingRect): Partial<RectItemType> {
+    return this.fitToBox(box);
   }
 
   protected override buildDrawables(generator: RoughGenerator): Drawable[] {

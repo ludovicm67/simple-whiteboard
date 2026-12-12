@@ -1,0 +1,233 @@
+/**
+ * The geometry of the selection box: where its eight resize handles sit, which
+ * one is under the pointer, and the box a drag on one of them produces.
+ *
+ * Pure functions, so they can be unit-tested without a canvas.
+ */
+
+/** A rectangle in world coordinates. */
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The handles of the selection box, named after the compass points. */
+export type BoxHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+
+/** Prefix of the box handles' names, set apart from items' own handles. */
+export const BOX_HANDLE_PREFIX = "box-";
+
+const CORNERS: BoxHandle[] = ["nw", "ne", "se", "sw"];
+const EDGES: BoxHandle[] = ["n", "e", "s", "w"];
+
+/** Grow a box by `margin` on every side. */
+export const padBox = (box: Box, margin: number): Box => ({
+  x: box.x - margin,
+  y: box.y - margin,
+  width: box.width + margin * 2,
+  height: box.height + margin * 2,
+});
+
+/** Where a handle sits on the box. */
+export const handlePosition = (
+  box: Box,
+  handle: BoxHandle
+): { x: number; y: number } => {
+  const left = box.x;
+  const right = box.x + box.width;
+  const top = box.y;
+  const bottom = box.y + box.height;
+  const middleX = box.x + box.width / 2;
+  const middleY = box.y + box.height / 2;
+  return {
+    x: handle.includes("w") ? left : handle.includes("e") ? right : middleX,
+    y: handle.includes("n") ? top : handle.includes("s") ? bottom : middleY,
+  };
+};
+
+/** Every handle of the box, corners first. */
+export const boxHandles = (
+  box: Box
+): { handle: BoxHandle; x: number; y: number }[] =>
+  [...CORNERS, ...EDGES].map((handle) => ({
+    handle,
+    ...handlePosition(box, handle),
+  }));
+
+/** Whether a handle is a corner (resizes along both axes). */
+export const isCorner = (handle: BoxHandle): boolean => handle.length === 2;
+
+/**
+ * The handle under the point, if any. Corners are grabbed within a square of
+ * `cornerSize` around them; edges anywhere along the side, within
+ * `edgeTolerance` of it. Corners win where the two overlap.
+ */
+export const boxHandleAt = (
+  box: Box,
+  x: number,
+  y: number,
+  cornerSize: number,
+  edgeTolerance: number
+): BoxHandle | null => {
+  const half = cornerSize / 2;
+  for (const corner of CORNERS) {
+    const p = handlePosition(box, corner);
+    if (Math.abs(x - p.x) <= half && Math.abs(y - p.y) <= half) {
+      return corner;
+    }
+  }
+
+  const left = box.x;
+  const right = box.x + box.width;
+  const top = box.y;
+  const bottom = box.y + box.height;
+  const withinX = x > left && x < right;
+  const withinY = y > top && y < bottom;
+  if (withinX && Math.abs(y - top) <= edgeTolerance) {
+    return "n";
+  }
+  if (withinX && Math.abs(y - bottom) <= edgeTolerance) {
+    return "s";
+  }
+  if (withinY && Math.abs(x - left) <= edgeTolerance) {
+    return "w";
+  }
+  if (withinY && Math.abs(x - right) <= edgeTolerance) {
+    return "e";
+  }
+  return null;
+};
+
+/** The CSS cursor that says which way a handle resizes. */
+export const boxHandleCursor = (handle: BoxHandle): string => {
+  switch (handle) {
+    case "n":
+    case "s":
+      return "ns-resize";
+    case "e":
+    case "w":
+      return "ew-resize";
+    case "nw":
+    case "se":
+      return "nwse-resize";
+    default:
+      return "nesw-resize";
+  }
+};
+
+/**
+ * The box after dragging one of its handles by (`dx`, `dy`) from where the
+ * drag started. The opposite side (or corner) stays in place; the box never
+ * gets smaller than `minSize`, rather than flipping over.
+ *
+ * With `keepAspect`, the box keeps its proportions: a corner follows whichever
+ * axis was dragged the most, and an edge grows the other axis around the
+ * middle of the box.
+ */
+export const resizeBox = (
+  start: Box,
+  handle: BoxHandle,
+  dx: number,
+  dy: number,
+  options: { keepAspect?: boolean; minSize?: number } = {}
+): Box => {
+  const minSize = options.minSize ?? 1;
+  let left = start.x;
+  let right = start.x + start.width;
+  let top = start.y;
+  let bottom = start.y + start.height;
+
+  if (handle.includes("w")) {
+    left = Math.min(left + dx, right - minSize);
+  }
+  if (handle.includes("e")) {
+    right = Math.max(right + dx, left + minSize);
+  }
+  if (handle.includes("n")) {
+    top = Math.min(top + dy, bottom - minSize);
+  }
+  if (handle.includes("s")) {
+    bottom = Math.max(bottom + dy, top + minSize);
+  }
+
+  const canKeepAspect = start.width > 0 && start.height > 0;
+  if (!options.keepAspect || !canKeepAspect) {
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  }
+
+  // Scale both sides by the same factor, never below the minimum size.
+  const minScale = minSize / Math.min(start.width, start.height);
+  let scale: number;
+  if (isCorner(handle)) {
+    scale = Math.max(
+      (right - left) / start.width,
+      (bottom - top) / start.height
+    );
+  } else if (handle === "e" || handle === "w") {
+    scale = (right - left) / start.width;
+  } else {
+    scale = (bottom - top) / start.height;
+  }
+  scale = Math.max(scale, minScale);
+  const width = start.width * scale;
+  const height = start.height * scale;
+
+  // Anchor on the side opposite the handle; edges grow around the middle.
+  const centerX = start.x + start.width / 2;
+  const centerY = start.y + start.height / 2;
+  const x = handle.includes("w")
+    ? start.x + start.width - width
+    : handle.includes("e")
+      ? start.x
+      : centerX - width / 2;
+  const y = handle.includes("n")
+    ? start.y + start.height - height
+    : handle.includes("s")
+      ? start.y
+      : centerY - height / 2;
+  return { x, y, width, height };
+};
+
+/**
+ * Where a point of a box lands once the box becomes another one: the same
+ * relative position. A flat box (no width or height) keeps the offset on
+ * that axis instead.
+ */
+export const mapPoint = (
+  point: { x: number; y: number },
+  from: Box,
+  to: Box
+): { x: number; y: number } => ({
+  x:
+    from.width === 0
+      ? to.x + (point.x - from.x)
+      : to.x + ((point.x - from.x) / from.width) * to.width,
+  y:
+    from.height === 0
+      ? to.y + (point.y - from.y)
+      : to.y + ((point.y - from.y) / from.height) * to.height,
+});
+
+/**
+ * Two corner points (an item stored as `x1, y1, x2, y2`) fitted to a box,
+ * each staying on the side of the box it was on.
+ */
+export const fitPointsToBox = (
+  points: { x1: number; y1: number; x2: number; y2: number },
+  box: Box
+): { x1: number; y1: number; x2: number; y2: number } => {
+  const left = box.x;
+  const right = box.x + box.width;
+  const top = box.y;
+  const bottom = box.y + box.height;
+  const firstIsLeft = points.x1 <= points.x2;
+  const firstIsTop = points.y1 <= points.y2;
+  return {
+    x1: firstIsLeft ? left : right,
+    x2: firstIsLeft ? right : left,
+    y1: firstIsTop ? top : bottom,
+    y2: firstIsTop ? bottom : top,
+  };
+};
