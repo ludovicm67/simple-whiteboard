@@ -278,7 +278,7 @@
           <div class="stat-label">languages</div>
         </div>
         <div class="stat">
-          <div class="stat-num">~68&nbsp;kB</div>
+          <div class="stat-num">~86&nbsp;kB</div>
           <div class="stat-label">gzipped, everything in</div>
         </div>
         <div class="stat">
@@ -572,7 +572,7 @@
               >
                 <path d="M20 6 9 17l-5-5" />
               </svg>
-              No build step required — it&rsquo;s standard ESM.
+              No build step needed: load <code>dist/standalone.js</code> from a CDN.
             </li>
             <li>
               <svg
@@ -629,7 +629,7 @@
             </div>
             <pre
               id="usage-code"
-            ><span class="c-com">&lt;!-- 1. import once, anywhere in your JS --&gt;</span>
+            ><span class="c-com">// 1. import once, anywhere in your JS (with a bundler)</span>
 <span class="c-key">import</span> <span class="c-str">"@ludovicm67/simple-whiteboard"</span>;
 
 <span class="c-com">&lt;!-- 2. use the element in your markup --&gt;</span>
@@ -639,6 +639,7 @@
 <span class="c-tag">&lt;/simple-whiteboard&gt;</span>
 
 <span class="c-com">// 3. react to changes from anywhere</span>
+<span class="c-key">const</span> board = <span class="c-fn">document</span>.<span class="c-fn">querySelector</span>(<span class="c-str">"simple-whiteboard"</span>);
 <span class="c-fn">board</span>.<span class="c-fn">addEventListener</span>(<span class="c-str">"items-updated"</span>, (e) =&gt; {
   <span class="c-fn">console</span>.<span class="c-fn">log</span>(e.detail.type); <span class="c-com">// "add" | "remove" | …</span>
 });</pre>

@@ -1,5 +1,5 @@
 ---
-"@ludovicm67/simple-whiteboard": patch
+"@ludovicm67/simple-whiteboard": minor
 ---
 
 Fix several interaction bugs:

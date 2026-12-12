@@ -167,7 +167,10 @@
   <span class="c-attr">src</span>=<span class="c-str">"https://cdn.jsdelivr.net/npm/@ludovicm67/simple-whiteboard/dist/standalone.js"</span><span class="c-tag">&gt;&lt;/script&gt;</span></pre>
           </div>
           <p>
-            The same file is available to bundlers as
+            In production, pin a version in the URL (e.g.
+            <code>@ludovicm67/simple-whiteboard@0.8.0/dist/standalone.js</code>),
+            so that a new release never changes your page unannounced. The
+            same file is available to bundlers as
             <code>@ludovicm67/simple-whiteboard/standalone</code>.
           </p>
         </section>
@@ -307,7 +310,7 @@
                 <tr><td><code>redo()</code></td><td><span class="badge">void</span></td><td>Redo the last undone change.</td></tr>
                 <tr><td><code>canUndo()</code></td><td><span class="badge">boolean</span></td><td>Whether there is anything to undo.</td></tr>
                 <tr><td><code>canRedo()</code></td><td><span class="badge">boolean</span></td><td>Whether there is anything to redo.</td></tr>
-                <tr><td><code>commitHistory()</code></td><td><span class="badge">void</span></td><td>Record what changed since the last undo step as one new step. Adding, removing and reordering items do it on their own; after <code>partialItemUpdateById</code> or <code>updateItemById</code> from your own UI, call it so the change is an undo step of its own.</td></tr>
+                <tr><td><code>commitHistory()</code></td><td><span class="badge">void</span></td><td>Record what changed since the last undo step as one new step. Adding, removing and reordering items do it on their own; after <code>partialItemUpdateById(id, updates)</code> or <code>updateItemById(id, item, true)</code> from your own UI, call it so the change is an undo step of its own. (Silent updates, with <code>sendEvent</code> left <code>false</code>, are taken for a peer’s and are not undoable.)</td></tr>
                 <tr><td><code>batch(changes)</code></td><td><span class="badge">void</span></td><td>Run a function making several changes (to several items, …) and record them all as a single undo step.</td></tr>
               </tbody>
             </table>
@@ -327,11 +330,13 @@
                 <tr><td><code>importItem(item)</code></td><td><span class="badge">Item | null</span></td><td>Add a single exported item, or replace the one with the same id, without emitting an event (e.g. a peer’s <code>add</code>).</td></tr>
                 <tr><td><code>updateItem(id, item)</code></td><td><span class="badge">void</span></td><td>Replace an item with an exported one, without emitting an event (e.g. a peer’s <code>update</code>).</td></tr>
                 <tr><td><code>updateItemById(id, item, sendEvent = false)</code></td><td><span class="badge">void</span></td><td>Replace an item with a live or exported one. Silent by default; pass <code>true</code> to emit <code>update</code>.</td></tr>
-                <tr><td><code>partialItemUpdateById(id, updates, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Patch some fields of an item. Emits <code>partial-update</code>; pass <code>false</code> to apply a peer’s change silently.</td></tr>
+                <tr><td><code>partialItemUpdateById(id, updates, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Patch some fields of an item. Emits <code>partial-update</code>; pass <code>false</code> to apply a peer’s change silently. Always pass <code>false</code> for changes that come from elsewhere: only then is the patched item checked before it is used.</td></tr>
                 <tr><td><code>removeItemById(id, sendEvent = false)</code></td><td><span class="badge">void</span></td><td>Remove an item. Silent by default (e.g. a peer’s <code>remove</code>); pass <code>true</code> to emit <code>remove</code>.</td></tr>
                 <tr><td><code>removeItemsByIds(ids, sendEvent = false)</code></td><td><span class="badge">void</span></td><td>Remove several items. With <code>true</code>, emits a <code>remove</code> for each, and the whole removal is one undo step.</td></tr>
                 <tr><td><code>addItem(item, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Put a live item (built by a tool, not exported JSON) on top. Emits <code>add</code> unless <code>sendEvent</code> is <code>false</code>.</td></tr>
                 <tr><td><code>clearWhiteboard()</code></td><td><span class="badge">void</span></td><td>Remove everything and reset the view, as the Clear tool does: emits <code>clear</code>, and can be undone.</td></tr>
+                <tr><td><code>setItems(items)</code></td><td><span class="badge">void</span></td><td>Replace every item with live items (built by tools), without emitting events or recording an undo step.</td></tr>
+                <tr><td><code>getItemIndexById(id)</code></td><td><span class="badge">number | null</span></td><td>An item’s position in the stacking order (0 is the back).</td></tr>
                 <tr><td><code>clear()</code></td><td><span class="badge">void</span></td><td>Remove everything without emitting an event or recording an undo step (e.g. a peer’s <code>clear</code>).</td></tr>
               </tbody>
             </table>
@@ -342,6 +347,7 @@
             <table>
               <thead><tr><th>Method</th><th>Returns</th><th>Description</th></tr></thead>
               <tbody>
+                <tr><td><code>moveItemToIndex(id, index, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move an item to a position in the stacking order (0 is the back). Emits <code>reorder</code>.</td></tr>
                 <tr><td><code>bringItemToFront(id, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move an item on top of everything. Emits <code>reorder</code>.</td></tr>
                 <tr><td><code>sendItemToBack(id, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move an item behind everything. Emits <code>reorder</code>.</td></tr>
                 <tr><td><code>moveItemForward(id, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move an item one step towards the front. Emits <code>reorder</code>.</td></tr>
@@ -398,6 +404,12 @@
                 <tr><td><code>startAreaExport(options?)</code></td><td><span class="badge">void</span></td><td>Enter area-select mode: drag a rectangle on the canvas to export just that region (Escape to cancel).</td></tr>
                 <tr><td><code>cancelAreaExport()</code></td><td><span class="badge">void</span></td><td>Leave area-select mode without exporting.</td></tr>
                 <tr><td><code>downloadRegionAsPng(rect, options?)</code></td><td><span class="badge">Promise&lt;void&gt;</span></td><td>Download an arbitrary world-space <code>{x, y, width, height}</code> region as a PNG.</td></tr>
+                <tr><td><code>setZoomAtPoint(zoom, x, y)</code></td><td><span class="badge">void</span></td><td>Set the zoom level (0.25–4), keeping the point (<code>x</code>, <code>y</code>), in canvas pixels, where it is on screen.</td></tr>
+                <tr><td><code>draw()</code></td><td><span class="badge">void</span></td><td>Ask for a redraw (several calls in one frame draw once). Only needed after changing items or the view through lower-level objects.</td></tr>
+                <tr><td><code>getCoordsContext()</code></td><td><span class="badge">CoordsContext</span></td><td>The view’s pan and zoom, with conversions between world and canvas coordinates (<code>convertToCanvas</code>, <code>convertFromCanvas</code>, <code>getVisibleWorldRect</code>, …).</td></tr>
+                <tr><td><code>confirm(options)</code></td><td><span class="badge">Promise&lt;boolean&gt;</span></td><td>Ask the user to confirm something in the board’s own modal dialog. <code>options</code> is <code>{ title, message, confirmLabel, cancelLabel }</code>; resolves to whether it was confirmed.</td></tr>
+                <tr><td><code>registerTool(tool)</code></td><td><span class="badge">void</span></td><td>Add a tool to the board (what the tool elements do when slotted).</td></tr>
+                <tr><td><code>getToolInstance(name)</code></td><td><span class="badge">Tool | undefined</span></td><td>The tool registered under a name (e.g. <code>"picture"</code>), to call its own methods.</td></tr>
                 <tr><td><code>setCurrentTool(name)</code></td><td><span class="badge">void</span></td><td>Activate a tool by its name (e.g. <code>"pen"</code>).</td></tr>
                 <tr><td><code>getCurrentTool()</code></td><td><span class="badge">string</span></td><td>The name of the active tool.</td></tr>
                 <tr><td><code>getCanvasElement()</code></td><td><span class="badge">HTMLCanvasElement?</span></td><td>The underlying canvas, if you need it. Its <code>width</code> and <code>height</code> are in device pixels.</td></tr>
@@ -459,7 +471,7 @@
                 <tr><td><code>"update"</code></td><td><code>itemId, item</code></td><td>An item was fully replaced (e.g. put back by undo/redo). <code>item</code> is the exported item, which <code>updateItem(itemId, item)</code> accepts.</td></tr>
                 <tr><td><code>"partial-update"</code></td><td><code>itemId, updates</code></td><td>Some fields of an item changed.</td></tr>
                 <tr><td><code>"remove"</code></td><td><code>itemId</code></td><td>An item was removed.</td></tr>
-                <tr><td><code>"reorder"</code></td><td><code>order</code></td><td>The stacking order changed.</td></tr>
+                <tr><td><code>"reorder"</code></td><td><code>order</code> (and <code>itemId</code>, <code>toIndex</code> when one item moved)</td><td>The stacking order changed. <code>order</code> is the full resulting order of ids.</td></tr>
                 <tr><td><code>"clear"</code></td><td>—</td><td>The board was cleared.</td></tr>
               </tbody>
             </table>
@@ -471,7 +483,8 @@
           <h2>Theming</h2>
           <p>
             Every surface is driven by CSS custom properties. Override them on
-            the element (or any ancestor) to restyle the whole UI:
+            the element itself (they are set on it, so a value on an ancestor is
+            not inherited) to restyle the whole UI:
           </p>
           <div class="code">
             <div class="code-head">

@@ -119,8 +119,8 @@ whiteboard.getItemById("a").getRotation(); // 90
 ### Context menu and shortcuts
 
 Right-click an item (or the selection) for a menu to edit its text, cut, copy,
-paste, duplicate, arrange or delete it; right-click the empty board to paste or
-select everything. From the keyboard, the context menu key or `Shift`+`F10`
+paste, duplicate, turn, arrange or delete it; right-click the empty board to
+paste or select everything. From the keyboard, the context menu key or `Shift`+`F10`
 opens it. Double-clicking a text or a sticky note edits it.
 
 | Shortcut                                  | Action                         |
@@ -131,6 +131,11 @@ opens it. Double-clicking a text or a sticky note edits it.
 | `Ctrl`/`Cmd`+`Shift`+`]`, `[`             | Bring to front, send to back   |
 | `Ctrl`/`Cmd`+`A`                          | Select everything              |
 | `Backspace`/`Delete`                      | Delete the selection           |
+| `Enter`, `Shift`+`Enter`                  | Select the next, previous item |
+| Arrow keys (`Shift` for bigger steps)     | Move the selection, or pan     |
+| `Escape`                                  | Deselect                       |
+| `Shift`+`F10`, context menu key           | Open the context menu          |
+| `Ctrl`/`Cmd`+wheel                        | Zoom around the pointer        |
 
 Copied items go to the system clipboard too, so they can be pasted into
 another board, in the same page or another tab. Pasting a picture copied
@@ -210,7 +215,7 @@ server automatically). They run in Chromium, Firefox and WebKit; the first run
 needs the browsers (`npx playwright install chromium firefox webkit`), and
 `npm run test:e2e -- --project=chromium` runs a single one.
 
-The dev server serves three pages:
+The dev server serves four pages:
 
 | Page        | Description                                     |
 | ----------- | ----------------------------------------------- |
@@ -225,10 +230,12 @@ None of them are copied into the published package.
 
 There are two separate build outputs:
 
-- `npm run build` produces **`dist/`** — the library only (JS bundle, source
-  map and TypeScript declarations). This is what gets published to npm
+- `npm run build` produces **`dist/`** — the library only: `index.js` (its
+  dependencies left as imports, for bundlers), `standalone.js` (everything in
+  one file, for a `<script>` tag), a source map and the TypeScript
+  declarations. This is what gets published to npm
   (`files: ["dist"]`); it contains no HTML.
-- `npm run build:site` produces **`dist-site/`** — the three pages above,
+- `npm run build:site` produces **`dist-site/`** — the four pages above,
   bundled for hosting (this is what the GitHub Pages workflow deploys).
 
 ## Used Technologies
