@@ -44,6 +44,37 @@ test.describe("menu & i18n (app.html)", () => {
     await expect(menu.locator(".menu-item", { hasText: "Exporter" })).toBeVisible();
   });
 
+  test("regional locales fall back to their base language", async ({
+    page,
+  }) => {
+    const labels = await page.evaluate(async () => {
+      const i18n = (document.getElementById("app") as any).getI18nContext();
+      const label = async (locale: string, key = "whiteboard-label") => {
+        await i18n.setLocale(locale);
+        return i18n.t(key) as string;
+      };
+      const out = {
+        en: await label("en"),
+        fr: await label("fr"),
+        frFR: await label("fr-FR"),
+        ptBR: await label("pt-BR"),
+        pt: await label("pt"),
+        esMX: await label("es-MX"),
+        es: await label("es"),
+        // es-AR keeps its own file, with voseo.
+        esAR: await label("es-AR", "tool-pointer-no-item-selected"),
+        esPointer: await label("es", "tool-pointer-no-item-selected"),
+      };
+      await i18n.setLocale("en");
+      return out;
+    });
+    expect(labels.frFR).toBe(labels.fr);
+    expect(labels.ptBR).toBe(labels.pt);
+    expect(labels.esMX).toBe(labels.es);
+    expect(labels.frFR).not.toBe(labels.en);
+    expect(labels.esAR).not.toBe(labels.esPointer);
+  });
+
   test("the language picker is present by default", async ({ page }) => {
     const menu = page.locator("simple-whiteboard-menu");
     await menu.locator(".menu-button").click();

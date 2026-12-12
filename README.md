@@ -95,6 +95,7 @@ npm install        # install the dependencies
 npm run dev        # start the dev server
 npm test           # run the unit tests (Node's built-in test runner)
 npm run test:e2e   # run the Playwright end-to-end tests
+npm run typecheck  # type-check src/, and the tests and configs
 npm run build      # type-check and build the library -> dist/
 npm run build:site # build the marketing site      -> dist-site/
 ```
