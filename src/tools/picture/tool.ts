@@ -2,7 +2,8 @@ import { html, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { WhiteboardTool } from "../../lib/tool";
 import { getIconSvg } from "../../lib/icons";
-import { PictureItem } from "./item";
+import { PictureItem, PICTURE_DATA } from "./item";
+import { validate } from "../../lib/validate";
 
 export const PICTURE_TOOL_NAME = "picture";
 
@@ -71,6 +72,10 @@ const decodeImageFile = (file: File): Promise<HTMLImageElement> =>
   });
 
 export class PictureTool extends WhiteboardTool<PictureItem> {
+  public override validateData(data: unknown): string | null {
+    return validate(data, PICTURE_DATA);
+  }
+
   private maxWidth: number = 1200;
   private maxHeight: number = 1200;
 

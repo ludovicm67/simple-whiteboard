@@ -2,13 +2,18 @@ import { html, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { WhiteboardTool } from "../../lib/tool";
 import { getIconSvg } from "../../lib/icons";
-import { TextItem, TextOptions } from "./item";
+import { TextItem, TextOptions, TEXT_DATA } from "./item";
 
 import "../../components/colorSelect";
+import { validate } from "../../lib/validate";
 
 export const TEXT_TOOL_NAME = "text";
 
 export class TextTool extends WhiteboardTool<TextItem> {
+  public override validateData(data: unknown): string | null {
+    return validate(data, TEXT_DATA);
+  }
+
   private lastSelectedItemId: string | null = null;
 
   private currentOptions: TextOptions = {

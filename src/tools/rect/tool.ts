@@ -2,14 +2,19 @@ import { html, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { WhiteboardTool } from "../../lib/tool";
 import { getIconSvg } from "../../lib/icons";
-import { RectItem } from "./item";
+import { RectItem, RECT_DATA } from "./item";
 import { RoughCanvasOptions } from "../../lib/types";
 
 import "../../components/colorSelect";
+import { validate } from "../../lib/validate";
 
 export const RECT_TOOL_NAME = "rect";
 
 export class RectTool extends WhiteboardTool<RectItem> {
+  public override validateData(data: unknown): string | null {
+    return validate(data, RECT_DATA);
+  }
+
   private currentItemId: string | null = null;
   private currentOptions: RoughCanvasOptions = {
     stroke: "#000000",

@@ -542,6 +542,15 @@ channel.<span class="c-fn">onmessage</span> = ({ data }) =&gt; {
             <code>exportItems()</code>, loaded with <code>importItems()</code>.
           </p>
           <p>
+            Whatever arrives is checked before it reaches the board: an item or
+            an update whose data does not fit its tool (a coordinate that is not
+            a number, a stroke that is not a list of points, a shape millions of
+            units wide) is skipped and reported in the console, so one bad
+            message cannot break or freeze everyone&rsquo;s board.
+            <code>importItems(items, { shouldThrow: true })</code> throws
+            instead, to reject a whole document.
+          </p>
+          <p>
             Undo and redo are per user: they only revert this board&rsquo;s own
             changes, item by item, and never what was applied from peers. They
             emit regular <code>add</code>, <code>update</code>,

@@ -17,6 +17,7 @@ export interface WhiteboardToolInterface<
   getSimpleWhiteboardInstance(): SimpleWhiteboard;
   getIcon: () => TemplateResult | null;
   getName: () => string;
+  validateData(data: unknown): string | null;
   import(item: ExportedWhiteboardItem<WhiteboardItemType>): ItemType;
   renderToolOptions(_item: ItemType | null): TemplateResult | null;
   drawOverlay(_context: DrawingContext): void;
@@ -74,6 +75,18 @@ export abstract class WhiteboardTool<
    */
   public getName(): string {
     return this.constructor.name.toLowerCase();
+  }
+
+  /**
+   * Check the data of an item that comes from outside the board (an import, a
+   * peer's change) before it is built. The default accepts anything: a tool
+   * describes its items' data by overriding it.
+   *
+   * @param _data The item's `data`.
+   * @returns What is wrong with the data, or `null` when it is valid.
+   */
+  public validateData(_data: unknown): string | null {
+    return null;
   }
 
   /**

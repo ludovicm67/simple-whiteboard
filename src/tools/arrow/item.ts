@@ -12,6 +12,12 @@ import {
 import type { Drawable } from "roughjs/bin/core";
 import { drawInWorld } from "../../lib/canvas";
 import { distanceToSegment } from "../../lib/geometry";
+import {
+  coordinate,
+  object,
+  roughOptions,
+  type Validator,
+} from "../../lib/validate";
 
 export const ARROW_ITEM_TYPE = "arrow";
 
@@ -23,6 +29,18 @@ const HEAD_STROKE_FACTOR = 2;
 
 /** Angle between the shaft and each arrowhead barb, in radians. */
 const HEAD_ANGLE = Math.PI / 7;
+
+/**
+ * The shape of a arrow item's data, checked when an item comes from outside the
+ * board (an import, a peer's change) before it is built.
+ */
+export const ARROW_DATA: Validator = object({
+  x1: coordinate,
+  y1: coordinate,
+  x2: coordinate,
+  y2: coordinate,
+  options: roughOptions,
+});
 
 export const itemBuilder = (item: ArrowItemType, id?: string) =>
   new ArrowItem(item, id);

@@ -2,14 +2,19 @@ import { html, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { WhiteboardTool } from "../../lib/tool";
 import { getIconSvg } from "../../lib/icons";
-import { LineItem } from "./item";
+import { LineItem, LINE_DATA } from "./item";
 import { RoughCanvasOptions } from "../../lib/types";
 
 import "../../components/colorSelect";
+import { validate } from "../../lib/validate";
 
 export const LINE_TOOL_NAME = "line";
 
 export class LineTool extends WhiteboardTool<LineItem> {
+  public override validateData(data: unknown): string | null {
+    return validate(data, LINE_DATA);
+  }
+
   private currentItemId: string | null = null;
   private currentOptions: RoughCanvasOptions = {
     stroke: "#000000",

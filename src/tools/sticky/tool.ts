@@ -2,9 +2,10 @@ import { html, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { WhiteboardTool } from "../../lib/tool";
 import { getIconSvg } from "../../lib/icons";
-import { StickyItem } from "./item";
+import { StickyItem, STICKY_DATA } from "./item";
 
 import "../../components/colorSelect";
+import { validate } from "../../lib/validate";
 
 export const STICKY_TOOL_NAME = "sticky";
 
@@ -27,6 +28,10 @@ interface StickyToolOptions {
 }
 
 export class StickyTool extends WhiteboardTool<StickyItem> {
+  public override validateData(data: unknown): string | null {
+    return validate(data, STICKY_DATA);
+  }
+
   private lastSelectedItemId: string | null = null;
 
   private currentOptions: StickyToolOptions = {

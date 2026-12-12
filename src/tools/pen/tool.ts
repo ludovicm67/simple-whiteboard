@@ -2,13 +2,18 @@ import { html, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { WhiteboardTool } from "../../lib/tool";
 import { getIconSvg } from "../../lib/icons";
-import { PenItem, PenItemOptions } from "./item";
+import { PenItem, PenItemOptions, PEN_DATA } from "./item";
 
 import "../../components/colorSelect";
+import { validate } from "../../lib/validate";
 
 export const PEN_TOOL_NAME = "pen";
 
 export class PenTool extends WhiteboardTool<PenItem> {
+  public override validateData(data: unknown): string | null {
+    return validate(data, PEN_DATA);
+  }
+
   private currentItemId: string | null = null;
   private currentOptions: PenItemOptions = {
     size: 6,

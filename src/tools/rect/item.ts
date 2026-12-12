@@ -10,8 +10,26 @@ import {
 } from "../../lib/types";
 import type { Drawable } from "roughjs/bin/core";
 import { drawInWorld } from "../../lib/canvas";
+import {
+  coordinate,
+  object,
+  roughOptions,
+  type Validator,
+} from "../../lib/validate";
 
 export const RECT_ITEM_TYPE = "rect";
+
+/**
+ * The shape of a rect item's data, checked when an item comes from outside the
+ * board (an import, a peer's change) before it is built.
+ */
+export const RECT_DATA: Validator = object({
+  x1: coordinate,
+  y1: coordinate,
+  x2: coordinate,
+  y2: coordinate,
+  options: roughOptions,
+});
 
 export const itemBuilder = (item: RectItemType, id?: string) =>
   new RectItem(item, id);

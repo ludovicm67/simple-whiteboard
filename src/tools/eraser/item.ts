@@ -7,8 +7,33 @@ import {
 import { DrawingContext } from "../../lib/types";
 import { drawInWorld } from "../../lib/canvas";
 import { getSvgPathFromStroke } from "../../lib/svg";
+import {
+  arrayOf,
+  MAX_POINTS,
+  number,
+  object,
+  optional,
+  point,
+  string,
+  type Validator,
+} from "../../lib/validate";
 
 export const ERASER_ITEM_TYPE = "eraser";
+
+/**
+ * The shape of a eraser item's data, checked when an item comes from outside the
+ * board (an import, a peer's change) before it is built.
+ */
+export const ERASER_DATA: Validator = object({
+  path: arrayOf(point, MAX_POINTS),
+  options: object({
+    color: optional(string()),
+    size: optional(number(0, 500)),
+    smoothing: optional(number(-1, 1)),
+    thinning: optional(number(-1, 1)),
+    streamline: optional(number(-1, 1)),
+  }),
+});
 
 export const itemBuilder = (item: EraserItemType, id?: string) =>
   new EraserItem(item, id);

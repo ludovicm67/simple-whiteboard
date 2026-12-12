@@ -11,8 +11,26 @@ import {
 import type { Drawable } from "roughjs/bin/core";
 import { drawInWorld } from "../../lib/canvas";
 import { distanceToSegment } from "../../lib/geometry";
+import {
+  coordinate,
+  object,
+  roughOptions,
+  type Validator,
+} from "../../lib/validate";
 
 export const LINE_ITEM_TYPE = "line";
+
+/**
+ * The shape of a line item's data, checked when an item comes from outside the
+ * board (an import, a peer's change) before it is built.
+ */
+export const LINE_DATA: Validator = object({
+  x1: coordinate,
+  y1: coordinate,
+  x2: coordinate,
+  y2: coordinate,
+  options: roughOptions,
+});
 
 export const itemBuilder = (item: LineItemType, id?: string) =>
   new LineItem(item, id);
