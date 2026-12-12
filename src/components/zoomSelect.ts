@@ -31,7 +31,7 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
       --sw-surface: #ffffff;
       --sw-surface-translucent: color-mix(
         in srgb,
-        var(--sw-surface) 88%,
+        var(--sw-surface) 84%,
         transparent
       );
       --sw-border: rgba(15, 23, 42, 0.08);
@@ -39,10 +39,12 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
       --sw-text-muted: #59626d;
       --sw-accent: #135aa0;
       --sw-accent-soft: rgba(19, 90, 160, 0.12);
-      --sw-radius: 10px;
-      --sw-radius-sm: 6px;
-      --sw-shadow: 0 1px 2px rgba(15, 23, 42, 0.06),
-        0 6px 16px rgba(15, 23, 42, 0.1);
+      --sw-hover: rgba(15, 23, 42, 0.05);
+      --sw-radius: 12px;
+      --sw-radius-sm: 8px;
+      --sw-shadow: 0 1px 2px rgba(15, 23, 42, 0.05),
+        0 4px 12px -2px rgba(15, 23, 42, 0.08),
+        0 12px 32px -8px rgba(15, 23, 42, 0.12);
 
       position: relative;
       display: inline-block;
@@ -54,19 +56,21 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      height: 32px;
       background-color: transparent;
-      color: var(--sw-text-muted);
-      border: 1px solid var(--sw-border);
+      color: var(--sw-text);
+      border: none;
       border-radius: var(--sw-radius-sm);
-      padding: 3px 6px;
+      padding: 0 8px 0 10px;
+      font-size: 13px;
+      font-weight: 500;
       font: inherit;
       font-variant-numeric: tabular-nums;
       cursor: pointer;
       transition: background-color 0.15s ease, color 0.15s ease;
     }
     .zoom-button:hover {
-      background-color: rgba(15, 23, 42, 0.06);
-      color: var(--sw-text);
+      background-color: var(--sw-hover);
     }
     .zoom-button.open {
       background-color: var(--sw-accent-soft);
@@ -95,14 +99,14 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
     .dropdown {
       list-style-type: none;
       position: absolute;
-      bottom: calc(100% + 6px);
-      left: 0;
+      bottom: calc(100% + 10px);
+      left: -4px;
       min-width: 100%;
       margin: 0;
       padding: 4px;
       background-color: var(--sw-surface-translucent);
-      -webkit-backdrop-filter: blur(8px);
-      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(14px) saturate(160%);
+      backdrop-filter: blur(14px) saturate(160%);
       box-shadow: var(--sw-shadow);
       border: 1px solid var(--sw-border);
       border-radius: var(--sw-radius);
@@ -122,16 +126,16 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
       display: flex;
       align-items: center;
       gap: 8px;
-      font-size: 14px;
+      font-size: 13.5px;
       font-variant-numeric: tabular-nums;
-      padding: 6px 10px;
+      padding: 7px 10px;
       border-radius: var(--sw-radius-sm);
       cursor: pointer;
       white-space: nowrap;
       color: var(--sw-text);
     }
     .zoom-item:hover {
-      background-color: var(--sw-accent-soft);
+      background-color: var(--sw-hover);
     }
     .zoom-item.active {
       color: var(--sw-accent);

@@ -12,7 +12,7 @@ export const styles = css`
     /* Frosted, semi-transparent surface used by every floating panel. */
     --sw-surface-translucent: color-mix(
       in srgb,
-      var(--sw-surface) 88%,
+      var(--sw-surface) 84%,
       transparent
     );
     --sw-surface-muted: #f2f3f5;
@@ -21,10 +21,16 @@ export const styles = css`
     --sw-text-muted: #59626d;
     --sw-accent: #135aa0;
     --sw-accent-soft: rgba(19, 90, 160, 0.12);
-    --sw-radius: 10px;
-    --sw-radius-sm: 6px;
-    --sw-shadow: 0 1px 2px rgba(15, 23, 42, 0.06),
-      0 6px 16px rgba(15, 23, 42, 0.1);
+    --sw-accent-contrast: #ffffff;
+    --sw-hover: rgba(15, 23, 42, 0.05);
+    --sw-pressed: rgba(15, 23, 42, 0.09);
+    --sw-danger: #b3261e;
+    --sw-danger-soft: rgba(179, 38, 30, 0.08);
+    --sw-radius: 12px;
+    --sw-radius-sm: 8px;
+    --sw-shadow: 0 1px 2px rgba(15, 23, 42, 0.05),
+      0 4px 12px -2px rgba(15, 23, 42, 0.08),
+      0 12px 32px -8px rgba(15, 23, 42, 0.12);
 
     overflow: hidden;
   }
@@ -36,20 +42,62 @@ export const styles = css`
     color: var(--sw-text);
     position: relative;
     overflow: hidden;
+    font-size: 14px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    /* Narrow-board layouts follow the board's own width, not the window's. */
+    container-type: inline-size;
+  }
+
+  /*
+   * Every floating panel (toolbar, menu, options, footer) shares one look: a
+   * frosted surface with a hairline border and a soft, layered shadow.
+   */
+  .tools,
+  .tools-options,
+  .footer-tools {
+    background-color: var(--sw-surface-translucent);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+    border: 1px solid var(--sw-border);
+    border-radius: var(--sw-radius);
+    box-shadow: var(--sw-shadow);
   }
 
   .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     background-color: var(--sw-surface-muted);
     border-radius: var(--sw-radius-sm);
-    padding: 8px;
-    border: 1px solid var(--sw-border);
+    padding: 7px 12px;
+    border: 1px solid transparent;
     color: var(--sw-text);
     cursor: pointer;
     font: inherit;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    font-weight: 500;
+    font-size: 13px;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease,
+      border-color 0.15s ease;
   }
   .button:hover {
-    background-color: rgba(15, 23, 42, 0.08);
+    background-color: var(--sw-pressed);
+  }
+
+  /* Deleting is quiet until hovered, and never relies on colour alone: it
+     carries a trash icon. */
+  .button-delete {
+    margin-top: 14px;
+    background-color: transparent;
+    border-color: var(--sw-border);
+    color: var(--sw-danger);
+  }
+  .button-delete:hover {
+    background-color: var(--sw-danger-soft);
+    border-color: color-mix(in srgb, var(--sw-danger) 30%, transparent);
   }
 
   .width-100-percent {
@@ -91,7 +139,8 @@ export const styles = css`
   }
 
   /* Keyboard focus should always be clearly visible for accessibility. */
-  button:focus-visible {
+  button:focus-visible,
+  input:focus-visible {
     outline: 2px solid var(--sw-accent);
     outline-offset: 2px;
   }
@@ -104,9 +153,7 @@ export const styles = css`
     user-select: none;
   }
 
-  .menu button:hover {
-    background-color: var(--sw-surface-muted);
-  }
+  /* ------------------------------------------------------------- toolbar */
 
   .tools {
     display: flex;
@@ -115,106 +162,200 @@ export const styles = css`
     justify-content: start;
     user-select: none;
     gap: 2px;
-    padding: 4px;
-    border-radius: var(--sw-radius);
-    background-color: var(--sw-surface-translucent);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    border: 1px solid var(--sw-border);
-    margin: auto;
+    padding: 5px;
+    /* Centred between gutters that keep it clear of the menu button. */
     position: absolute;
     z-index: 1;
     top: 16px;
-    left: 50%;
-    transform: translateX(-50%);
-    box-shadow: var(--sw-shadow);
+    left: 72px;
+    right: 72px;
+    margin: 0 auto;
+    width: max-content;
+    max-width: calc(100% - 144px);
     overflow-x: auto;
     white-space: nowrap;
-    max-width: calc(100% - 128px);
-    scrollbar-width: thin;
+    scrollbar-width: none;
+  }
+  .tools::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Some tools are out of view: the fading edge shows the toolbar scrolls. */
+  .tools.tools--more {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      #000 calc(100% - 28px),
+      transparent
+    );
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   }
 
   .tools button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
     background-color: transparent;
     color: var(--sw-text);
     border: none;
     cursor: pointer;
-    padding: 8px;
+    padding: 0;
     border-radius: var(--sw-radius-sm);
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease,
+      box-shadow 0.15s ease;
     position: relative;
   }
 
+  .tools button svg {
+    width: 18px;
+    height: 18px;
+  }
+
   .tools button:hover {
-    background-color: rgba(15, 23, 42, 0.06);
+    background-color: var(--sw-hover);
   }
 
   .tools button:active {
-    background-color: rgba(15, 23, 42, 0.1);
+    background-color: var(--sw-pressed);
   }
 
-  /* The currently selected tool is highlighted with the accent color. */
+  /* The current tool is filled with the accent colour. */
   .tools .tools--active,
   .tools .tools--active:hover {
-    background-color: var(--sw-accent-soft);
-    color: var(--sw-accent);
+    background-color: var(--sw-accent);
+    color: var(--sw-accent-contrast);
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--sw-accent) 45%, transparent);
+  }
+
+  /* Divides groups of related tools. */
+  .tools-separator {
+    flex: none;
+    width: 1px;
+    height: 20px;
+    margin: 0 5px;
+    background-color: var(--sw-border);
   }
 
   #tools-tooltip {
     position: absolute;
-    top: 62px;
+    top: 66px;
     z-index: 2;
     display: none;
     background-color: #1f2933;
     color: #fff;
-    box-shadow: var(--sw-shadow);
-    padding: 4px 8px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+    padding: 5px 9px;
     font-size: 12px;
+    font-weight: 500;
     border-radius: var(--sw-radius-sm);
     pointer-events: none;
     white-space: nowrap;
   }
 
+  /* -------------------------------------------------------- options panel */
+
   .tools-options {
     user-select: none;
     position: absolute;
     z-index: 1;
-    box-shadow: var(--sw-shadow);
-    border: 1px solid var(--sw-border);
-    top: 88px;
-    width: 200px;
+    top: 76px;
     left: 16px;
-    background-color: var(--sw-surface-translucent);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    border-radius: var(--sw-radius);
-    padding: 12px 14px;
+    width: 224px;
+    padding: 14px 16px 16px;
+    max-height: calc(100% - 160px);
+    overflow-y: auto;
+    scrollbar-width: thin;
   }
 
+  /* Section labels. */
   .tools-options p {
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     color: var(--sw-text-muted);
-    margin: 0 0 6px;
+    margin: 0 0 8px;
   }
 
   .tools-options p:not(:first-child) {
-    margin-top: 12px;
+    margin-top: 16px;
   }
 
-  /* Range sliders and other native controls follow the accent color. */
+  .tools-options [role="radiogroup"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  /* A slim range slider with a round thumb, following the accent colour. */
   .tools-options input[type="range"] {
-    accent-color: var(--sw-accent);
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    height: 20px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .tools-options input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background-color: var(--sw-pressed);
+  }
+  .tools-options input[type="range"]::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background-color: var(--sw-pressed);
+  }
+  .tools-options input[type="range"]::-moz-range-progress {
+    height: 4px;
+    border-radius: 999px;
+    background-color: var(--sw-accent);
+  }
+  .tools-options input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border-radius: 50%;
+    background-color: var(--sw-surface);
+    border: 2px solid var(--sw-accent);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+    transition: transform 0.12s ease;
+  }
+  .tools-options input[type="range"]::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background-color: var(--sw-surface);
+    border: 2px solid var(--sw-accent);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+    transition: transform 0.12s ease;
+  }
+  .tools-options input[type="range"]:hover::-webkit-slider-thumb {
+    transform: scale(1.12);
+  }
+  .tools-options input[type="range"]:hover::-moz-range-thumb {
+    transform: scale(1.12);
+  }
+  .tools-options input[type="range"]:focus-visible {
+    outline-offset: 4px;
+    border-radius: 4px;
   }
 
-  /* Stacking-order ("Arrange") controls. */
+  /* Stacking-order ("Arrange") controls: one segmented control. */
   .layer-tools {
     display: flex;
     flex-direction: row;
-    gap: 4px;
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--sw-radius-sm);
+    background-color: var(--sw-surface-muted);
   }
 
   .layer-button {
@@ -222,18 +363,23 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background-color: var(--sw-surface-muted);
+    height: 28px;
+    background-color: transparent;
     color: var(--sw-text);
-    border: 1px solid var(--sw-border);
-    border-radius: var(--sw-radius-sm);
-    padding: 6px;
+    border: none;
+    border-radius: 6px;
+    padding: 0;
     cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease,
+      box-shadow 0.15s ease;
   }
 
   .layer-button:hover:not(:disabled) {
-    background-color: var(--sw-accent-soft);
+    background-color: var(--sw-surface);
     color: var(--sw-accent);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
   }
 
   .layer-button:disabled {
@@ -241,22 +387,18 @@ export const styles = css`
     cursor: default;
   }
 
+  /* --------------------------------------------------------------- footer */
+
   .footer-tools {
     position: absolute;
     z-index: 1;
-    bottom: 0;
-    left: 0;
-    background-color: var(--sw-surface-translucent);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    padding: 4px 10px;
-    border-top-right-radius: var(--sw-radius);
-    box-shadow: var(--sw-shadow);
+    bottom: 16px;
+    left: 16px;
+    padding: 4px;
     display: flex;
-    justify-content: space-between;
     flex-direction: row;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
     color: var(--sw-text-muted);
   }
 
@@ -265,23 +407,32 @@ export const styles = css`
     flex-direction: row;
     align-items: center;
     gap: 2px;
+    padding-right: 4px;
+    margin-right: 0;
+    border-right: 1px solid var(--sw-border);
   }
 
   .history-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    width: 32px;
+    height: 32px;
     background-color: transparent;
     color: var(--sw-text);
     border: none;
     border-radius: var(--sw-radius-sm);
-    padding: 4px;
+    padding: 0;
     cursor: pointer;
     transition: background-color 0.15s ease;
   }
 
   .history-button:hover:not(:disabled) {
-    background-color: rgba(15, 23, 42, 0.06);
+    background-color: var(--sw-hover);
+  }
+
+  .history-button:active:not(:disabled) {
+    background-color: var(--sw-pressed);
   }
 
   .history-button:disabled {
@@ -290,14 +441,23 @@ export const styles = css`
   }
 
   .footer-tools pre {
-    margin: 0;
+    margin: 0 6px;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
   }
 
-  @media (max-width: 450px) {
+  /* On a narrow board the toolbar also takes the space on the right. */
+  @container (max-width: 560px) {
+    .tools {
+      right: 16px;
+      max-width: calc(100% - 88px);
+    }
+  }
+
+  @container (max-width: 450px) {
     .tools-options {
-      width: calc(100% - 64px);
+      width: auto;
+      right: 16px;
     }
   }
 
@@ -305,55 +465,84 @@ export const styles = css`
 
   .confirm {
     margin: auto;
-    max-width: min(360px, calc(100% - 32px));
-    padding: 20px 22px;
+    max-width: min(380px, calc(100% - 32px));
+    padding: 24px;
     border: 1px solid var(--sw-border);
-    border-radius: var(--sw-radius);
+    border-radius: 16px;
     background-color: var(--sw-surface);
     color: var(--sw-text);
-    box-shadow: var(--sw-shadow);
+    box-shadow:
+      0 2px 6px rgba(15, 23, 42, 0.06),
+      0 24px 56px -12px rgba(15, 23, 42, 0.3);
+  }
+
+  .confirm[open] {
+    animation: confirm-pop 0.16s ease;
   }
 
   .confirm::backdrop {
-    background-color: rgba(15, 23, 42, 0.35);
-    -webkit-backdrop-filter: blur(2px);
-    backdrop-filter: blur(2px);
+    background-color: rgba(15, 23, 42, 0.28);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
   }
 
   .confirm-title {
     margin: 0;
-    font-size: 1.05rem;
-    font-weight: 700;
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
   }
 
   .confirm-message {
     margin: 8px 0 0;
-    font-size: 0.92rem;
+    font-size: 14px;
+    line-height: 1.5;
     color: var(--sw-text-muted);
   }
 
   .confirm-actions {
-    margin-top: 20px;
+    margin-top: 24px;
     display: flex;
     justify-content: flex-end;
     gap: 8px;
   }
 
   .confirm-actions .button {
-    padding: 8px 14px;
+    padding: 9px 16px;
+    font-size: 14px;
     font-weight: 600;
   }
 
-  /* The destructive choice looks like one, and not by color alone: it is the
+  /* The destructive choice looks like one, and not by colour alone: it is the
      filled button, the safe one stays quiet. */
   .button-danger {
-    background-color: #b3261e;
-    border-color: #b3261e;
+    background-color: var(--sw-danger);
+    border-color: var(--sw-danger);
     color: #fff;
   }
   .button-danger:hover {
-    background-color: #8f1d17;
-    border-color: #8f1d17;
+    background-color: color-mix(in srgb, var(--sw-danger) 82%, #000);
+    border-color: color-mix(in srgb, var(--sw-danger) 82%, #000);
+  }
+
+  @keyframes confirm-pop {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
   }
 
   canvas {

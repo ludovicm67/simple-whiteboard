@@ -208,16 +208,6 @@ export class PictureTool extends WhiteboardTool<PictureItem> {
     }
 
     // Case: item selected
-    const itemId = item.getId();
-    return html`
-      <button
-        class="button width-100-percent"
-        @click=${() => {
-          whiteboard.removeItemById(itemId, true);
-        }}
-      >
-        ${i18n.t("tool-options-delete")}
-      </button>
-    `;
+    return this.renderDeleteButton(item);
   }
 }

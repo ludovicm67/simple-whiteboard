@@ -32,39 +32,63 @@ const colorName = (color: string): string =>
 @customElement("color-select")
 export class ColorSelect extends LitElement {
   static styles = css`
+    :host {
+      display: inline-flex;
+    }
+
     button {
       display: inline-block;
-      width: 24px;
-      height: 24px;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      margin: 0;
+      border: none;
+      border-radius: 50%;
       background-color: var(--bg-color, #fff);
-      border-radius: 6px;
-      padding: 12px;
-      cursor: pointer;
-      border: 2px solid var(--border-color, transparent);
-      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
-      box-sizing: border-box;
       background-image: var(--bg-image, none);
-      margin: 2px;
-      transition: border-color 0.15s ease, transform 0.1s ease;
+      cursor: pointer;
+      /* A hairline keeps light colours (and white) visible on the panel. */
+      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14);
+      transition:
+        box-shadow 0.15s ease,
+        transform 0.12s ease;
     }
 
     button.transparent {
-      background-image: linear-gradient(45deg, #ccc 25%, transparent 25%),
-        linear-gradient(-45deg, #ccc 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, #ccc 75%),
-        linear-gradient(-45deg, transparent 75%, #ccc 75%);
-      background-size: 10px 10px;
-      background-position: 0 0, 0 5px, 5px -5px, -5px 0px;
+      background-color: #fff;
+      background-image: linear-gradient(45deg, #d5d8dd 25%, transparent 25%),
+        linear-gradient(-45deg, #d5d8dd 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #d5d8dd 75%),
+        linear-gradient(-45deg, transparent 75%, #d5d8dd 75%);
+      background-size: 8px 8px;
+      background-position:
+        0 0,
+        0 4px,
+        4px -4px,
+        -4px 0;
     }
 
     button:hover {
-      border-color: var(--sw-accent, #135aa0);
-      transform: scale(1.05);
+      transform: scale(1.1);
+    }
+
+    /* The chosen colour sits in an accent ring, set apart by a gap. */
+    button[aria-checked="true"] {
+      box-shadow:
+        inset 0 0 0 1px rgba(15, 23, 42, 0.14),
+        0 0 0 2px var(--sw-surface, #fff),
+        0 0 0 4px var(--sw-accent, #135aa0);
     }
 
     button:focus-visible {
       outline: 2px solid var(--sw-accent, #135aa0);
-      outline-offset: 2px;
+      outline-offset: 5px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      button {
+        transition: none;
+      }
     }
   `;
 
@@ -86,12 +110,6 @@ export class ColorSelect extends LitElement {
       }
     }
 
-    if (changedProperties.has("selected")) {
-      this.style.setProperty(
-        "--border-color",
-        this.selected ? "var(--sw-accent, #135aa0)" : "transparent"
-      );
-    }
   }
 
   handleClick() {

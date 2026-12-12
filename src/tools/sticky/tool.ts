@@ -158,14 +158,7 @@ export class StickyTool extends WhiteboardTool<StickyItem> {
           whiteboard.partialItemUpdateById(itemId, { fontSize: value });
         }}
       />
-      <button
-        class="button width-100-percent"
-        @click=${() => {
-          whiteboard.removeItemById(item.getId(), true);
-        }}
-      >
-        ${i18n.t("tool-options-delete")}
-      </button>
+      ${this.renderDeleteButton(item)}
     `;
   }
 
