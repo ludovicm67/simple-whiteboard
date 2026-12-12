@@ -7,6 +7,7 @@ import {
   itemTypes,
   selectedId,
   worldToClient,
+  pressTab,
   expect,
 } from "./helpers";
 
@@ -269,7 +270,7 @@ test("the clear dialog is operable with the keyboard alone", async ({
   await expect(
     confirmDialog(page).getByRole("button", { name: "Cancel" })
   ).toBeFocused();
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(
     confirmDialog(page).getByRole("button", { name: "Clear" })
   ).toBeFocused();

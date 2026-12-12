@@ -4,8 +4,36 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Let a new release settle for a week before proposing it: most
+    # compromised releases are caught and pulled within days.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns:
+          - "*"
 
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
+    # One PR per group instead of one per package. A package goes to the first
+    # group that matches; major updates of the other packages still get their
+    # own PR, so a breaking change never blocks the routine ones.
+    groups:
+      typescript:
+        patterns:
+          - "typescript"
+          - "@typescript/*"
+      dependencies:
+        dependency-type: "production"
+        update-types:
+          - "minor"
+          - "patch"
+      dev-dependencies:
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"

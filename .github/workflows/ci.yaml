@@ -1,59 +1,88 @@
-name: Deploy on GitHub Pages
+name: CI
 
 on:
-  push:
-    branches:
-      - main
+  pull_request:
   workflow_dispatch:
+  # Release calls this workflow on every push to `main`, so it only publishes
+  # once everything passes (and `main` gets its checks that way).
+  workflow_call:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
-  cancel-in-progress: false
+  # The `ci-` prefix keeps this group distinct from the caller's own group when
+  # Release runs it (`github.workflow` is then the caller's name), which would
+  # otherwise deadlock.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  pages:
+  test:
+    name: Type-check, build and unit tests
     runs-on: ubuntu-latest
 
     defaults:
       run:
         shell: bash
 
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Full history so the sitemap can derive each page's `lastmod` from
-          # its last commit date instead of falling back to the build date.
-          fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "lts/*"
           cache: "npm"
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
-      - name: Build the site
-        run: npm run build:site
+      - name: Type-check and build
+        run: npm run build
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v6
+      - name: Run unit tests
+        run: npm test
 
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v5
+  e2e:
+    name: E2E (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: "./dist-site"
+          persist-credentials: false
 
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "lts/*"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Run end-to-end tests
+        run: npm run test:e2e -- --project=${{ matrix.browser }}
+
+      - name: Upload report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: playwright-report/
+          retention-days: 7
