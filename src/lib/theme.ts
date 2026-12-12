@@ -92,6 +92,9 @@ const CACHE_LIMIT = 512;
  * affected. A colour in a form it cannot read is returned as is.
  */
 export const toDarkColor = (color: string): string => {
+  if (typeof color !== "string") {
+    return color;
+  }
   const known = cache.get(color);
   if (known !== undefined) {
     return known;

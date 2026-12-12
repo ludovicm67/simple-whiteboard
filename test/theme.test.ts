@@ -41,3 +41,9 @@ test("keeps transparency, and leaves unknown colours alone", () => {
   assert.equal(toDarkColor("transparent"), "transparent");
   assert.equal(toDarkColor("hsl(0 100% 50%)"), "hsl(0 100% 50%)");
 });
+
+test("leaves a missing colour as it is", () => {
+  for (const color of [undefined, null, 0]) {
+    assert.equal(toDarkColor(color as unknown as string), color);
+  }
+});

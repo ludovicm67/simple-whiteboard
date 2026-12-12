@@ -119,20 +119,9 @@ export class KeyboardController implements ReactiveController {
         .getSelectedItems()
         .filter((item) => item.isRemovableWithBackspace());
       if (removable.length > 0 && !isEditableTarget(e)) {
-        const i18n = board.getI18nContext();
-        const message =
-          removable.length === 1
-            ? i18n.t("whiteboard-removed", {
-                name: this.itemLabel(removable[0]),
-              })
-            : i18n.t("whiteboard-removed-many", { count: removable.length });
         // Without this, WebKit treats Backspace as "go back" and leaves the page.
         e.preventDefault();
-        board.removeItemsByIds(
-          removable.map((item) => item.getId()),
-          true,
-        );
-        this.announce(message);
+        this.removeItems(removable);
         return;
       }
     }
@@ -236,7 +225,6 @@ export class KeyboardController implements ReactiveController {
    */
   private handleSelectionShortcut(e: KeyboardEvent, key: string): boolean {
     const board = this.board;
-    const i18n = board.getI18nContext();
     const ids = board.getSelectedItemIds();
     const hasSelection = ids.length > 0;
 
@@ -257,8 +245,7 @@ export class KeyboardController implements ReactiveController {
     if (key === "d" && hasSelection && !e.shiftKey) {
       // Without this, the browser bookmarks the page.
       e.preventDefault();
-      const copies = board.duplicateSelection();
-      this.announce(i18n.t("whiteboard-duplicated", { count: copies.length }));
+      this.duplicateSelection();
       return true;
     }
 
@@ -280,8 +267,32 @@ export class KeyboardController implements ReactiveController {
     return false;
   }
 
+  /** Duplicate the selected items, and announce how many copies there are. */
+  duplicateSelection(): void {
+    const copies = this.board.duplicateSelection();
+    this.announce(
+      this.board
+        .getI18nContext()
+        .t("whiteboard-duplicated", { count: copies.length }),
+    );
+  }
+
+  /** Remove items (as one undo step), and announce what was removed. */
+  removeItems(items: WhiteboardItem<WhiteboardItemType>[]): void {
+    const i18n = this.board.getI18nContext();
+    const message =
+      items.length === 1
+        ? i18n.t("whiteboard-removed", { name: this.itemLabel(items[0]) })
+        : i18n.t("whiteboard-removed-many", { count: items.length });
+    this.board.removeItemsByIds(
+      items.map((item) => item.getId()),
+      true,
+    );
+    this.announce(message);
+  }
+
   /** Select every item, and announce how many there are. */
-  private selectAll(): void {
+  selectAll(): void {
     const board = this.board;
     const i18n = board.getI18nContext();
     const items = board.getItems();

@@ -148,7 +148,8 @@ export abstract class WhiteboardTool<
       clickCallback(color);
       whiteboard.requestUpdate();
     };
-    const current = currentColor.toLowerCase();
+    // An item from elsewhere may have no colour at all.
+    const current = String(currentColor ?? "").toLowerCase();
     const isPreset = colors.some((color) => color.toLowerCase() === current);
     // Only a hex colour is shown in the picker (a colour from a peer is any
     // string, and a colour input only takes hex anyway).

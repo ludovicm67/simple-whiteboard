@@ -8,8 +8,11 @@ import {
   number,
   object,
   optional,
+  optionValue,
   point,
+  pointsOf,
   roughOptions,
+  roughOptionsOf,
   string,
   validate,
 } from "../src/lib/validate.ts";
@@ -57,6 +60,43 @@ test("objects check their listed fields and keep the others", () => {
   for (const bad of [null, [], "x", 1]) {
     assert.notEqual(validate(bad, shape), null, JSON.stringify(bad));
   }
+});
+
+test("unlisted fields named like Object methods are still checked", () => {
+  const shape = object({ x: coordinate }, optionValue);
+  assert.equal(validate({ x: 1, dash: [1, 2] }, shape), null);
+  const inherited = ["toString", "constructor", "hasOwnProperty", "__proto__"];
+  for (const key of inherited) {
+    // JSON.parse makes even `__proto__` an own key, as a peer's data would.
+    const data = JSON.parse(`{"x": 1, "${key}": {"deep": {"deeper": 1}}}`);
+    assert.notEqual(validate(data, shape), null, key);
+  }
+});
+
+test("shapes keep only the Rough.js options that are checked", () => {
+  const options = {
+    stroke: "#000000",
+    strokeWidth: 2,
+    seed: 42,
+    strokeLineDash: [0.01, 0.01],
+    fillLineDash: [0.01, 0.01],
+    fixedDecimalPlaceDigits: 101,
+    extra: "dropped",
+  };
+  assert.equal(validate(options, roughOptions), null);
+  assert.deepEqual(roughOptionsOf(options), {
+    stroke: "#000000",
+    strokeWidth: 2,
+    seed: 42,
+  });
+});
+
+test("points keep only their coordinates", () => {
+  const deep = { a: { b: { c: 1 } } };
+  const path = [{ x: 1, y: 2, deep }, { x: 3, y: 4 }];
+  const copy = pointsOf(path);
+  assert.deepEqual(copy, [{ x: 1, y: 2 }, { x: 3, y: 4 }]);
+  assert.notEqual(copy[1], path[1]);
 });
 
 test("Rough.js options accept what the tools produce", () => {

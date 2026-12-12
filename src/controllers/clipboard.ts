@@ -54,6 +54,12 @@ const onWindowBlur = () => {
   }
 };
 
+/**
+ * How many boards listen for `onWindowBlur`: all of them share the one
+ * listener, so it only goes once the last of them goes.
+ */
+let blurListeners = 0;
+
 /** What the board gives the controller, beyond its public methods. */
 export interface ClipboardBridge {
   /** The board's tools, asked in turn to take pasted files or text. */
@@ -142,14 +148,18 @@ export class ClipboardController implements ReactiveController {
     document.addEventListener("copy", this.onCopy);
     document.addEventListener("cut", this.onCut);
     document.addEventListener("paste", this.onPaste);
-    window.addEventListener("blur", onWindowBlur);
+    if (blurListeners++ === 0) {
+      window.addEventListener("blur", onWindowBlur);
+    }
   }
 
   hostDisconnected(): void {
     document.removeEventListener("copy", this.onCopy);
     document.removeEventListener("cut", this.onCut);
     document.removeEventListener("paste", this.onPaste);
-    window.removeEventListener("blur", onWindowBlur);
+    if (--blurListeners === 0) {
+      window.removeEventListener("blur", onWindowBlur);
+    }
     this.settle();
   }
 
@@ -178,7 +188,9 @@ export class ClipboardController implements ReactiveController {
    * @returns How many items were copied.
    */
   copy(): number {
-    const count = this.runCommand("copy") ?? this.copyToPage();
+    const command = this.runCommand("copy");
+    // The copy event announces what it copies; without it, this does.
+    const count = command ?? this.announceCopy("copy", this.copyToPage());
     if (count > 0 && clipboard?.newest) {
       this.writeSystem();
     }
@@ -191,7 +203,8 @@ export class ClipboardController implements ReactiveController {
    * @returns How many items were cut.
    */
   cut(): number {
-    const count = this.runCommand("cut") ?? this.cutToPage();
+    const command = this.runCommand("cut");
+    const count = command ?? this.announceCopy("cut", this.cutToPage());
     if (count > 0 && clipboard?.newest) {
       this.writeSystem();
     }
@@ -300,9 +313,10 @@ export class ClipboardController implements ReactiveController {
       this.fellBack = { kind, at: Date.now() };
       if (kind === "paste") {
         this.announcePaste(this.paste().length > 0);
+      } else if (kind === "copy") {
+        this.copy();
       } else {
-        const count = kind === "copy" ? this.copy() : this.cut();
-        this.announceCopy(kind, count);
+        this.cut();
       }
     }, 0);
     this.expected = { kind, timer };
@@ -497,7 +511,12 @@ export class ClipboardController implements ReactiveController {
     );
   }
 
-  private announceCopy(kind: "copy" | "cut", count: number): void {
+  /**
+   * Announce a copy or cut.
+   *
+   * @returns `count`, for chaining.
+   */
+  private announceCopy(kind: "copy" | "cut", count: number): number {
     if (count > 0) {
       const i18n = this.board.getI18nContext();
       this.bridge.announce(
@@ -506,6 +525,7 @@ export class ClipboardController implements ReactiveController {
         }),
       );
     }
+    return count;
   }
 
   private announcePaste(pasted: boolean): void {

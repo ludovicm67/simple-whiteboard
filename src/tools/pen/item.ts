@@ -20,6 +20,7 @@ import {
   string,
   type Validator,
   pick,
+  pointsOf,
 } from "../../lib/validate";
 
 export const PEN_ITEM_TYPE = "pen";
@@ -51,6 +52,15 @@ const PEN_OPTION_KEYS: (keyof PenItemOptions)[] = [
   "thinning",
   "streamline",
 ];
+
+/**
+ * The options the item keeps: only the known ones (see `pick`), with the
+ * tool's defaults for the optional ones its data may lack.
+ */
+const penOptions = (options: PenItemOptions): PenItemOptions => ({
+  ...{ color: "#000000" },
+  ...pick(options, PEN_OPTION_KEYS),
+});
 
 export interface PenItemOptions {
   color: string;
@@ -109,8 +119,8 @@ export class PenItem extends WhiteboardItem<PenItemType> {
   constructor(item: PenItemType, id?: string) {
     super(item, id);
 
-    this.path = item.path;
-    this.options = pick(item.options, PEN_OPTION_KEYS);
+    this.path = pointsOf(item.path);
+    this.options = penOptions(item.options);
   }
 
   /**
@@ -152,9 +162,9 @@ export class PenItem extends WhiteboardItem<PenItemType> {
   public override partialUpdate(item: Partial<PenItemType>): void {
     this.applyRotation(item, false);
     this.outline = null;
-    this.path = item.path ?? this.path;
+    this.path = item.path ? pointsOf(item.path) : this.path;
     this.options = item.options
-      ? pick(item.options, PEN_OPTION_KEYS)
+      ? penOptions(item.options)
       : this.options;
   }
 
@@ -167,8 +177,8 @@ export class PenItem extends WhiteboardItem<PenItemType> {
   public override update(item: PenItemType): void {
     this.applyRotation(item, true);
     this.outline = null;
-    this.path = item.path;
-    this.options = pick(item.options, PEN_OPTION_KEYS);
+    this.path = pointsOf(item.path);
+    this.options = penOptions(item.options);
   }
 
   /**

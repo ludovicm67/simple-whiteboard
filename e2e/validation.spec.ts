@@ -179,7 +179,91 @@ test("unknown option keys are not kept", async ({ page }) => {
     ]);
     return ["p", "t"].map((id) => app.getItemById(id).export().data.options);
   });
-  expect(options).toEqual([{ size: 4, color: "#000" }, { fontSize: 16 }]);
+  expect(options).toEqual([
+    { size: 4, color: "#000" },
+    { fontFamily: "sans-serif", color: "#000000", fontSize: 16 },
+  ]);
+});
+
+test("items without colours are drawn and edited, light or dark", async ({
+  page,
+}) => {
+  const errors = pageErrors(page);
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  const ids = ["s", "p", "e", "t"];
+  await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    const path = [{ x: 0, y: 0 }, { x: 40, y: 40 }];
+    app.importItems([
+      { id: "s", type: "sticky", data: { x1: -300, y1: -60, x2: -180, y2: 60, content: "Note", fontSize: 16 } },
+      { id: "p", type: "pen", data: { path, options: { size: 4 } } },
+      { id: "e", type: "eraser", data: { path, options: { size: 4 } } },
+      { id: "t", type: "text", data: { x: 100, y: 0, content: "hi", options: { fontSize: 16 } } },
+    ]);
+    app.setCurrentTool("pointer");
+  });
+  const panel = page.locator("simple-whiteboard").locator(".tools-options");
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((theme) => {
+      document.getElementById("app")!.setAttribute("theme", theme);
+    }, theme);
+    for (const id of ids) {
+      await page.evaluate(
+        (id) => (document.getElementById("app") as any).setSelectedItemId(id),
+        id
+      );
+      await expect(panel).toBeVisible();
+      await page.evaluate(
+        () => new Promise((r) => requestAnimationFrame(() => r(null)))
+      );
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+test("extra keys on a pen's points are not kept", async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    // Deep enough to make cloning the data throw, were it kept.
+    let deep: object = {};
+    for (let i = 0; i < 20000; i++) {
+      deep = { deep };
+    }
+    app.importItems([
+      { id: "p", type: "pen", data: { path: [{ x: 0, y: 0, deep }, { x: 9, y: 9 }], options: { size: 4 } } },
+      { id: "e", type: "eraser", data: { path: [{ x: 0, y: 0, deep }, { x: 9, y: 9 }], options: { size: 4 } } },
+    ]);
+    const items = app.exportItems();
+    structuredClone(items);
+    return items.map((item: any) => item.data.path);
+  });
+  expect(result).toEqual([
+    [{ x: 0, y: 0 }, { x: 9, y: 9 }],
+    [{ x: 0, y: 0 }, { x: 9, y: 9 }],
+  ]);
+});
+
+test("shapes keep only the drawing options that are checked", async ({
+  page,
+}) => {
+  const options = await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    const options = {
+      stroke: "#000000",
+      strokeWidth: 2,
+      strokeLineDash: [0.01, 0.01],
+      fillLineDash: [0.01, 0.01],
+      fixedDecimalPlaceDigits: 101,
+    };
+    app.importItems([
+      { id: "r", type: "rect", data: { x1: -1e5, y1: 0, x2: 1e5, y2: 10, options } },
+      { id: "c", type: "circle", data: { x: 0, y: 0, diameter: 100, options } },
+    ]);
+    return app.exportItems().map((item: any) => item.data.options);
+  });
+  for (const kept of options) {
+    expect(kept).toEqual({ stroke: "#000000", strokeWidth: 2 });
+  }
 });
 
 test("a peer's partial update is refused when it would break the item", async ({

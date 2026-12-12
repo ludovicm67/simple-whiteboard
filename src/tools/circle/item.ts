@@ -20,6 +20,7 @@ import {
   number,
   object,
   roughOptions,
+  roughOptionsOf,
   type Validator,
 } from "../../lib/validate";
 
@@ -72,7 +73,7 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
     this.x = item.x;
     this.y = item.y;
     this.diameter = item.diameter;
-    this.options = item.options;
+    this.options = roughOptionsOf(item.options);
   }
 
   /**
@@ -119,7 +120,7 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
     this.x = item.x ?? this.x;
     this.y = item.y ?? this.y;
     this.diameter = item.diameter ?? this.diameter;
-    this.options = item.options ?? this.options;
+    this.options = item.options ? roughOptionsOf(item.options) : this.options;
   }
 
   /**
@@ -134,7 +135,7 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
     this.x = item.x;
     this.y = item.y;
     this.diameter = item.diameter;
-    this.options = item.options;
+    this.options = roughOptionsOf(item.options);
   }
 
   /**

@@ -43,10 +43,11 @@ export const styles = css`
     color-scheme: light;
     --sw-board: #fcfcff;
     --sw-surface: #ffffff;
-    /* Frosted, semi-transparent surface used by every floating panel. */
+    /* Frosted, semi-transparent surface used by every floating panel: opaque
+       enough that its muted text stays readable over the drawing. */
     --sw-surface-translucent: color-mix(
       in srgb,
-      var(--sw-surface) 76%,
+      var(--sw-surface) 92%,
       transparent
     );
     --sw-surface-muted: #f2f3f5;

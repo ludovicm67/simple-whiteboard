@@ -17,6 +17,7 @@ import {
   string,
   type Validator,
   pick,
+  pointsOf,
 } from "../../lib/validate";
 
 export const ERASER_ITEM_TYPE = "eraser";
@@ -47,6 +48,15 @@ const ERASER_OPTION_KEYS: (keyof EraserItemOptions)[] = [
   "thinning",
   "streamline",
 ];
+
+/**
+ * The options the item keeps: only the known ones (see `pick`), with the
+ * tool's defaults for the optional ones its data may lack.
+ */
+const eraserOptions = (options: EraserItemOptions): EraserItemOptions => ({
+  ...{ color: "#ffffff" },
+  ...pick(options, ERASER_OPTION_KEYS),
+});
 
 export interface EraserItemOptions {
   color: string;
@@ -81,8 +91,8 @@ export class EraserItem extends WhiteboardItem<EraserItemType> {
   constructor(item: EraserItemType, id?: string) {
     super(item, id);
 
-    this.path = item.path;
-    this.options = pick(item.options, ERASER_OPTION_KEYS);
+    this.path = pointsOf(item.path);
+    this.options = eraserOptions(item.options);
   }
 
   /**
@@ -118,10 +128,8 @@ export class EraserItem extends WhiteboardItem<EraserItemType> {
    */
   public override partialUpdate(item: Partial<EraserItemType>): void {
     this.outline = null;
-    this.path = item.path ?? this.path;
-    this.options = item.options
-      ? pick(item.options, ERASER_OPTION_KEYS)
-      : this.options;
+    this.path = item.path ? pointsOf(item.path) : this.path;
+    this.options = item.options ? eraserOptions(item.options) : this.options;
   }
 
   /**
@@ -132,8 +140,8 @@ export class EraserItem extends WhiteboardItem<EraserItemType> {
    */
   public override update(item: EraserItemType): void {
     this.outline = null;
-    this.path = item.path;
-    this.options = pick(item.options, ERASER_OPTION_KEYS);
+    this.path = pointsOf(item.path);
+    this.options = eraserOptions(item.options);
   }
 
   /**

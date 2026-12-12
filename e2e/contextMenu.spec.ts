@@ -283,6 +283,59 @@ test("from the keyboard: Shift+F10 opens it, arrows move, Enter runs", async ({
   await expect(menu(page)).toHaveCount(0);
 });
 
+/** What the board last announced to assistive technology. */
+const status = async (page: Page) =>
+  (await board(page).locator('[role="status"]').textContent())?.trim();
+
+test("menu actions are announced like their shortcuts", async ({ page }) => {
+  await load(page);
+  await rightClick(page, 0, 250);
+  await entry(page, "Select all").click();
+  await expect.poll(() => status(page)).toBe("2 items selected");
+  await rightClick(page, 50, 0);
+  await entry(page, "Duplicate").click();
+  await expect.poll(() => status(page)).toBe("Duplicated");
+  await rightClick(page, 66, 16);
+  await entry(page, "Delete").click();
+  await expect.poll(() => status(page)).toBe("2 items deleted");
+  expect(await itemCount(page)).toBe(2);
+});
+
+test("copy and cut are announced once without the copy command", async ({
+  page,
+}) => {
+  await load(page);
+  // Without `execCommand`, the menu copies to the page's clipboard alone.
+  await page.evaluate(() => {
+    (document as any).execCommand = undefined;
+  });
+  await rightClick(page, -150, 0);
+  await entry(page, "Copy").click();
+  // Announced twice, the text would gain an invisible character.
+  await expect.poll(() => status(page)).toBe("Copied");
+  expect(
+    await board(page).locator('[role="status"]').textContent()
+  ).not.toContain("\u200b");
+  await rightClick(page, -150, 0);
+  await entry(page, "Cut").click();
+  await expect.poll(() => status(page)).toBe("Cut");
+  expect(await order(page)).toEqual(["b"]);
+});
+
+test("keys pressed in the menu do not reach the board", async ({ page }) => {
+  await load(page);
+  await select(page, ["b"]);
+  await focusCanvas(page);
+  await page.keyboard.press("Shift+F10");
+  await expect(menu(page)).toBeVisible();
+  // Not Backspace: WebKit goes back in history on one nothing prevents.
+  for (const key of ["Delete", "Control+d", "Meta+d"]) {
+    await page.keyboard.press(key);
+  }
+  expect(await order(page)).toEqual(["a", "b"]);
+  await expect(menu(page)).toBeVisible();
+});
+
 test("edit text, from the menu or with a double-click", async ({ page }) => {
   await load(page, [TEXT, rect("a", -300, -50, -200, 50)]);
   const editor = board(page).locator("textarea");
