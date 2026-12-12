@@ -10,8 +10,27 @@ import {
 } from "../../lib/types";
 import type { Drawable } from "roughjs/bin/core";
 import { drawInWorld } from "../../lib/canvas";
+import {
+  coordinate,
+  MAX_COORDINATE,
+  number,
+  object,
+  roughOptions,
+  type Validator,
+} from "../../lib/validate";
 
 export const CIRCLE_ITEM_TYPE = "circle";
+
+/**
+ * The shape of a circle item's data, checked when an item comes from outside the
+ * board (an import, a peer's change) before it is built.
+ */
+export const CIRCLE_DATA: Validator = object({
+  x: coordinate,
+  y: coordinate,
+  diameter: number(0, 2 * MAX_COORDINATE),
+  options: roughOptions,
+});
 
 export const itemBuilder = (item: CircleItemType, id?: string) =>
   new CircleItem(item, id);

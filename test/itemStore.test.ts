@@ -29,7 +29,10 @@ const makeHost = () => ({
   commits: 0,
   interacting: false,
   events: [] as any[],
-  tools: new Map<string, { import: (e: any) => any }>(),
+  tools: new Map<
+    string,
+    { import: (e: any) => any; validateData?: (data: unknown) => string | null }
+  >(),
   requestUpdate() {
     this.updates++;
   },
@@ -288,6 +291,78 @@ test("importItem throws for an unknown tool when shouldThrow is set", () => {
     () => store.importItem({ id: "a", type: "ghost", data: {} } as any, true),
     /Tool not found: ghost/
   );
+});
+
+// --- Validation -------------------------------------------------------------
+
+/** A tool whose items need a numeric `x` in their data. */
+const strictTool = () => ({
+  import: (e: any) => ({ ...makeItem(e.id, "dot"), data: e.data }),
+  validateData: (data: any) =>
+    typeof data?.x === "number" ? null : "data.x must be a number",
+});
+
+test("an item whose data the tool refuses is skipped, or throws", () => {
+  const host = makeHost();
+  host.tools.set("dot", strictTool());
+  const store = new ItemStore(host as any);
+
+  const errors: string[] = [];
+  const log = console.error;
+  console.error = (message: string) => errors.push(message);
+  store.importItems([
+    { id: "good", type: "dot", data: { x: 1 } },
+    { id: "bad", type: "dot", data: { x: "1" } },
+  ] as any);
+  assert.equal(store.importItem({ id: "bad", type: "dot", data: {} } as any), null);
+  console.error = log;
+
+  assert.deepEqual(store.getItems().map((i) => i.getId()), ["good"]);
+  assert.match(errors[0], /Invalid dot item "bad": data.x must be a number/);
+  assert.throws(
+    () => store.importItem({ id: "bad", type: "dot", data: {} } as any, true),
+    /Invalid dot item "bad"/
+  );
+  // A full replacement given as exported JSON is checked too.
+  console.error = () => {};
+  store.updateItem("good", { id: "good", type: "dot", data: { x: null } } as any);
+  console.error = log;
+  assert.deepEqual((store.getItemById("good") as any).data, { x: 1 });
+});
+
+test("a silent partial update is checked against what the item would become", () => {
+  const host = makeHost();
+  host.tools.set("dot", strictTool());
+  const store = new ItemStore(host as any);
+  const item = {
+    ...makeItem("d", "dot"),
+    export: () => ({ id: "d", type: "dot", data: { x: 1, y: 2 } }),
+  };
+  store.addItem(item as any, false);
+
+  const log = console.error;
+  console.error = () => {};
+  store.partialItemUpdateById("d", { x: "oops" } as any, false);
+  console.error = log;
+  assert.equal(item.lastUpdate, null);
+
+  store.partialItemUpdateById("d", { y: 5 } as any, false);
+  assert.deepEqual(item.lastUpdate, { y: 5 });
+});
+
+test("the board's own partial updates are not checked", () => {
+  const host = makeHost();
+  host.tools.set("dot", {
+    ...strictTool(),
+    validateData: () => {
+      throw new Error("must not be called");
+    },
+  });
+  const store = new ItemStore(host as any);
+  const item = makeItem("d", "dot");
+  store.addItem(item as any);
+  store.partialItemUpdateById("d", { x: 2 } as any);
+  assert.deepEqual(item.lastUpdate, { x: 2 });
 });
 
 // --- Stacking order (z-order) ----------------------------------------------

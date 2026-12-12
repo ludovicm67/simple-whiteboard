@@ -6,6 +6,15 @@ import {
 import { DrawingContext } from "../../lib/types";
 import { SimpleWhiteboard } from "../../simple-whiteboard";
 import { findParentWhiteboard } from "../../lib/dom";
+import {
+  coordinate,
+  MAX_TEXT_LENGTH,
+  number,
+  object,
+  optional,
+  string,
+  type Validator,
+} from "../../lib/validate";
 
 export const TEXT_ITEM_TYPE = "text";
 
@@ -26,6 +35,21 @@ const PADDING_Y = 5;
 const FALLBACK_CHAR_WIDTH_RATIO = 0.6;
 const FALLBACK_ASCENT_RATIO = 1;
 const FALLBACK_DESCENT_RATIO = 0.25;
+
+/**
+ * The shape of a text item's data, checked when an item comes from outside the
+ * board (an import, a peer's change) before it is built.
+ */
+export const TEXT_DATA: Validator = object({
+  x: coordinate,
+  y: coordinate,
+  content: string(MAX_TEXT_LENGTH),
+  options: object({
+    fontSize: number(1, 1000),
+    fontFamily: optional(string()),
+    color: optional(string()),
+  }),
+});
 
 export const itemBuilder = (item: TextItemType, id?: string) =>
   new TextItem(item, id);

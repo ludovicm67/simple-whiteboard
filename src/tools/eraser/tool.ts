@@ -2,8 +2,9 @@ import { html, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { WhiteboardTool } from "../../lib/tool";
 import { getIconSvg } from "../../lib/icons";
-import { EraserItem } from "./item";
+import { EraserItem, ERASER_DATA } from "./item";
 import { DrawingContext, Point } from "../../lib/types";
+import { validate } from "../../lib/validate";
 
 export const ERASER_TOOL_NAME = "eraser";
 
@@ -23,6 +24,10 @@ const DEFAULT_ERASER_SIZE = 40;
  * stays in sync with other clients.
  */
 export class EraserTool extends WhiteboardTool<EraserItem> {
+  public override validateData(data: unknown): string | null {
+    return validate(data, ERASER_DATA);
+  }
+
   // Diameter of the eraser, in world units.
   private size = DEFAULT_ERASER_SIZE;
 

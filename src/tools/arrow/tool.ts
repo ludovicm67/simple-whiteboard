@@ -2,14 +2,19 @@ import { html, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { WhiteboardTool } from "../../lib/tool";
 import { getIconSvg } from "../../lib/icons";
-import { ArrowItem } from "./item";
+import { ArrowItem, ARROW_DATA } from "./item";
 import { RoughCanvasOptions } from "../../lib/types";
 
 import "../../components/colorSelect";
+import { validate } from "../../lib/validate";
 
 export const ARROW_TOOL_NAME = "arrow";
 
 export class ArrowTool extends WhiteboardTool<ArrowItem> {
+  public override validateData(data: unknown): string | null {
+    return validate(data, ARROW_DATA);
+  }
+
   private currentItemId: string | null = null;
   private currentOptions: RoughCanvasOptions = {
     stroke: "#000000",

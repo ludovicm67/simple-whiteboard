@@ -5,8 +5,31 @@ import {
 } from "../../lib/item";
 import { DrawingContext, ResizeHandle } from "../../lib/types";
 import { isAllowedPictureSrc } from "../../lib/pictureSrc";
+import {
+  coordinate,
+  nullable,
+  object,
+  string,
+  type Validator,
+} from "../../lib/validate";
 
 export const PICTURE_ITEM_TYPE = "picture";
+
+/** Longest picture source accepted: about 20 MB, for `data:` URLs. */
+const MAX_PICTURE_SRC_LENGTH = 20_000_000;
+
+/**
+ * The shape of a picture item's data, checked when an item comes from outside the
+ * board (an import, a peer's change) before it is built.
+ */
+export const PICTURE_DATA: Validator = object({
+  x1: coordinate,
+  y1: coordinate,
+  x2: coordinate,
+  y2: coordinate,
+  // A picture may be a large `data:` URL.
+  src: nullable(string(MAX_PICTURE_SRC_LENGTH)),
+});
 
 export const itemBuilder = (item: PictureItemType, id?: string) =>
   new PictureItem(item, id);

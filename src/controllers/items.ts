@@ -126,6 +126,11 @@ export class ItemStore {
     if (!tool) {
       return fail(`Tool not found: ${item.type}`);
     }
+    // Optional: a tool that does not extend `WhiteboardTool` may lack it.
+    const error = tool.validateData?.(item.data);
+    if (error) {
+      return fail(`Invalid ${item.type} item "${item.id}": ${error}`);
+    }
     return tool.import(item);
   }
 
@@ -311,6 +316,22 @@ export class ItemStore {
     const index = this.getItemIndexById(itemId);
     if (index === null) {
       return;
+    }
+    // A change applied silently comes from outside (a peer): check what the
+    // item would become. The board's own tools are trusted.
+    if (!sendEvent) {
+      const current = this.items[index];
+      const tool = this.host.getToolInstance(current.getType());
+      const error = tool?.validateData?.({
+        ...current.export().data,
+        ...updates,
+      });
+      if (error) {
+        console.error(
+          `Invalid update of ${current.getType()} item "${itemId}": ${error} ; skipping it`
+        );
+        return;
+      }
     }
     this.items[index].partialUpdate(updates);
     this.host.draw();

@@ -7,6 +7,15 @@ import { DrawingContext, ResizeHandle } from "../../lib/types";
 import { SimpleWhiteboard } from "../../simple-whiteboard";
 import { findParentWhiteboard } from "../../lib/dom";
 import { roundedRectPath } from "../../lib/canvas";
+import {
+  coordinate,
+  MAX_TEXT_LENGTH,
+  number,
+  object,
+  optional,
+  string,
+  type Validator,
+} from "../../lib/validate";
 
 export const STICKY_ITEM_TYPE = "sticky";
 
@@ -14,6 +23,21 @@ export const STICKY_ITEM_TYPE = "sticky";
 const PADDING = 12;
 const CORNER_RADIUS = 6;
 const LINE_HEIGHT_FACTOR = 1.3;
+
+/**
+ * The shape of a sticky item's data, checked when an item comes from outside the
+ * board (an import, a peer's change) before it is built.
+ */
+export const STICKY_DATA: Validator = object({
+  x1: coordinate,
+  y1: coordinate,
+  x2: coordinate,
+  y2: coordinate,
+  content: string(MAX_TEXT_LENGTH),
+  backgroundColor: optional(string()),
+  color: optional(string()),
+  fontSize: number(1, 1000),
+});
 
 export const itemBuilder = (item: StickyItemType, id?: string) =>
   new StickyItem(item, id);
