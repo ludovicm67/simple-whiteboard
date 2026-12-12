@@ -57,7 +57,7 @@
   "whiteboard-cut": "Vyjmuto",
   "whiteboard-duplicated": "Duplikováno",
   "whiteboard-empty": "Tabule je prázdná",
-  "whiteboard-hint": "Stisknutím klávesy Enter procházíte objekty, šipkami přesunete vybraný objekt nebo tabuli, klávesou Backspace jej odstraníte a klávesou Escape zrušíte výběr.",
+  "whiteboard-hint": "Stisknutím klávesy Enter procházíte objekty, zkratkou {{selectAll}} vyberete všechny, šipkami přesunete výběr nebo tabuli, klávesou Backspace jej odstraníte, klávesou Escape zrušíte výběr a zkratkou Shift+F10 zobrazíte další akce.",
   "whiteboard-label": "Kreslicí plocha tabule",
   "whiteboard-pasted": "Vloženo",
   "whiteboard-removed": "{{name}} odstraněno",

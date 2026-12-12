@@ -29,3 +29,11 @@ export const findParentWhiteboard = (
 
   return null;
 };
+
+/**
+ * Whether this is an Apple device, where shortcuts use Cmd (⌘) rather than
+ * Ctrl.
+ */
+export const isApple = (): boolean =>
+  typeof navigator !== "undefined" &&
+  /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);

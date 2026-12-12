@@ -57,7 +57,7 @@
   "whiteboard-cut": "Coupé",
   "whiteboard-duplicated": "Dupliqué",
   "whiteboard-empty": "Le tableau est vide",
-  "whiteboard-hint": "Appuyez sur Entrée pour parcourir les éléments, sur les flèches pour déplacer l'élément sélectionné ou le tableau, sur Retour arrière pour le supprimer, sur Échap pour désélectionner.",
+  "whiteboard-hint": "Appuyez sur Entrée pour parcourir les éléments, sur {{selectAll}} pour tous les sélectionner, sur les flèches pour déplacer la sélection ou le tableau, sur Retour arrière pour la supprimer, sur Échap pour désélectionner, sur Maj+F10 pour plus d'actions.",
   "whiteboard-label": "Zone de dessin du tableau blanc",
   "whiteboard-pasted": "Collé",
   "whiteboard-removed": "{{name}} supprimé",

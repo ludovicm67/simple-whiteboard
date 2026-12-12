@@ -57,7 +57,7 @@
   "whiteboard-cut": "Recortado",
   "whiteboard-duplicated": "Duplicado",
   "whiteboard-empty": "O quadro está vazio",
-  "whiteboard-hint": "Pressione Enter para percorrer os itens, as setas para mover o item selecionado ou o quadro, Backspace para excluí-lo e Escape para desmarcar.",
+  "whiteboard-hint": "Pressione Enter para percorrer os itens, {{selectAll}} para selecionar todos, as setas para mover a seleção ou o quadro, Backspace para excluí-la, Escape para desmarcar e Shift+F10 para mais ações.",
   "whiteboard-label": "Área de desenho do quadro branco",
   "whiteboard-pasted": "Colado",
   "whiteboard-removed": "{{name}} excluído",
