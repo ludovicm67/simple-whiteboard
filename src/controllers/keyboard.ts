@@ -12,6 +12,8 @@ export interface KeyboardBridge {
   /** Whether an "export selected area" gesture is in progress. */
   isSelectingArea(): boolean;
   cancelAreaExport(): void;
+  /** Open the context menu next to the selection. */
+  openContextMenu(): void;
 }
 
 /** Arrow keys and the direction they nudge (or pan) in. */
@@ -91,6 +93,14 @@ export class KeyboardController implements ReactiveController {
       return;
     }
 
+    // Clipboard and stacking-order shortcuts, on the selection. Text fields
+    // keep their own.
+    if (isModifier && !e.altKey && !isEditableTarget(e)) {
+      if (this.handleSelectionShortcut(e, key)) {
+        return;
+      }
+    }
+
     // Cmd/Ctrl+A selects every item (text fields keep their own select-all).
     if (isModifier && key === "a" && !e.shiftKey && !e.altKey) {
       if (isEditableTarget(e)) {
@@ -138,6 +148,13 @@ export class KeyboardController implements ReactiveController {
    */
   private handleCanvasKeyDown(e: KeyboardEvent): boolean {
     const board = this.board;
+
+    // The context menu key, or Shift+F10, opens the menu of the selection.
+    if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+      e.preventDefault();
+      this.bridge.openContextMenu();
+      return true;
+    }
 
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -206,6 +223,63 @@ export class KeyboardController implements ReactiveController {
         total: items.length,
       }),
     );
+  }
+
+  /**
+   * Cmd/Ctrl + C, X, V and D copy, cut, paste and duplicate; Cmd/Ctrl + ]
+   * and [ bring the selection forward and send it backward, all the way with
+   * Shift.
+   *
+   * @returns Whether the shortcut was handled.
+   */
+  private handleSelectionShortcut(e: KeyboardEvent, key: string): boolean {
+    const board = this.board;
+    const i18n = board.getI18nContext();
+    const ids = board.getSelectedItemIds();
+    const hasSelection = ids.length > 0;
+
+    if (key === "c" && hasSelection && !e.shiftKey) {
+      e.preventDefault();
+      board.copySelection();
+      this.announce(i18n.t("whiteboard-copied", { count: ids.length }));
+      return true;
+    }
+    if (key === "x" && hasSelection && !e.shiftKey) {
+      e.preventDefault();
+      board.cutSelection();
+      this.announce(i18n.t("whiteboard-cut", { count: ids.length }));
+      return true;
+    }
+    if (key === "v" && board.canPaste() && !e.shiftKey) {
+      e.preventDefault();
+      const pasted = board.paste();
+      this.announce(i18n.t("whiteboard-pasted", { count: pasted.length }));
+      return true;
+    }
+    if (key === "d" && hasSelection && !e.shiftKey) {
+      // Without this, the browser bookmarks the page.
+      e.preventDefault();
+      const copies = board.duplicateSelection();
+      this.announce(i18n.t("whiteboard-duplicated", { count: copies.length }));
+      return true;
+    }
+
+    // With Shift, the key may come as a brace on some layouts.
+    const forward = key === "]" || key === "}";
+    const backward = key === "[" || key === "{";
+    if ((forward || backward) && hasSelection) {
+      e.preventDefault();
+      const placement = forward
+        ? e.shiftKey
+          ? "front"
+          : "forward"
+        : e.shiftKey
+          ? "back"
+          : "backward";
+      board.arrangeItems(ids, placement, true);
+      return true;
+    }
+    return false;
   }
 
   /** Select every item, and announce how many there are. */

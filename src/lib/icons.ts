@@ -7,6 +7,9 @@ import {
   ChevronDown,
   ChevronRight,
   Circle,
+  ClipboardPaste,
+  Copy,
+  CopyPlus,
   createElement,
   Crop,
   Download,
@@ -22,8 +25,11 @@ import {
   MousePointer,
   Move,
   MoveUpRight,
+  PencilLine,
   Redo2,
+  Scissors,
   Square,
+  SquareDashedMousePointer,
   StickyNote,
   Trash2,
   Type,
@@ -42,6 +48,14 @@ const icons = {
   ChevronRight,
   ChevronDown,
   Check,
+
+  // Context menu
+  PencilLine,
+  Scissors,
+  Copy,
+  ClipboardPaste,
+  CopyPlus,
+  SquareDashedMousePointer,
 
   // History
   Undo2,

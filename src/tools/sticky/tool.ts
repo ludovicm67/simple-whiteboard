@@ -81,6 +81,25 @@ export class StickyTool extends WhiteboardTool<StickyItem> {
     item.setEditing(true);
   }
 
+  public override canEditItem(_item: StickyItem): boolean {
+    return true;
+  }
+
+  /**
+   * Select the item and open its editor. The tool switches to the default
+   * one first: switching later would close the editor straight away.
+   */
+  public override editItem(item: StickyItem): void {
+    const whiteboard = this.getSimpleWhiteboardInstance();
+    if (whiteboard.getCurrentTool() !== whiteboard.getDefaultToolName()) {
+      whiteboard.setCurrentTool(whiteboard.getDefaultToolName());
+    }
+    whiteboard.setSelectedItemId(item.getId());
+    this.lastSelectedItemId = item.getId();
+    item.setEditing(true);
+    whiteboard.requestUpdate();
+  }
+
   public getCurrentOptions(): StickyToolOptions {
     return this.currentOptions;
   }
@@ -117,11 +136,7 @@ export class StickyTool extends WhiteboardTool<StickyItem> {
     return html`
       <button
         class="button width-100-percent"
-        @click=${() => {
-          this.lastSelectedItemId = itemId;
-          item.setEditing(true);
-          whiteboard.requestUpdate();
-        }}
+        @click=${() => this.editItem(item)}
       >
         ${i18n.t("tool-sticky-edit")}
       </button>

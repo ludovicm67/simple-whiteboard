@@ -13,6 +13,9 @@ import type { SimpleWhiteboard } from "../simple-whiteboard";
  * export-area gesture and otherwise delegate here.
  */
 export class PointerInputController implements ReactiveController {
+  // Whether a press of the main button is being drawn with.
+  private drawing = false;
+
   // Middle-click pan state.
   private panning = false;
   private panLast: Point = { x: 0, y: 0 };
@@ -45,6 +48,11 @@ export class PointerInputController implements ReactiveController {
       this.startPan(e);
       return;
     }
+    // Only the main button draws: the right one opens the context menu.
+    if (e.button !== 0) {
+      return;
+    }
+    this.drawing = true;
     // Let the tool see the press itself first (e.g. whether Shift is held).
     const tool = this.host.getToolInstance(this.host.getCurrentTool());
     tool?.handleMouseDown(e);
@@ -70,9 +78,10 @@ export class PointerInputController implements ReactiveController {
   }
 
   mouseUp(): void {
-    if (this.panning) {
+    if (this.panning || !this.drawing) {
       return;
     }
+    this.drawing = false;
     this.host.handleDrawingEnd();
   }
 

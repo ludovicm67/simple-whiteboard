@@ -320,6 +320,7 @@
               <tbody>
                 <tr><td><code>getItems()</code></td><td><span class="badge">Item[]</span></td><td>The current items, in stacking order.</td></tr>
                 <tr><td><code>getItemById(id)</code></td><td><span class="badge">Item | null</span></td><td>Look up a single item.</td></tr>
+                <tr><td><code>getItemAt(x, y)</code></td><td><span class="badge">Item | null</span></td><td>The topmost item at a point in world coordinates, judged by its shape (near a line’s stroke, not anywhere in its box).</td></tr>
                 <tr><td><code>exportItems()</code></td><td><span class="badge">Exported[]</span></td><td>Serialize every item to plain JSON.</td></tr>
                 <tr><td><code>importItems(items, options?)</code></td><td><span class="badge">void</span></td><td>Replace the board with the given exported items, without emitting events. Starts a fresh undo history, unless <code>{ resetHistory: false }</code> (for syncing with peers).</td></tr>
                 <tr><td><code>importItem(item)</code></td><td><span class="badge">Item | null</span></td><td>Add a single exported item, or replace the one with the same id, without emitting an event (e.g. a peer’s <code>add</code>).</td></tr>
@@ -362,6 +363,22 @@
                 <tr><td><code>getSelectedItemId()</code></td><td><span class="badge">string | null</span></td><td>The id of the selected item when exactly one is selected, <code>null</code> otherwise.</td></tr>
                 <tr><td><code>getSelectedItem()</code></td><td><span class="badge">Item | null</span></td><td>The selected item when exactly one is selected, <code>null</code> otherwise.</td></tr>
                 <tr><td><code>isItemSelected(id)</code></td><td><span class="badge">boolean</span></td><td>Whether the item is part of the selection.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Clipboard &amp; editing</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Method</th><th>Returns</th><th>Description</th></tr></thead>
+              <tbody>
+                <tr><td><code>copySelection()</code></td><td><span class="badge">number</span></td><td>Copy the selected items, to paste them on this board or another one on the page. Returns how many were copied.</td></tr>
+                <tr><td><code>cutSelection()</code></td><td><span class="badge">number</span></td><td>Copy the selected items, then remove them as one undo step.</td></tr>
+                <tr><td><code>canPaste()</code></td><td><span class="badge">boolean</span></td><td>Whether there is something to paste.</td></tr>
+                <tr><td><code>paste(at?)</code></td><td><span class="badge">string[]</span></td><td>Add a copy of what was copied last and select it: centred on <code>at</code> (world coordinates) when given, otherwise a little further from the copied items at each paste. Returns the new ids.</td></tr>
+                <tr><td><code>duplicateSelection()</code></td><td><span class="badge">string[]</span></td><td>Add a copy of the selected items next to them, and select it. Leaves the clipboard alone.</td></tr>
+                <tr><td><code>canEditItem(id)</code></td><td><span class="badge">boolean</span></td><td>Whether the item’s content can be edited (a text, a sticky note).</td></tr>
+                <tr><td><code>editItem(id)</code></td><td><span class="badge">boolean</span></td><td>Select the item and open its editor, as a double-click does. Returns whether editing started.</td></tr>
               </tbody>
             </table>
           </div>

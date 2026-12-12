@@ -8,7 +8,6 @@ import { ResizeHandle } from "../../lib/types";
 import {
   BOX_PADDING,
   EDGE_HIT_TOLERANCE,
-  HIT_TOLERANCE,
   MIN_RESIZE_SIZE,
   RESIZE_HANDLE_HIT_SIZE,
 } from "../../lib/canvas";
@@ -30,6 +29,7 @@ import {
   isGroupResizable,
 } from "../../lib/group";
 import { drawMarquee } from "../../render/selection";
+import { boxContains } from "../../lib/hitTest";
 import type { DrawingContext, Point } from "../../lib/types";
 
 export const POINTER_TOOL_NAME = "pointer";
@@ -73,21 +73,6 @@ const resizeCursor = (
   }
   return dx * dy > 0 ? "nwse-resize" : "nesw-resize";
 };
-
-/**
- * Whether the point is inside the box, widened by \`margin\` on every side.
- */
-const boxContains = (
-  box: { x: number; y: number; width: number; height: number } | null,
-  x: number,
-  y: number,
-  margin: number
-): boolean =>
-  box !== null &&
-  x >= box.x - margin &&
-  x <= box.x + box.width + margin &&
-  y >= box.y - margin &&
-  y <= box.y + box.height + margin;
 
 export class PointerTool extends WhiteboardTool<PointerItem> {
   private clickedItemId: string | null = null;
@@ -155,17 +140,9 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
   ): WhiteboardItem<WhiteboardItemType> | null {
     const whiteboard = this.getSimpleWhiteboardInstance();
     const zoom = whiteboard.getCoordsContext().getZoom();
-    const tolerance = HIT_TOLERANCE / zoom;
-    const items = whiteboard.getItems();
-    for (let i = items.length - 1; i >= 0; i--) {
-      const item = items[i];
-      // The box, widened by the tolerance, rules most items out cheaply.
-      if (
-        boxContains(item.getBoundingBox(), x, y, tolerance) &&
-        item.isHitAt(x, y, tolerance)
-      ) {
-        return item;
-      }
+    const item = whiteboard.getItemAt(x, y);
+    if (item) {
+      return item;
     }
 
     const selected = whiteboard.getSelectedItem();
