@@ -1297,8 +1297,10 @@ export class SimpleWhiteboard extends LitElement {
    *
    * @param options Options for the download.
    */
-  public downloadFullViewAsPng(options?: CanvasPngExportOptions): void {
-    this.exporter.downloadFullView(options);
+  public downloadFullViewAsPng(
+    options?: CanvasPngExportOptions,
+  ): Promise<void> {
+    return this.exporter.downloadFullView(options);
   }
 
   /**
@@ -1310,8 +1312,8 @@ export class SimpleWhiteboard extends LitElement {
   public downloadRegionAsPng(
     worldRect: BoundingRect,
     options?: CanvasPngExportOptions,
-  ): void {
-    this.exporter.downloadRegion(worldRect, options);
+  ): Promise<void> {
+    return this.exporter.downloadRegion(worldRect, options);
   }
 
   /**

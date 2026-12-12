@@ -7,33 +7,30 @@ import { PictureItem } from "./item";
 export const PICTURE_TOOL_NAME = "picture";
 
 /**
- * Resize an image to fit within the specified maximum width and height, maintaining the aspect ratio.
+ * Scale an image down to fit within a maximum width and height (both of them),
+ * keeping its aspect ratio, and encode it as a data URL. JPEG photos stay JPEG,
+ * which is several times smaller than PNG for them; everything else becomes PNG
+ * so transparency is kept.
  *
- * @param image - The image element to resize.
- * @param maxWidth - The maximum width of the resized image.
- * @param maxHeight - The maximum height of the resized image.
- * @returns The resized image as a Data URL.
+ * @param image The decoded image.
+ * @param maxWidth The maximum width of the result.
+ * @param maxHeight The maximum height of the result.
+ * @param type The MIME type of the original file.
+ * @returns The resized image, with its size.
  */
 const resizeImage = (
   image: HTMLImageElement,
   maxWidth: number,
-  maxHeight: number
-): string => {
-  let width = image.width;
-  let height = image.height;
-
-  // Maintain aspect ratio
-  if (width > height) {
-    if (width > maxWidth) {
-      height *= maxWidth / width;
-      width = maxWidth;
-    }
-  } else {
-    if (height > maxHeight) {
-      width *= maxHeight / height;
-      height = maxHeight;
-    }
-  }
+  maxHeight: number,
+  type: string
+): { src: string; width: number; height: number } => {
+  const scale = Math.min(
+    1,
+    maxWidth / image.naturalWidth,
+    maxHeight / image.naturalHeight
+  );
+  const width = Math.max(1, Math.round(image.naturalWidth * scale));
+  const height = Math.max(1, Math.round(image.naturalHeight * scale));
 
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -43,16 +40,90 @@ const resizeImage = (
   if (!ctx) {
     throw new Error("Canvas context is null");
   }
-
   ctx.drawImage(image, 0, 0, width, height);
 
-  // Return resized image as Data URL
-  return canvas.toDataURL("image/png");
+  const src =
+    type === "image/jpeg"
+      ? canvas.toDataURL("image/jpeg", 0.9)
+      : canvas.toDataURL("image/png");
+  return { src, width, height };
 };
+
+/**
+ * Read a file as a decoded image.
+ *
+ * @param file The image file.
+ * @returns The decoded image; rejects when the file cannot be read or decoded.
+ */
+const decodeImageFile = (file: File): Promise<HTMLImageElement> =>
+  new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(image);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error(`Could not decode the picture "${file.name}".`));
+    };
+    image.src = url;
+  });
 
 export class PictureTool extends WhiteboardTool<PictureItem> {
   private maxWidth: number = 1200;
   private maxHeight: number = 1200;
+
+  /**
+   * Insert a picture from a file, centred in the visible part of the board and
+   * at most 80% of it. The item is only added once the image has decoded, so a
+   * file that cannot be read leaves nothing behind, and the insertion is a
+   * single undo step.
+   *
+   * @param file The image file.
+   */
+  public async insertPicture(file: File): Promise<void> {
+    const whiteboard = this.getSimpleWhiteboardInstance();
+    const canvas = whiteboard.getCanvasElement();
+    if (!canvas) {
+      return;
+    }
+
+    let resized: { src: string; width: number; height: number };
+    try {
+      const image = await decodeImageFile(file);
+      // Scaled down first, so the board never holds a huge picture in memory.
+      resized = resizeImage(image, this.maxWidth, this.maxHeight, file.type);
+    } catch (error) {
+      console.error(error);
+      return;
+    }
+
+    // Fit within 80% of the visible part of the board, in world units, so the
+    // result does not depend on the current zoom.
+    const coords = whiteboard.getCoordsContext();
+    const view = coords.getVisibleWorldRect(canvas.width, canvas.height);
+    const scale = Math.min(
+      1,
+      (view.width * 0.8) / resized.width,
+      (view.height * 0.8) / resized.height
+    );
+    const width = resized.width * scale;
+    const height = resized.height * scale;
+    const x1 = view.x + (view.width - width) / 2;
+    const y1 = view.y + (view.height - height) / 2;
+
+    const newItem = this.newItem({
+      x1,
+      y1,
+      x2: x1 + width,
+      y2: y1 + height,
+      src: resized.src,
+    });
+    whiteboard.addItem(newItem);
+    whiteboard.setCurrentTool(whiteboard.getDefaultToolName() ?? "");
+    whiteboard.setSelectedItemId(newItem.getId());
+  }
 
   /**
    * Set the maximum height of the image to be uploaded.
@@ -102,17 +173,6 @@ export class PictureTool extends WhiteboardTool<PictureItem> {
     const whiteboard = this.getSimpleWhiteboardInstance();
     const i18n = whiteboard.getI18nContext();
 
-    const canvasElem = whiteboard.getCanvasElement();
-    if (!canvasElem) {
-      return null;
-    }
-
-    // Get canvas size
-    const canvasRect = canvasElem.getBoundingClientRect();
-    const scaleFactor = 0.8;
-    const canvasWidth = canvasRect.width * scaleFactor;
-    const canvasHeight = canvasRect.height * scaleFactor;
-
     // Case: no item selected = new item
     if (!item) {
       return html`
@@ -129,75 +189,13 @@ export class PictureTool extends WhiteboardTool<PictureItem> {
           type="file"
           accept="image/*"
           @change=${(e: Event) => {
-            const newItem = this.newItem({
-              x1: 0,
-              x2: 0,
-              y1: 0,
-              y2: 0,
-              src: null,
-            });
-            const newItemId = newItem.getId();
-            this.getSimpleWhiteboardInstance().addItem(newItem);
-
-            const target = e.target as HTMLInputElement;
-            const file = target.files?.[0];
-            if (!file) {
-              return;
+            const input = e.target as HTMLInputElement;
+            const file = input.files?.[0];
+            // Reset the input so picking the same file again still fires.
+            input.value = "";
+            if (file) {
+              void this.insertPicture(file);
             }
-
-            const reader = new FileReader();
-            reader.onload = (e) => {
-              const img = new Image();
-              img.onload = () => {
-                // First resize the image to a maximum size (to avoid using too much memory)
-                const resizedDataUrl = resizeImage(
-                  img,
-                  this.maxWidth,
-                  this.maxHeight
-                );
-
-                const resizedImg = new Image();
-                resizedImg.onload = () => {
-                  let newWidth = resizedImg.width;
-                  let newHeight = resizedImg.height;
-
-                  const width = Math.min(resizedImg.width, canvasWidth);
-                  const height = Math.min(resizedImg.height, canvasHeight);
-
-                  const aspectRatio = resizedImg.width / resizedImg.height;
-                  if (width / aspectRatio > height) {
-                    newWidth = height * aspectRatio;
-                    newHeight = height;
-                  } else {
-                    newWidth = width;
-                    newHeight = width / aspectRatio;
-                  }
-
-                  const coordsContext = whiteboard.getCoordsContext();
-                  const { x, y } = coordsContext.getCoords();
-
-                  const newX = -newWidth / 2 - x;
-                  const newY = -newHeight / 2 - y;
-
-                  whiteboard.partialItemUpdateById(newItemId, {
-                    src: resizedImg.src,
-                    x1: newX,
-                    y1: newY,
-                    x2: newX + newWidth,
-                    y2: newY + newHeight,
-                  });
-
-                  whiteboard.setCurrentTool(
-                    whiteboard.getDefaultToolName() ?? ""
-                  );
-                  whiteboard.setSelectedItemId(newItemId);
-                };
-                resizedImg.src = resizedDataUrl;
-              };
-
-              img.src = e.target?.result as string;
-            };
-            reader.readAsDataURL(file);
           }}
         />
       `;

@@ -356,7 +356,7 @@ export class SimpleWhiteboardMenu extends LitElement {
 
   exportFullViewAsPng() {
     if (this.instance) {
-      this.instance.downloadFullViewAsPng({
+      void this.instance.downloadFullViewAsPng({
         fileName: this.exportFileName("-full"),
       });
     }

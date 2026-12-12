@@ -9,6 +9,12 @@ export interface DrawingContext {
   canvas: CanvasRenderingContext2D;
   roughCanvas: RoughCanvas;
   coords: CoordsContext;
+  /**
+   * Ask for the board to be drawn again, e.g. once an item's asynchronous
+   * resource (a picture) has loaded. Absent for one-off renders such as
+   * exports, which wait for every item to be ready instead.
+   */
+  requestRedraw?: () => void;
 }
 
 /**
