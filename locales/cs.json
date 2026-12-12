@@ -23,11 +23,12 @@
   "tool-options-fill": "Vyplnit",
   "tool-options-height": "Výška",
   "tool-options-select-picture": "Vyberte obrázek",
+  "tool-options-selected-count": "Vybrané položky: {{count}}",
   "tool-options-size": "Velikost",
   "tool-options-stroke": "Obrys",
   "tool-options-stroke-width": "Šírka obrysu",
   "tool-options-width": "Šířka",
-  "tool-pointer-no-item-selected": "Kliknutím vyberte položku.",
+  "tool-pointer-no-item-selected": "Kliknutím vyberte položku, nebo tažením vyberte několik. Podržením klávesy Shift přidáte do výběru.",
   "tool-sticky-edit": "Upravit poznámku",
   "tool-text-edit": "Upravit text",
   "tool-tooltip-move": "Posun (zobrazení)",
@@ -47,6 +48,8 @@
   "whiteboard-hint": "Stisknutím klávesy Enter procházíte objekty, šipkami přesunete vybraný objekt nebo tabuli, klávesou Backspace jej odstraníte a klávesou Escape zrušíte výběr.",
   "whiteboard-label": "Kreslicí plocha tabule",
   "whiteboard-removed": "{{name}} odstraněno",
+  "whiteboard-removed-many": "Odstraněné položky: {{count}}",
   "whiteboard-selected": "{{name}} vybráno, {{index}} z {{total}}",
+  "whiteboard-selected-many": "Vybrané položky: {{count}}",
   "whiteboard-selection-cleared": "Výběr zrušen"
 }

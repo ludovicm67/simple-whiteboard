@@ -45,6 +45,9 @@ export class PointerInputController implements ReactiveController {
       this.startPan(e);
       return;
     }
+    // Let the tool see the press itself first (e.g. whether Shift is held).
+    const tool = this.host.getToolInstance(this.host.getCurrentTool());
+    tool?.handleMouseDown(e);
     this.host.handleDrawingStart(e.offsetX, e.offsetY);
   }
 

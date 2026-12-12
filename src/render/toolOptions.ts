@@ -3,6 +3,7 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { getIconSvg } from "../lib/icons";
 import { WhiteboardItem, WhiteboardItemType } from "../lib/item";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
+import { arrangeOrder, type Placement } from "../lib/arrange";
 
 /**
  * The floating tool-options panel (top-left): the selected tool's own options
@@ -18,6 +19,25 @@ export function renderToolsOptions(
   // would otherwise cover the canvas).
   if (board.hideToolOptions) {
     return null;
+  }
+
+  // Several selected items share the panel: how many there are, and the
+  // controls that apply to them all.
+  const selectedItems = board.getSelectedItems();
+  if (selectedItems.length > 1) {
+    const i18n = board.getI18nContext();
+    const ids = selectedItems.map((item) => item.getId());
+    return html`<div class="tools-options">
+      <p>${i18n.t("tool-options-selected-count", { count: ids.length })}</p>
+      <button
+        class="button button-delete width-100-percent"
+        @click=${() => board.removeItemsByIds(ids, true)}
+      >
+        ${unsafeHTML(getIconSvg("Trash2"))}
+        <span>${i18n.t("tool-options-delete")}</span>
+      </button>
+      ${renderGroupLayerControls(board, selectedItems)}
+    </div>`;
   }
 
   const selectedItem = board.getSelectedItem();
@@ -47,17 +67,59 @@ function renderLayerControls(
   board: SimpleWhiteboard,
   item: WhiteboardItem<WhiteboardItemType>
 ): TemplateResult {
-  const i18n = board.getI18nContext();
   const id = item.getId();
   const index = board.getItemIndexById(id) ?? 0;
   const isAtBack = index <= 0;
   const isAtFront = index >= board.getItems().length - 1;
 
+  return layerButtons(board, {
+    back: [() => board.sendItemToBack(id, true), isAtBack],
+    backward: [() => board.moveItemBackward(id, true), isAtBack],
+    forward: [() => board.moveItemForward(id, true), isAtFront],
+    front: [() => board.bringItemToFront(id, true), isAtFront],
+  });
+}
+
+/**
+ * Render the stacking-order ("Arrange") controls for several selected items,
+ * which move together and keep their order among themselves.
+ */
+function renderGroupLayerControls(
+  board: SimpleWhiteboard,
+  items: WhiteboardItem<WhiteboardItemType>[]
+): TemplateResult {
+  const ids = items.map((item) => item.getId());
+  const order = board.getItems().map((item) => item.getId());
+  // A move that changes nothing (already at the front, …) is disabled.
+  const control = (placement: Placement): [() => void, boolean] => {
+    const arranged = arrangeOrder(order, ids, placement);
+    return [
+      () => board.arrangeItems(ids, placement, true),
+      arranged.every((id, index) => id === order[index]),
+    ];
+  };
+
+  return layerButtons(board, {
+    back: control("back"),
+    backward: control("backward"),
+    forward: control("forward"),
+    front: control("front"),
+  });
+}
+
+/**
+ * The four "Arrange" buttons, each with its action and whether it is
+ * disabled.
+ */
+function layerButtons(
+  board: SimpleWhiteboard,
+  controls: Record<Placement, [() => void, boolean]>
+): TemplateResult {
+  const i18n = board.getI18nContext();
   const button = (
     icon: string,
     labelKey: string,
-    action: () => void,
-    disabled: boolean
+    [action, disabled]: [() => void, boolean]
   ) => html`<button
     class="layer-button"
     title=${i18n.t(labelKey)}
@@ -71,30 +133,10 @@ function renderLayerControls(
   return html`
     <p>${i18n.t("tool-options-arrange")}</p>
     <div class="layer-tools">
-      ${button(
-        "ArrowDownToLine",
-        "tool-options-send-to-back",
-        () => board.sendItemToBack(id, true),
-        isAtBack
-      )}
-      ${button(
-        "ArrowDown",
-        "tool-options-send-backward",
-        () => board.moveItemBackward(id, true),
-        isAtBack
-      )}
-      ${button(
-        "ArrowUp",
-        "tool-options-bring-forward",
-        () => board.moveItemForward(id, true),
-        isAtFront
-      )}
-      ${button(
-        "ArrowUpToLine",
-        "tool-options-bring-to-front",
-        () => board.bringItemToFront(id, true),
-        isAtFront
-      )}
+      ${button("ArrowDownToLine", "tool-options-send-to-back", controls.back)}
+      ${button("ArrowDown", "tool-options-send-backward", controls.backward)}
+      ${button("ArrowUp", "tool-options-bring-forward", controls.forward)}
+      ${button("ArrowUpToLine", "tool-options-bring-to-front", controls.front)}
     </div>
   `;
 }

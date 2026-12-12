@@ -23,11 +23,12 @@
   "tool-options-fill": "Wypełnienie",
   "tool-options-height": "Wysokość",
   "tool-options-select-picture": "Wybierz obraz",
+  "tool-options-selected-count": "Zaznaczone elementy: {{count}}",
   "tool-options-size": "Rozmiar",
   "tool-options-stroke": "Obrys",
   "tool-options-stroke-width": "Szerokość obrysu",
   "tool-options-width": "Szerokość obrysu",
-  "tool-pointer-no-item-selected": "Wybierz element, klikając na niego.",
+  "tool-pointer-no-item-selected": "Kliknij element, aby go zaznaczyć, lub przeciągnij wokół kilku. Przytrzymaj Shift, aby dodać do zaznaczenia.",
   "tool-sticky-edit": "Edytuj notatkę",
   "tool-text-edit": "Edytuj swój tekst",
   "tool-tooltip-move": "Przesuń (widok)",
@@ -47,6 +48,8 @@
   "whiteboard-hint": "Naciśnij Enter, aby przechodzić między elementami, strzałki, aby przesunąć wybrany element lub tablicę, Backspace, aby go usunąć, Escape, aby anulować zaznaczenie.",
   "whiteboard-label": "Obszar rysowania tablicy",
   "whiteboard-removed": "{{name}} usunięto",
+  "whiteboard-removed-many": "Usunięte elementy: {{count}}",
   "whiteboard-selected": "{{name}} zaznaczono, {{index}} z {{total}}",
+  "whiteboard-selected-many": "Zaznaczone elementy: {{count}}",
   "whiteboard-selection-cleared": "Zaznaczenie wyczyszczone"
 }

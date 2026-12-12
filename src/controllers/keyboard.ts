@@ -91,19 +91,36 @@ export class KeyboardController implements ReactiveController {
       return;
     }
 
-    // If it is the backspace (or delete) key, we remove the selected item
+    // Cmd/Ctrl+A selects every item (text fields keep their own select-all).
+    if (isModifier && key === "a" && !e.shiftKey && !e.altKey) {
+      if (isEditableTarget(e)) {
+        return;
+      }
+      e.preventDefault();
+      this.selectAll();
+      return;
+    }
+
+    // Backspace (or Delete) removes the selected items.
     if (e.key === "Backspace" || e.key === "Delete") {
-      const selectedItem = board.getSelectedItem();
-      if (
-        selectedItem &&
-        selectedItem.isRemovableWithBackspace() &&
-        !isEditableTarget(e)
-      ) {
-        const name = this.itemLabel(selectedItem);
+      const removable = board
+        .getSelectedItems()
+        .filter((item) => item.isRemovableWithBackspace());
+      if (removable.length > 0 && !isEditableTarget(e)) {
+        const i18n = board.getI18nContext();
+        const message =
+          removable.length === 1
+            ? i18n.t("whiteboard-removed", {
+                name: this.itemLabel(removable[0]),
+              })
+            : i18n.t("whiteboard-removed-many", { count: removable.length });
         // Without this, WebKit treats Backspace as "go back" and leaves the page.
         e.preventDefault();
-        board.removeItemById(selectedItem.getId(), true);
-        this.announce(board.getI18nContext().t("whiteboard-removed", { name }));
+        board.removeItemsByIds(
+          removable.map((item) => item.getId()),
+          true,
+        );
+        this.announce(message);
         return;
       }
     }
@@ -128,7 +145,7 @@ export class KeyboardController implements ReactiveController {
       return true;
     }
 
-    if (e.key === "Escape" && board.getSelectedItemId()) {
+    if (e.key === "Escape" && board.getSelectedItemIds().length > 0) {
       e.preventDefault();
       board.setSelectedItemId(null);
       board.draw();
@@ -191,18 +208,46 @@ export class KeyboardController implements ReactiveController {
     );
   }
 
-  /** Nudge the selected item with the arrow keys. */
+  /** Select every item, and announce how many there are. */
+  private selectAll(): void {
+    const board = this.board;
+    const i18n = board.getI18nContext();
+    const items = board.getItems();
+    if (items.length === 0) {
+      this.announce(i18n.t("whiteboard-empty"));
+      return;
+    }
+    board.setSelectedItemIds(items.map((item) => item.getId()));
+    board.draw();
+    this.announce(
+      items.length === 1
+        ? i18n.t("whiteboard-selected", {
+            name: this.itemLabel(items[0]),
+            index: 1,
+            total: 1,
+          })
+        : i18n.t("whiteboard-selected-many", { count: items.length }),
+    );
+  }
+
+  /** Nudge the selected items with the arrow keys, as one undo step. */
   private moveSelectedItem(dx: number, dy: number): boolean {
-    const item = this.board.getSelectedItem();
-    if (!item) {
+    const board = this.board;
+    const moves = board
+      .getSelectedItems()
+      .map((item) => ({
+        id: item.getId(),
+        update: item.relativeMoveOperation(dx, dy),
+      }))
+      .filter((move) => move.update !== null);
+    if (moves.length === 0) {
       return false;
     }
-    const update = item.relativeMoveOperation(dx, dy);
-    if (update === null) {
-      return false;
-    }
-    this.board.partialItemUpdateById(item.getId(), update, true);
-    this.board.commitHistory();
+    board.batch(() => {
+      moves.forEach(({ id, update }) =>
+        board.partialItemUpdateById(id, update!, true),
+      );
+    });
     return true;
   }
 

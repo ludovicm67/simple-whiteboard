@@ -23,11 +23,12 @@
   "tool-options-fill": "Füllung",
   "tool-options-height": "Höhe",
   "tool-options-select-picture": "Bild auswählen",
+  "tool-options-selected-count": "{{count}} Elemente ausgewählt",
   "tool-options-size": "Größe",
   "tool-options-stroke": "Linienfarbe",
   "tool-options-stroke-width": "Linienbreite",
   "tool-options-width": "Breite",
-  "tool-pointer-no-item-selected": "Wählen Sie ein Element aus, indem Sie darauf klicken.",
+  "tool-pointer-no-item-selected": "Klicken Sie auf ein Element, um es auszuwählen, oder ziehen Sie einen Rahmen um mehrere. Halten Sie die Umschalttaste gedrückt, um die Auswahl zu erweitern.",
   "tool-sticky-edit": "Notiz bearbeiten",
   "tool-text-edit": "Text bearbeiten",
   "tool-tooltip-move": "Verschieben (Ansicht)",
@@ -47,6 +48,8 @@
   "whiteboard-hint": "Drücken Sie die Eingabetaste, um die Elemente zu durchlaufen, die Pfeiltasten, um das ausgewählte Element oder die Tafel zu verschieben, die Rücktaste zum Löschen und Escape zum Aufheben der Auswahl.",
   "whiteboard-label": "Zeichenfläche des Whiteboards",
   "whiteboard-removed": "{{name}} gelöscht",
+  "whiteboard-removed-many": "{{count}} Elemente gelöscht",
   "whiteboard-selected": "{{name}} ausgewählt, {{index}} von {{total}}",
+  "whiteboard-selected-many": "{{count}} Elemente ausgewählt",
   "whiteboard-selection-cleared": "Auswahl aufgehoben"
 }

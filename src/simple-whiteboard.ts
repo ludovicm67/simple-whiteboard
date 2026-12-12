@@ -27,6 +27,7 @@ import type { Theme } from "./lib/theme";
 import { renderFooterTools } from "./render/footer";
 import { renderToolsOptions } from "./render/toolOptions";
 import { ItemStore, type ItemInput } from "./controllers/items";
+import { arrangeOrder, type Placement } from "./lib/arrange";
 import { styles } from "./styles";
 
 import "./components/menu";
@@ -891,8 +892,45 @@ export class SimpleWhiteboard extends LitElement {
     this.store.setSelectedItemId(itemId);
   }
 
+  /**
+   * The id of the selected item, when exactly one item is selected (`null`
+   * when nothing, or several items, are selected).
+   */
   public getSelectedItemId(): string | null {
     return this.store.getSelectedItemId();
+  }
+
+  /**
+   * Select several items at once (an empty list clears the selection).
+   * Unknown and repeated ids are ignored.
+   *
+   * @param itemIds The ids of the items to select.
+   */
+  public setSelectedItemIds(itemIds: string[]): void {
+    this.store.setSelectedItemIds(itemIds);
+  }
+
+  /**
+   * The ids of every selected item, in the order they were selected.
+   */
+  public getSelectedItemIds(): string[] {
+    return this.store.getSelectedItemIds();
+  }
+
+  /**
+   * Every selected item, in stacking order (bottom first).
+   */
+  public getSelectedItems(): WhiteboardItem<WhiteboardItemType>[] {
+    return this.store.getSelectedItems();
+  }
+
+  /**
+   * Whether the item is part of the selection.
+   *
+   * @param itemId The ID of the item.
+   */
+  public isItemSelected(itemId: string): boolean {
+    return this.store.isItemSelected(itemId);
   }
 
   public getToolInstance(
@@ -922,6 +960,40 @@ export class SimpleWhiteboard extends LitElement {
     this.store.removeItemById(itemId, sendEvent);
     if (!sendEvent) {
       this.history.absorb([itemId]);
+    }
+  }
+
+  /**
+   * Remove several items at once. A local removal (`sendEvent = true`) is
+   * recorded as a single undo step.
+   *
+   * @param itemIds The IDs of the items to remove.
+   * @param sendEvent Whether to send an event for each removed item.
+   */
+  public removeItemsByIds(itemIds: string[], sendEvent = false): void {
+    this.batch(() => {
+      itemIds.forEach((id) => this.removeItemById(id, sendEvent));
+    });
+  }
+
+  /**
+   * Run several local changes as a single undo step.
+   *
+   * @param changes The changes to make.
+   */
+  public batch(changes: () => void): void {
+    const wasInteracting = this.interacting;
+    if (!wasInteracting) {
+      this.commitHistory();
+    }
+    this.interacting = true;
+    try {
+      changes();
+    } finally {
+      this.interacting = wasInteracting;
+    }
+    if (!wasInteracting) {
+      this.commitHistory();
     }
   }
 
@@ -982,6 +1054,28 @@ export class SimpleWhiteboard extends LitElement {
     if (!sendEvent) {
       this.history.absorb([]);
     }
+  }
+
+  /**
+   * Move several items together in the stacking order, keeping their order
+   * among themselves, e.g. the selected items.
+   *
+   * @param itemIds The IDs of the items to move.
+   * @param placement `front` or `back` for all the way, `forward` or
+   * `backward` for one step.
+   * @param sendEvent Whether to send an event to notify the new order.
+   */
+  public arrangeItems(
+    itemIds: string[],
+    placement: Placement,
+    sendEvent = true,
+  ): void {
+    const order = this.getItems().map((item) => item.getId());
+    const arranged = arrangeOrder(order, itemIds, placement);
+    if (arranged.every((id, index) => id === order[index])) {
+      return;
+    }
+    this.applyItemsOrder(arranged, sendEvent);
   }
 
   /**

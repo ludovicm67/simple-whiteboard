@@ -231,3 +231,67 @@ export const fitPointsToBox = (
     y2: firstIsTop ? bottom : top,
   };
 };
+
+/**
+ * A box mapped from one box to another, like {@link mapPoint} does for a
+ * point: used to resize every item of a group along with the group's box.
+ */
+export const mapBox = (box: Box, from: Box, to: Box): Box => {
+  const a = mapPoint(box, from, to);
+  const b = mapPoint(
+    { x: box.x + box.width, y: box.y + box.height },
+    from,
+    to
+  );
+  return {
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    width: Math.abs(b.x - a.x),
+    height: Math.abs(b.y - a.y),
+  };
+};
+
+/**
+ * The smallest box containing every given box, or `null` when there is none.
+ */
+export const unionBox = (boxes: (Box | null)[]): Box | null => {
+  let union: Box | null = null;
+  for (const box of boxes) {
+    if (!box) {
+      continue;
+    }
+    if (!union) {
+      union = { ...box };
+      continue;
+    }
+    const right = Math.max(union.x + union.width, box.x + box.width);
+    const bottom = Math.max(union.y + union.height, box.y + box.height);
+    union.x = Math.min(union.x, box.x);
+    union.y = Math.min(union.y, box.y);
+    union.width = right - union.x;
+    union.height = bottom - union.y;
+  }
+  return union;
+};
+
+/**
+ * Whether `inner` lies entirely inside `outer`.
+ */
+export const containsBox = (outer: Box, inner: Box): boolean =>
+  inner.x >= outer.x &&
+  inner.y >= outer.y &&
+  inner.x + inner.width <= outer.x + outer.width &&
+  inner.y + inner.height <= outer.y + outer.height;
+
+/**
+ * The box spanned by two corner points, in any order (e.g. a marquee).
+ */
+export const boxFromPoints = (
+  a: { x: number; y: number },
+  b: { x: number; y: number }
+): Box => ({
+  x: Math.min(a.x, b.x),
+  y: Math.min(a.y, b.y),
+  width: Math.abs(b.x - a.x),
+  height: Math.abs(b.y - a.y),
+});

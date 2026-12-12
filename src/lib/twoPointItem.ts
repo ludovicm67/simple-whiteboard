@@ -7,7 +7,7 @@ import {
 } from "./item";
 import { drawInWorld, drawRough } from "./canvas";
 import { distanceToSegment } from "./geometry";
-import { fitPointsToBox } from "./selectionBox";
+import { fitPointsToBox, mapPoint } from "./selectionBox";
 import type {
   BoundingRect,
   DrawingContext,
@@ -26,6 +26,12 @@ import {
  * Data of a shape defined by two points and drawn with Rough.js: a rectangle
  * (two opposite corners), a line or an arrow (its two ends).
  */
+/**
+ * The smallest extent a slanted segment is squeezed to when resized, so it can
+ * still grow back (a segment of no width or height has lost its slant).
+ */
+const MIN_SEGMENT_EXTENT = 0.01;
+
 export interface TwoPointItemType extends WhiteboardItemType {
   x1: number;
   y1: number;
@@ -205,6 +211,61 @@ export abstract class TwoPointItem<
       { x1: this.x1, y1: this.y1, x2: this.x2, y2: this.y2 },
       box
     ) as Partial<T>;
+  }
+
+  public override canResizeToBox(): boolean {
+    return true;
+  }
+
+  /**
+   * Stretch the segment between the two points along with a new bounding box,
+   * e.g. when it is resized as part of a group. The stroke and decorations
+   * (an arrowhead) keep their size: only the segment itself is stretched, so
+   * that the item's box fills the new one. A horizontal (or vertical) segment
+   * stays so.
+   */
+  public override resizeToBox(box: BoundingRect): Partial<T> | null {
+    const outer = this.getBoundingBox();
+    if (!outer) {
+      return null;
+    }
+    const inner = {
+      x: Math.min(this.x1, this.x2),
+      y: Math.min(this.y1, this.y2),
+      width: Math.abs(this.x2 - this.x1),
+      height: Math.abs(this.y2 - this.y1),
+    };
+    // Along one axis: the room left for the segment once the stroke and
+    // decorations sticking out on both sides are taken off, centred.
+    const fit = (
+      start: number,
+      size: number,
+      before: number,
+      after: number,
+      extent: number
+    ): [number, number] => {
+      const room = size - before - after;
+      const kept = extent === 0 ? 0 : Math.max(room, MIN_SEGMENT_EXTENT);
+      return [start + before + (room - kept) / 2, kept];
+    };
+    const [x, width] = fit(
+      box.x,
+      box.width,
+      inner.x - outer.x,
+      outer.x + outer.width - (inner.x + inner.width),
+      inner.width
+    );
+    const [y, height] = fit(
+      box.y,
+      box.height,
+      inner.y - outer.y,
+      outer.y + outer.height - (inner.y + inner.height),
+      inner.height
+    );
+    const to = { x, y, width, height };
+    const p1 = mapPoint({ x: this.x1, y: this.y1 }, inner, to);
+    const p2 = mapPoint({ x: this.x2, y: this.y2 }, inner, to);
+    return { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y } as Partial<T>;
   }
 
   /** The segment between the two points, along which lines are outlined. */

@@ -12,6 +12,7 @@ import {
   isCorner,
   type Box,
 } from "../lib/selectionBox";
+import { groupBox } from "../lib/group";
 
 /** Thickness of the selection outline, in canvas pixels. */
 const OUTLINE_WIDTH = 1.5;
@@ -103,18 +104,7 @@ export const drawSelection = (
   }
 
   if (item.resizesAsBox()) {
-    boxHandles(box).forEach(({ handle, x, y }) => {
-      const hovered = BOX_HANDLE_PREFIX + handle === options.hoveredHandle;
-      if (isCorner(handle)) {
-        drawSquareHandle(context, x, y, colors, hovered);
-        return;
-      }
-      const horizontal = handle === "n" || handle === "s";
-      const side = horizontal ? box.width : box.height;
-      if (side >= EDGE_HANDLE_MIN_SIDE || hovered) {
-        drawEdgeHandle(context, x, y, horizontal, colors, hovered);
-      }
-    });
+    drawBoxHandles(context, box, colors, options.hoveredHandle ?? null);
     return;
   }
 
@@ -132,6 +122,56 @@ export const drawSelection = (
 };
 
 /**
+ * Outline several selected items: each one quietly, and the group as a whole
+ * with a box around them all, with eight handles when the group can be
+ * resized.
+ */
+export const drawGroupSelection = (
+  context: CanvasRenderingContext2D,
+  items: WhiteboardItem<WhiteboardItemType>[],
+  coords: CoordsContext,
+  colors: SelectionColors,
+  options: SelectionOptions = {}
+): void => {
+  items.forEach((item) =>
+    drawSelection(context, item, coords, colors, { hover: true })
+  );
+  const bounds = groupBox(items);
+  if (!bounds) {
+    return;
+  }
+  const box = screenBoxOf(bounds, coords);
+  drawBoxOutline(context, box, colors, {});
+  if (options.handles) {
+    drawBoxHandles(context, box, colors, options.hoveredHandle ?? null);
+  }
+};
+
+/**
+ * The eight handles of a selection box: squares on the corners, and pills on
+ * the sides long enough to hold one (or when hovered).
+ */
+const drawBoxHandles = (
+  context: CanvasRenderingContext2D,
+  box: Box,
+  colors: SelectionColors,
+  hoveredHandle: string | null
+): void => {
+  boxHandles(box).forEach(({ handle, x, y }) => {
+    const hovered = BOX_HANDLE_PREFIX + handle === hoveredHandle;
+    if (isCorner(handle)) {
+      drawSquareHandle(context, x, y, colors, hovered);
+      return;
+    }
+    const horizontal = handle === "n" || handle === "s";
+    const side = horizontal ? box.width : box.height;
+    if (side >= EDGE_HANDLE_MIN_SIDE || hovered) {
+      drawEdgeHandle(context, x, y, horizontal, colors, hovered);
+    }
+  });
+};
+
+/**
  * The item's box on screen, padded a little away from it and aligned on half
  * pixels so its thin outline stays crisp.
  */
@@ -140,9 +180,11 @@ const screenBox = (
   coords: CoordsContext
 ): Box | null => {
   const bounds = item.getBoundingBox();
-  if (!bounds) {
-    return null;
-  }
+  return bounds ? screenBoxOf(bounds, coords) : null;
+};
+
+/** A box in world coordinates, on screen (see `screenBox`). */
+const screenBoxOf = (bounds: Box, coords: CoordsContext): Box => {
   const zoom = coords.getZoom();
   const { x, y } = coords.convertToCanvas(bounds.x, bounds.y);
   const left = Math.round(x - BOX_PADDING) + 0.5;
@@ -272,4 +314,31 @@ const drawPointHandle = (
   context.beginPath();
   context.arc(x, y, radius, 0, Math.PI * 2);
   paintHandle(context, colors, hovered);
+};
+
+/** Fill opacity of the selection rectangle drawn by dragging. */
+const MARQUEE_FILL_ALPHA = 0.08;
+
+/**
+ * The selection rectangle drawn by dragging on the empty canvas, in canvas
+ * coordinates: a faint accent fill with a thin outline.
+ */
+export const drawMarquee = (
+  context: CanvasRenderingContext2D,
+  box: Box,
+  accent: string
+): void => {
+  const left = Math.round(box.x) + 0.5;
+  const top = Math.round(box.y) + 0.5;
+  const width = Math.round(box.width);
+  const height = Math.round(box.height);
+  context.save();
+  context.fillStyle = accent;
+  context.globalAlpha = MARQUEE_FILL_ALPHA;
+  context.fillRect(left, top, width, height);
+  context.globalAlpha = 1;
+  context.strokeStyle = accent;
+  context.lineWidth = 1;
+  context.strokeRect(left, top, width, height);
+  context.restore();
 };

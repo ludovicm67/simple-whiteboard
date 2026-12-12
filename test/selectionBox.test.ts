@@ -1,12 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  boxFromPoints,
   boxHandleAt,
   boxHandleCursor,
   boxHandles,
+  containsBox,
   fitPointsToBox,
+  mapBox,
   mapPoint,
   resizeBox,
+  unionBox,
 } from "../src/lib/selectionBox.ts";
 
 const BOX = { x: 0, y: 0, width: 100, height: 50 };
@@ -142,4 +146,42 @@ test("fits two corner points to a box, each on its own side", () => {
     x2: 0,
     y2: 20,
   });
+});
+
+test("mapBox scales a box along with the box it sits in", () => {
+  const group = { x: 0, y: 0, width: 100, height: 100 };
+  const grown = { x: 0, y: 0, width: 200, height: 50 };
+  assert.deepEqual(mapBox({ x: 50, y: 20, width: 50, height: 40 }, group, grown), {
+    x: 100,
+    y: 10,
+    width: 100,
+    height: 20,
+  });
+  // Flipped: the box stays a proper box.
+  const flipped = { x: 100, y: 0, width: -100, height: 100 };
+  assert.deepEqual(mapBox({ x: 0, y: 0, width: 10, height: 10 }, group, flipped), {
+    x: 90,
+    y: 0,
+    width: 10,
+    height: 10,
+  });
+});
+
+test("unionBox spans every box and skips missing ones", () => {
+  assert.equal(unionBox([]), null);
+  assert.deepEqual(
+    unionBox([
+      { x: 10, y: 10, width: 10, height: 10 },
+      null,
+      { x: -5, y: 15, width: 10, height: 20 },
+    ]),
+    { x: -5, y: 10, width: 25, height: 25 }
+  );
+});
+
+test("containsBox and boxFromPoints", () => {
+  const area = boxFromPoints({ x: 50, y: 40 }, { x: 0, y: 0 });
+  assert.deepEqual(area, { x: 0, y: 0, width: 50, height: 40 });
+  assert.equal(containsBox(area, { x: 10, y: 10, width: 40, height: 30 }), true);
+  assert.equal(containsBox(area, { x: 10, y: 10, width: 41, height: 30 }), false);
 });

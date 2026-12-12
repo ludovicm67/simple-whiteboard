@@ -23,11 +23,12 @@
   "tool-options-fill": "Remplissage",
   "tool-options-height": "Hauteur",
   "tool-options-select-picture": "Sélectionnez une image",
+  "tool-options-selected-count": "{{count}} éléments sélectionnés",
   "tool-options-size": "Taille",
   "tool-options-stroke": "Couleur de trait",
   "tool-options-stroke-width": "Largeur de trait",
   "tool-options-width": "Largeur",
-  "tool-pointer-no-item-selected": "Sélectionnez un élément en cliquant dessus.",
+  "tool-pointer-no-item-selected": "Cliquez sur un élément pour le sélectionner, ou tracez un cadre autour de plusieurs. Maintenez Maj pour ajouter à la sélection.",
   "tool-sticky-edit": "Modifier la note",
   "tool-text-edit": "Modifiez votre texte",
   "tool-tooltip-move": "Déplacement (vue)",
@@ -47,6 +48,8 @@
   "whiteboard-hint": "Appuyez sur Entrée pour parcourir les éléments, sur les flèches pour déplacer l'élément sélectionné ou le tableau, sur Retour arrière pour le supprimer, sur Échap pour désélectionner.",
   "whiteboard-label": "Zone de dessin du tableau blanc",
   "whiteboard-removed": "{{name}} supprimé",
+  "whiteboard-removed-many": "{{count}} éléments supprimés",
   "whiteboard-selected": "{{name}} sélectionné, {{index}} sur {{total}}",
+  "whiteboard-selected-many": "{{count}} éléments sélectionnés",
   "whiteboard-selection-cleared": "Sélection effacée"
 }

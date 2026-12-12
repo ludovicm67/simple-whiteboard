@@ -23,11 +23,12 @@
   "tool-options-fill": "Dolgu",
   "tool-options-height": "Yükseklik",
   "tool-options-select-picture": "Fotoğraf seç",
+  "tool-options-selected-count": "{{count}} öğe seçildi",
   "tool-options-size": "Boyut",
   "tool-options-stroke": "Kontur  ",
   "tool-options-stroke-width": "Kontur genişliği",
   "tool-options-width": "Genişlik",
-  "tool-pointer-no-item-selected": "Üzerine tıklayarak bir öğeyi seçin",
+  "tool-pointer-no-item-selected": "Seçmek için bir öğeye tıklayın veya birkaçının etrafına sürükleyin. Seçime eklemek için Shift tuşunu basılı tutun.",
   "tool-sticky-edit": "Notu düzenle",
   "tool-text-edit": "Metni düzenle",
   "tool-tooltip-move": "Taşı (görünüm)",
@@ -47,6 +48,8 @@
   "whiteboard-hint": "Ögeler arasında geçmek için Enter, seçili ögeyi veya tahtayı taşımak için ok tuşlarına, silmek için Geri Al tuşuna, seçimi kaldırmak için Escape tuşuna basın.",
   "whiteboard-label": "Beyaz tahta çizim alanı",
   "whiteboard-removed": "{{name}} silindi",
+  "whiteboard-removed-many": "{{count}} öğe silindi",
   "whiteboard-selected": "{{name}} seçildi, {{index}} / {{total}}",
+  "whiteboard-selected-many": "{{count}} öğe seçildi",
   "whiteboard-selection-cleared": "Seçim temizlendi"
 }
