@@ -218,6 +218,17 @@ export abstract class WhiteboardTool<
   }
 
   /**
+   * Called when a mouse button is pressed on the canvas, just before
+   * `handleDrawingStart`: gives access to the event itself (e.g. to know
+   * whether a modifier key is held). Does nothing by default.
+   *
+   * @param _e The mouse event.
+   */
+  public handleMouseDown(_e: MouseEvent): void {
+    // Implement this method in the tool class if needed.
+  }
+
+  /**
    * Called when the mouse moves.
    * This method should be implemented in the tool class if needed.
    *

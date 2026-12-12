@@ -23,11 +23,12 @@
   "tool-options-fill": "Rellenar",
   "tool-options-height": "Alto",
   "tool-options-select-picture": "Seleccionar imagen",
+  "tool-options-selected-count": "{{count}} objetos seleccionados",
   "tool-options-size": "Tamaño",
   "tool-options-stroke": "Borde",
   "tool-options-stroke-width": "Ancho de borde",
   "tool-options-width": "Ancho",
-  "tool-pointer-no-item-selected": "Hacé clic en un objeto para seleccionarlo",
+  "tool-pointer-no-item-selected": "Hacé clic en un objeto para seleccionarlo, o arrastrá alrededor de varios. Mantené Mayús para agregar a la selección.",
   "tool-sticky-edit": "Editar nota",
   "tool-text-edit": "Editar texto",
   "tool-tooltip-move": "Mover (vista)",
@@ -47,6 +48,8 @@
   "whiteboard-hint": "Pulsa Intro para recorrer los elementos, las flechas para mover el elemento seleccionado o la pizarra, Retroceso para eliminarlo y Escape para deseleccionar.",
   "whiteboard-label": "Área de dibujo de la pizarra",
   "whiteboard-removed": "{{name}} eliminado",
+  "whiteboard-removed-many": "{{count}} objetos eliminados",
   "whiteboard-selected": "{{name}} seleccionado, {{index}} de {{total}}",
+  "whiteboard-selected-many": "{{count}} objetos seleccionados",
   "whiteboard-selection-cleared": "Selección borrada"
 }

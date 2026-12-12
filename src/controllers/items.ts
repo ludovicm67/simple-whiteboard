@@ -68,7 +68,8 @@ const isLiveItem = (
  */
 export class ItemStore {
   private items: WhiteboardItem<WhiteboardItemType>[] = [];
-  private selectedItemId: string | null = null;
+  // The selected items, in the order they were selected.
+  private selectedIds: string[] = [];
   private hoveredItemId: string | null = null;
 
   private readonly host: ItemStoreHost;
@@ -198,12 +199,7 @@ export class ItemStore {
       }
     });
     this.items = items;
-    if (
-      this.selectedItemId !== null &&
-      this.getItemIndexById(this.selectedItemId) === null
-    ) {
-      this.selectedItemId = null;
-    }
+    this.pruneSelection();
     this.host.draw();
     this.host.requestUpdate();
   }
@@ -360,6 +356,7 @@ export class ItemStore {
 
     // Remove the item from the list and run its cleanup callback.
     this.items.splice(index, 1).forEach((item) => item.onRemove());
+    this.pruneSelection();
     this.host.draw();
 
     if (sendEvent) {
@@ -387,23 +384,83 @@ export class ItemStore {
   reset(): void {
     this.items.forEach((item) => item.onRemove());
     this.items = [];
-    this.selectedItemId = null;
+    this.selectedIds = [];
     this.host.requestUpdate();
   }
 
   // --- Selection / hover -----------------------------------------------------
 
+  /**
+   * Drop the ids of items that are gone from the selection.
+   */
+  private pruneSelection(): void {
+    if (this.selectedIds.some((id) => this.getItemIndexById(id) === null)) {
+      this.selectedIds = this.selectedIds.filter(
+        (id) => this.getItemIndexById(id) !== null
+      );
+    }
+  }
+
+  /**
+   * Select exactly one item, or nothing with `null`.
+   */
   setSelectedItemId(itemId: string | null): void {
-    this.selectedItemId = itemId;
+    this.setSelectedItemIds(itemId === null ? [] : [itemId]);
+  }
+
+  /**
+   * Select several items at once. Unknown and repeated ids are ignored.
+   */
+  setSelectedItemIds(itemIds: string[]): void {
+    const ids = [...new Set(itemIds)].filter(
+      (id) => this.getItemIndexById(id) !== null
+    );
+    const unchanged =
+      ids.length === this.selectedIds.length &&
+      ids.every((id, i) => id === this.selectedIds[i]);
+    if (unchanged) {
+      return;
+    }
+    this.selectedIds = ids;
+    this.host.draw();
     this.host.requestUpdate();
   }
 
+  /**
+   * The id of the selected item, when exactly one item is selected.
+   */
   getSelectedItemId(): string | null {
-    return this.selectedItemId;
+    return this.selectedIds.length === 1 ? this.selectedIds[0] : null;
   }
 
+  /**
+   * The selected item, when exactly one item is selected.
+   */
   getSelectedItem(): WhiteboardItem<WhiteboardItemType> | null {
-    return this.selectedItemId ? this.getItemById(this.selectedItemId) : null;
+    const id = this.getSelectedItemId();
+    return id ? this.getItemById(id) : null;
+  }
+
+  /**
+   * The ids of every selected item, in the order they were selected.
+   */
+  getSelectedItemIds(): string[] {
+    return [...this.selectedIds];
+  }
+
+  /**
+   * Every selected item, in stacking order (bottom first).
+   */
+  getSelectedItems(): WhiteboardItem<WhiteboardItemType>[] {
+    if (this.selectedIds.length === 0) {
+      return [];
+    }
+    const selected = new Set(this.selectedIds);
+    return this.items.filter((item) => selected.has(item.getId()));
+  }
+
+  isItemSelected(itemId: string): boolean {
+    return this.selectedIds.includes(itemId);
   }
 
   setHoveredItemId(itemId: string | null): void {

@@ -66,4 +66,5 @@ export type {
   RoughCanvasOptions,
 } from "./lib/types";
 export type { CoordsContext } from "./lib/coords";
+export type { Placement } from "./lib/arrange";
 export default SimpleWhiteboard;

@@ -7,7 +7,12 @@ import {
 } from "../lib/item";
 import { DrawingContext, RoughCanvas } from "../lib/types";
 import { drawDottedBackground } from "../lib/background";
-import { drawSelection, type SelectionColors } from "../render/selection";
+import {
+  drawGroupSelection,
+  drawSelection,
+  type SelectionColors,
+} from "../render/selection";
+import { isGroupResizable } from "../lib/group";
 import { toDarkColor } from "../lib/theme";
 
 /** Fill of an idle resize handle, when `--sw-surface` cannot be resolved. */
@@ -28,8 +33,8 @@ export interface RendererHost {
   getCoordsContext(): CoordsContext;
   getItems(): WhiteboardItem<WhiteboardItemType>[];
   readonly dottedBackground: boolean;
-  getSelectedItemId(): string | null;
-  getSelectedItem(): WhiteboardItem<WhiteboardItemType> | null;
+  /** The selected items, in stacking order. */
+  getSelectedItems(): WhiteboardItem<WhiteboardItemType>[];
   getHoveredItem(): WhiteboardItem<WhiteboardItemType> | null;
   /** Name of the resize handle the pointer is currently over, if any. */
   getHoveredResizeHandle(): string | null;
@@ -208,32 +213,40 @@ export class CanvasRenderer {
       });
     }
 
-    // Draw the items, skipping the ones that are not visible. The selected item
-    // is always drawn: it may manage an on-screen editor (e.g. the text tool).
+    // Draw the items, skipping the ones that are not visible. Selected items
+    // are always drawn: one may manage an on-screen editor (e.g. the text tool).
     const drawingContext = this.generateDrawingContext(dark);
     const visibleRect = coords.getVisibleWorldRect(width, height);
-    const selectedItemId = this.host.getSelectedItemId();
+    const selectedItems = this.host.getSelectedItems();
+    const selected = new Set(selectedItems);
     this.host.getItems().forEach((item) => {
       drawItemSafely(
         item,
         drawingContext,
-        item.getId() === selectedItemId ? null : visibleRect
+        selected.has(item) ? null : visibleRect
       );
     });
 
     // Draw the hover and selection boxes on top of the items. The hovered item
     // gets a quieter version of the same box, and is skipped when it is also
-    // the selected one so the two never stack.
+    // selected so the two never stack. Several selected items get a box around
+    // the whole group.
     const colors = this.selectionColors(canvas);
-    const selectedItem = this.host.getSelectedItem();
     const hoveredItem = this.host.getHoveredItem();
-    if (hoveredItem && hoveredItem.getId() !== selectedItemId) {
+    if (hoveredItem && !selected.has(hoveredItem)) {
       drawSelection(context, hoveredItem, coords, colors, { hover: true });
     }
-    if (selectedItem) {
+    const hoveredHandle = this.host.getHoveredResizeHandle();
+    if (selectedItems.length === 1) {
+      const [selectedItem] = selectedItems;
       drawSelection(context, selectedItem, coords, colors, {
         handles: selectedItem.isResizable(),
-        hoveredHandle: this.host.getHoveredResizeHandle(),
+        hoveredHandle,
+      });
+    } else if (selectedItems.length > 1) {
+      drawGroupSelection(context, selectedItems, coords, colors, {
+        handles: isGroupResizable(selectedItems),
+        hoveredHandle,
       });
     }
 

@@ -78,6 +78,23 @@ its `tools` slot:
 | `theme`              | `string`  | `light` | `light`, `dark`, or `auto` to follow the system preference.      |
 | `debug`              | `boolean` | `false` | Log debug information and show the pointer coordinates.          |
 
+### Selecting several items
+
+With the selection tool, drag on an empty part of the board to select every
+item inside the rectangle, or hold `Shift` and click items to add them to the
+selection (or take them out). `Ctrl`/`Cmd`+`A` selects everything. The selected
+items then move, resize, nudge with the arrow keys, get deleted and are
+arranged together. From code:
+
+```js
+whiteboard.setSelectedItemIds(["a", "b"]);
+whiteboard.getSelectedItemIds(); // ["a", "b"]
+whiteboard.getSelectedItems(); // the items, in stacking order
+```
+
+`getSelectedItemId()` and `getSelectedItem()` only return something when
+exactly one item is selected.
+
 ### Undo / redo
 
 Every drawing, edit, move, resize, deletion and clear can be undone and redone,

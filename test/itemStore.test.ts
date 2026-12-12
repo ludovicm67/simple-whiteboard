@@ -155,6 +155,48 @@ test("selection round-trips and requests an update", () => {
   assert.equal(store.getSelectedItem(), null);
 });
 
+test("several items can be selected, ignoring unknown and repeated ids", () => {
+  const { store } = storeWith("a", "b", "c");
+  store.setSelectedItemIds(["c", "a", "ghost", "c"]);
+  assert.deepEqual(store.getSelectedItemIds(), ["c", "a"]);
+  // In stacking order, whatever the order they were selected in.
+  assert.deepEqual(
+    store.getSelectedItems().map((i) => i.getId()),
+    ["a", "c"]
+  );
+  assert.equal(store.isItemSelected("a"), true);
+  assert.equal(store.isItemSelected("b"), false);
+  // "The" selected item only exists when exactly one is selected.
+  assert.equal(store.getSelectedItemId(), null);
+  assert.equal(store.getSelectedItem(), null);
+
+  store.setSelectedItemIds([]);
+  assert.deepEqual(store.getSelectedItemIds(), []);
+});
+
+test("selecting the same items again does not re-render", () => {
+  const { host, store } = storeWith("a", "b");
+  store.setSelectedItemIds(["a", "b"]);
+  host.updates = 0;
+  store.setSelectedItemIds(["a", "b"]);
+  assert.equal(host.updates, 0);
+});
+
+test("removing a selected item takes it out of the selection", () => {
+  const { store } = storeWith("a", "b", "c");
+  store.setSelectedItemIds(["a", "b"]);
+  store.removeItemById("a");
+  assert.deepEqual(store.getSelectedItemIds(), ["b"]);
+  assert.equal(store.getSelectedItemId(), "b");
+});
+
+test("reset clears a multiple selection", () => {
+  const { store } = storeWith("a", "b");
+  store.setSelectedItemIds(["a", "b"]);
+  store.reset();
+  assert.deepEqual(store.getSelectedItemIds(), []);
+});
+
 test("hover only redraws when the id actually changes", () => {
   const { host, store } = storeWith("a");
   host.draws = 0;

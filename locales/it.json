@@ -23,11 +23,12 @@
   "tool-options-fill": "Riempimento",
   "tool-options-height": "Altezza",
   "tool-options-select-picture": "Seleziona immagine",
+  "tool-options-selected-count": "{{count}} elementi selezionati",
   "tool-options-size": "Dimensione",
   "tool-options-stroke": "Tratto",
   "tool-options-stroke-width": "Larghezza del tratto",
   "tool-options-width": "Larghezza",
-  "tool-pointer-no-item-selected": "Seleziona un elemento cliccandoci sopra.",
+  "tool-pointer-no-item-selected": "Clicca su un elemento per selezionarlo, o trascina intorno a più elementi. Tieni premuto Maiusc per aggiungere alla selezione.",
   "tool-sticky-edit": "Modifica nota",
   "tool-text-edit": "Modifica il testo",
   "tool-tooltip-move": "Sposta (vista)",
@@ -47,6 +48,8 @@
   "whiteboard-hint": "Premi Invio per scorrere gli elementi, le frecce per spostare l'elemento selezionato o la lavagna, Backspace per eliminarlo, Esc per deselezionare.",
   "whiteboard-label": "Area di disegno della lavagna",
   "whiteboard-removed": "{{name}} eliminato",
+  "whiteboard-removed-many": "{{count}} elementi eliminati",
   "whiteboard-selected": "{{name}} selezionato, {{index}} di {{total}}",
+  "whiteboard-selected-many": "{{count}} elementi selezionati",
   "whiteboard-selection-cleared": "Selezione annullata"
 }

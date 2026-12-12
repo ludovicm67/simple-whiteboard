@@ -256,6 +256,15 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
   }
 
   /**
+   * Whether `resizeToBox()` can make the item fill any box. True for items
+   * resized with their box, and for those that only use it when resized as
+   * part of a group of selected items (a line, an arrow).
+   */
+  public canResizeToBox(): boolean {
+    return this.resizesAsBox();
+  }
+
+  /**
    * Whether resizing the item with its selection box always keeps its
    * proportions (a circle stays round, text keeps its shape). Any item keeps
    * them while Shift is held.
@@ -266,7 +275,7 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
 
   /**
    * The points the selection is drawn along, for items better outlined by
-   * their own shape than by a box (a line, an arrow). \`null\`, the default,
+   * their own shape than by a box (a line, an arrow). `null`, the default,
    * draws the usual box.
    */
   public getSelectionPath(): Point[] | null {

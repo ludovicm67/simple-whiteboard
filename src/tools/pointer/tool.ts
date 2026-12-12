@@ -14,13 +14,23 @@ import {
 } from "../../lib/canvas";
 import {
   BOX_HANDLE_PREFIX,
+  boxFromPoints,
   boxHandleAt,
   boxHandleCursor,
+  containsBox,
+  mapBox,
   padBox,
   resizeBox,
   type Box,
   type BoxHandle,
 } from "../../lib/selectionBox";
+import {
+  groupBox,
+  groupKeepsAspectRatio,
+  isGroupResizable,
+} from "../../lib/group";
+import { drawMarquee } from "../../render/selection";
+import type { DrawingContext, Point } from "../../lib/types";
 
 export const POINTER_TOOL_NAME = "pointer";
 
@@ -28,7 +38,11 @@ enum PointerAction {
   SELECT = "select",
   DRAG = "drag",
   RESIZE = "resize",
+  MARQUEE = "marquee",
 }
+
+/** The accent colour, when the whiteboard's token cannot be read. */
+const DEFAULT_ACCENT = "#135aa0";
 
 /**
  * The cursor to show over a resize handle, derived from where the handle sits
@@ -89,8 +103,20 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
   private boxHandle: BoxHandle | null = null;
   private resizeStart: { box: Box; x: number; y: number } | null = null;
 
-  // Whether Shift is held, which keeps the proportions while resizing.
+  // Whether Shift is held: it keeps the proportions while resizing, and adds
+  // to (or takes from) the selection when clicking or drawing a marquee.
   private shiftKey = false;
+
+  // The items moved by a drag: the pressed item, or every selected item.
+  private dragIds: string[] = [];
+
+  // A resize of several selected items with the box around them: the box of
+  // each item when the drag started, mapped along with the group's box.
+  private groupStart: { id: string; box: Box }[] | null = null;
+
+  // The selection rectangle being drawn: where it started and where the
+  // pointer is, and what was selected before (kept when Shift is held).
+  private marquee: { start: Point; end: Point; base: string[] } | null = null;
 
   /**
    * Get the icon of the tool.
@@ -182,6 +208,48 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
   }
 
   /**
+   * The handle of the box around the selected items under the pointer, when
+   * several items are selected and can be resized together.
+   */
+  private groupHandleUnder(
+    items: WhiteboardItem<WhiteboardItemType>[],
+    x: number,
+    y: number
+  ): BoxHandle | null {
+    if (items.length < 2 || !isGroupResizable(items)) {
+      return null;
+    }
+    const box = groupBox(items);
+    if (!box) {
+      return null;
+    }
+    const zoom = this.getSimpleWhiteboardInstance().getCoordsContext().getZoom();
+    return boxHandleAt(
+      padBox(box, BOX_PADDING / zoom),
+      x,
+      y,
+      RESIZE_HANDLE_HIT_SIZE / zoom,
+      EDGE_HIT_TOLERANCE / zoom
+    );
+  }
+
+  /**
+   * Whether the point is inside the box drawn around several selected items,
+   * which can be grabbed anywhere to move them all.
+   */
+  private isInGroupBox(
+    items: WhiteboardItem<WhiteboardItemType>[],
+    x: number,
+    y: number
+  ): boolean {
+    if (items.length < 2) {
+      return false;
+    }
+    const zoom = this.getSimpleWhiteboardInstance().getCoordsContext().getZoom();
+    return boxContains(groupBox(items), x, y, BOX_PADDING / zoom);
+  }
+
+  /**
    * Set the whiteboard cursor, but only when it actually changes: every change
    * triggers a re-render of the component.
    */
@@ -210,9 +278,22 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       return;
     }
 
-    // A resize handle of the selected item wins over whatever is underneath:
-    // it is what a click would grab. Highlight it and show which way it
-    // resizes, so the handles feel grabbable before being pressed.
+    // A resize handle of the selection wins over whatever is underneath: it
+    // is what a click would grab. Highlight it and show which way it resizes,
+    // so the handles feel grabbable before being pressed.
+    const selectedItems = whiteboard.getSelectedItems();
+    const groupHandle = this.groupHandleUnder(
+      selectedItems,
+      whiteboardX,
+      whiteboardY
+    );
+    if (groupHandle) {
+      whiteboard.setHoveredResizeHandle(BOX_HANDLE_PREFIX + groupHandle);
+      whiteboard.setHoveredItemId(null);
+      this.setCursor(boxHandleCursor(groupHandle));
+      return;
+    }
+
     const selectedItem = whiteboard.getSelectedItem();
     const boxHandle = this.boxHandleUnder(selectedItem, whiteboardX, whiteboardY);
     if (boxHandle) {
@@ -243,7 +324,14 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
     const hoveredItem = this.findItemUnderPointer(whiteboardX, whiteboardY);
     const hoveredItemId = hoveredItem?.getId() || null;
     whiteboard.setHoveredItemId(hoveredItemId);
-    this.setCursor(hoveredItem ? "move" : "default");
+    const grabbable =
+      hoveredItem !== null ||
+      this.isInGroupBox(selectedItems, whiteboardX, whiteboardY);
+    this.setCursor(grabbable ? "move" : "default");
+  }
+
+  public override handleMouseDown(e: MouseEvent): void {
+    this.shiftKey = e.shiftKey;
   }
 
   public override handleMouseMove(e: MouseEvent): void {
@@ -270,24 +358,61 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       y
     );
 
-    if (
-      this.action === PointerAction.DRAG &&
-      this.coords &&
-      this.clickedItemId
-    ) {
+    if (this.action === PointerAction.MARQUEE && this.marquee) {
+      this.marquee.end = { x: whiteboardX, y: whiteboardY };
+      this.selectInMarquee();
+      return;
+    }
+
+    if (this.action === PointerAction.DRAG && this.coords) {
       const deltaX = whiteboardX - this.coords.x;
       const deltaY = whiteboardY - this.coords.y;
       this.coords = { x: whiteboardX, y: whiteboardY };
 
-      const item = whiteboard.getItemById(this.clickedItemId);
-      if (!item) {
-        return;
-      }
-      const partialUpdate = item.relativeMoveOperation(deltaX, deltaY);
-      if (partialUpdate === null) {
-        return;
-      }
-      whiteboard.partialItemUpdateById(this.clickedItemId, partialUpdate);
+      this.dragIds.forEach((id) => {
+        const item = whiteboard.getItemById(id);
+        const partialUpdate = item?.relativeMoveOperation(deltaX, deltaY);
+        if (partialUpdate) {
+          whiteboard.partialItemUpdateById(id, partialUpdate);
+        }
+      });
+      return;
+    }
+
+    if (
+      this.action === PointerAction.RESIZE &&
+      this.groupStart &&
+      this.boxHandle &&
+      this.resizeStart
+    ) {
+      // Every item fills its own share of the group's new box, computed from
+      // where the drag started so nothing drifts.
+      const { box, x: startX, y: startY } = this.resizeStart;
+      const items = this.groupStart
+        .map(({ id, box: itemBox }) => ({
+          item: whiteboard.getItemById(id),
+          itemBox,
+        }))
+        .filter(({ item }) => item !== null);
+      const newBox = resizeBox(
+        box,
+        this.boxHandle,
+        whiteboardX - startX,
+        whiteboardY - startY,
+        {
+          keepAspect:
+            groupKeepsAspectRatio(items.map(({ item }) => item!)) ||
+            this.shiftKey,
+          minSize: MIN_RESIZE_SIZE / coordsContext.getZoom(),
+        }
+      );
+      items.forEach(({ item, itemBox }) => {
+        const partialUpdate = item!.resizeToBox(mapBox(itemBox, box, newBox));
+        if (partialUpdate !== null) {
+          whiteboard.partialItemUpdateById(item!.getId(), partialUpdate);
+        }
+      });
+      return;
     }
 
     if (
@@ -382,8 +507,28 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       x,
       y
     );
+    const point = { x: whiteboardX, y: whiteboardY };
 
     this.action = PointerAction.SELECT;
+
+    // A handle of the box around several selected items resizes them all.
+    const selectedItems = whiteboard.getSelectedItems();
+    const groupHandle = this.groupHandleUnder(
+      selectedItems,
+      whiteboardX,
+      whiteboardY
+    );
+    const startGroupBox = groupBox(selectedItems);
+    if (groupHandle && startGroupBox) {
+      this.action = PointerAction.RESIZE;
+      this.boxHandle = groupHandle;
+      this.resizeStart = { box: startGroupBox, ...point };
+      this.groupStart = selectedItems.flatMap((item) => {
+        const box = item.getBoundingBox();
+        return box ? [{ id: item.getId(), box }] : [];
+      });
+      return;
+    }
 
     const currentSelectedItem = whiteboard.getSelectedItem();
 
@@ -397,7 +542,7 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       this.action = PointerAction.RESIZE;
       this.clickedItemId = currentSelectedItem.getId();
       this.boxHandle = boxHandle;
-      this.resizeStart = { box: startBox, x: whiteboardX, y: whiteboardY };
+      this.resizeStart = { box: startBox, ...point };
       return;
     }
 
@@ -415,36 +560,119 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       if (resizeHandle) {
         this.action = PointerAction.RESIZE;
         this.clickedItemId = currentSelectedItem.getId();
-        this.coords = { x: whiteboardX, y: whiteboardY };
+        this.coords = point;
         this.resizeHandleName = resizeHandle.name;
         return;
       }
     }
 
+    const selectedIds = whiteboard.getSelectedItemIds();
+    const potentialItem = this.findItemUnderPointer(whiteboardX, whiteboardY);
+    const itemId = potentialItem ? potentialItem.getId() : null;
+
+    // Shift adds the item to the selection, or takes it out again. Pressing
+    // the empty canvas draws a marquee that adds to the selection.
+    if (this.shiftKey) {
+      if (itemId === null) {
+        this.startMarquee(point, selectedIds);
+      } else if (selectedIds.includes(itemId)) {
+        whiteboard.setSelectedItemIds(selectedIds.filter((id) => id !== itemId));
+      } else {
+        whiteboard.setSelectedItemIds([...selectedIds, itemId]);
+        this.startDrag(whiteboard.getSelectedItemIds(), point);
+      }
+      return;
+    }
+
+    // Pressing one of several selected items, or the box around them, moves
+    // them all.
+    if (
+      selectedIds.length > 1 &&
+      ((itemId !== null && selectedIds.includes(itemId)) ||
+        (itemId === null &&
+          this.isInGroupBox(selectedItems, whiteboardX, whiteboardY)))
+    ) {
+      this.startDrag(selectedIds, point);
+      return;
+    }
+
+    if (itemId === null) {
+      whiteboard.setSelectedItemId(null);
+      this.startMarquee(point, []);
+      return;
+    }
+
     const currentSelectedItemId = currentSelectedItem?.getId() || null;
     const hoveredItemId = whiteboard.getHoveredItemId();
-    const potentialItem = this.findItemUnderPointer(whiteboardX, whiteboardY);
-
-    const itemId = potentialItem ? potentialItem.getId() : null;
     whiteboard.setSelectedItemId(itemId);
-
-    if (
-      (currentSelectedItemId === itemId || hoveredItemId === itemId) &&
-      potentialItem
-    ) {
-      this.action = PointerAction.DRAG;
+    if (currentSelectedItemId === itemId || hoveredItemId === itemId) {
       this.clickedItemId = itemId;
-      this.coords = { x: whiteboardX, y: whiteboardY };
+      this.startDrag([itemId], point);
     }
   }
 
+  private startDrag(ids: string[], point: Point): void {
+    this.action = PointerAction.DRAG;
+    this.dragIds = ids;
+    this.coords = point;
+  }
+
+  private startMarquee(start: Point, base: string[]): void {
+    this.action = PointerAction.MARQUEE;
+    this.marquee = { start, end: start, base };
+  }
+
+  /**
+   * Select the items lying entirely inside the marquee, on top of what was
+   * selected before when Shift was held.
+   */
+  private selectInMarquee(): void {
+    if (!this.marquee) {
+      return;
+    }
+    const whiteboard = this.getSimpleWhiteboardInstance();
+    const area = boxFromPoints(this.marquee.start, this.marquee.end);
+    const inside = whiteboard
+      .getItems()
+      .filter((item) => {
+        const box = item.getBoundingBox();
+        return box !== null && containsBox(area, box);
+      })
+      .map((item) => item.getId());
+    whiteboard.setSelectedItemIds([...this.marquee.base, ...inside]);
+  }
+
   public override handleDrawingEnd(): void {
+    const hadMarquee = this.marquee !== null;
     this.clickedItemId = null;
+    this.dragIds = [];
+    this.groupStart = null;
+    this.marquee = null;
     this.boxHandle = null;
     this.resizeStart = null;
     this.action = PointerAction.SELECT;
     this.coords = null;
     this.resizeHandleName = null;
+    if (hadMarquee) {
+      this.getSimpleWhiteboardInstance().draw();
+    }
+  }
+
+  public override drawOverlay(context: DrawingContext): void {
+    if (!this.marquee) {
+      return;
+    }
+    const { coords } = context;
+    const start = coords.convertToCanvas(
+      this.marquee.start.x,
+      this.marquee.start.y
+    );
+    const end = coords.convertToCanvas(this.marquee.end.x, this.marquee.end.y);
+    const accent =
+      getComputedStyle(context.canvas.canvas)
+        .getPropertyValue("--sw-accent")
+        .trim() || DEFAULT_ACCENT;
+    drawMarquee(context.canvas, boxFromPoints(start, end), accent);
   }
 
   public override renderToolOptions(
@@ -464,6 +692,7 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
     super.onToolUnselected();
     // Leave no hover state behind for the next tool.
     this.pendingMove = null;
+    this.marquee = null;
     const whiteboard = this.getSimpleWhiteboardInstance();
     whiteboard.setHoveredResizeHandle(null);
     whiteboard.setCursor("default");
