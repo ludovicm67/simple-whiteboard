@@ -36,6 +36,7 @@ export interface WhiteboardItemInterface<T extends WhiteboardItemType> {
   } | null;
   relativeMoveOperation(_dx: number, _dy: number): Partial<T> | null;
   isHitByEraser(_x: number, _y: number, _radius: number): boolean;
+  isHitAt(_x: number, _y: number, _tolerance: number): boolean;
   isRemovableWithBackspace(): boolean;
   isResizable(): boolean;
   relativeResizeOperation(
@@ -175,6 +176,24 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
       return false;
     }
     return circleIntersectsRect(x, y, radius, box);
+  }
+
+  /**
+   * Whether the pointer at (`x`, `y`), in world coordinates, is on the item:
+   * what decides which item is hovered and which one a click picks.
+   *
+   * \`tolerance\` (in world units) widens the item a little, so a thin stroke
+   * can be picked without pixel-perfect aim. By default the item is hit where
+   * an eraser of that radius would touch it: anywhere in its box for area-like
+   * items, only near the stroke itself for lines, arrows and freehand strokes.
+   *
+   * @param x The x-coordinate of the pointer, in world coordinates.
+   * @param y The y-coordinate of the pointer, in world coordinates.
+   * @param tolerance How far from the item still counts, in world units.
+   * @returns \`true\` if the pointer is on the item, \`false\` otherwise.
+   */
+  public isHitAt(x: number, y: number, tolerance: number): boolean {
+    return this.isHitByEraser(x, y, tolerance);
   }
 
   /**

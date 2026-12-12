@@ -3,10 +3,13 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { WhiteboardTool } from "../../lib/tool";
 import { getIconSvg } from "../../lib/icons";
 import { PointerItem } from "./item";
-import { throttle } from "../../lib/time";
 import { WhiteboardItem, WhiteboardItemType } from "../../lib/item";
 import { ResizeHandle } from "../../lib/types";
-import { RESIZE_HANDLE_HIT_SIZE } from "../../lib/canvas";
+import {
+  BOX_PADDING,
+  HIT_TOLERANCE,
+  RESIZE_HANDLE_HIT_SIZE,
+} from "../../lib/canvas";
 
 export const POINTER_TOOL_NAME = "pointer";
 
@@ -46,13 +49,29 @@ const resizeCursor = (
   return dx * dy > 0 ? "nwse-resize" : "nesw-resize";
 };
 
+/**
+ * Whether the point is inside the box, widened by \`margin\` on every side.
+ */
+const boxContains = (
+  box: { x: number; y: number; width: number; height: number } | null,
+  x: number,
+  y: number,
+  margin: number
+): boolean =>
+  box !== null &&
+  x >= box.x - margin &&
+  x <= box.x + box.width + margin &&
+  y >= box.y - margin &&
+  y <= box.y + box.height + margin;
+
 export class PointerTool extends WhiteboardTool<PointerItem> {
   private clickedItemId: string | null = null;
   private action: PointerAction = PointerAction.SELECT;
   private coords: { x: number; y: number } | null = null;
   private resizeHandleName: string | null = null;
 
-  private throttleMouseMove = throttle(this.handleMouseMoveThrottled, 150);
+  // The latest pointer move not handled yet: hover is updated once per frame.
+  private pendingMove: MouseEvent | null = null;
 
   /**
    * Get the icon of the tool.
@@ -76,27 +95,39 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
     return POINTER_TOOL_NAME;
   }
 
-  private findSelectedItemUnderPointer(
+  /**
+   * The item under the pointer, at world coordinates (`x`, `y`).
+   *
+   * The topmost item whose own shape is under the pointer wins: a diagonal
+   * line or a freehand stroke is only picked near the stroke, not anywhere in
+   * its (mostly empty) box. Failing that, the selected item is picked anywhere
+   * inside its selection box, as that box is drawn and invites grabbing it.
+   */
+  private findItemUnderPointer(
     x: number,
     y: number
   ): WhiteboardItem<WhiteboardItemType> | null {
     const whiteboard = this.getSimpleWhiteboardInstance();
+    const zoom = whiteboard.getCoordsContext().getZoom();
+    const tolerance = HIT_TOLERANCE / zoom;
     const items = whiteboard.getItems();
     for (let i = items.length - 1; i >= 0; i--) {
       const item = items[i];
-      const boundingBox = item.getBoundingBox();
-      if (boundingBox === null) {
-        continue;
-      }
-
+      // The box, widened by the tolerance, rules most items out cheaply.
       if (
-        x >= boundingBox.x &&
-        x <= boundingBox.x + boundingBox.width &&
-        y >= boundingBox.y &&
-        y <= boundingBox.y + boundingBox.height
+        boxContains(item.getBoundingBox(), x, y, tolerance) &&
+        item.isHitAt(x, y, tolerance)
       ) {
         return item;
       }
+    }
+
+    const selected = whiteboard.getSelectedItem();
+    if (
+      selected &&
+      boxContains(selected.getBoundingBox(), x, y, BOX_PADDING / zoom)
+    ) {
+      return selected;
     }
     return null;
   }
@@ -112,7 +143,7 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
     }
   }
 
-  private handleMouseMoveThrottled(e: MouseEvent): void {
+  private updateHover(e: MouseEvent): void {
     const whiteboard = this.getSimpleWhiteboardInstance();
     const coordsContext = whiteboard.getCoordsContext();
     const { x: whiteboardX, y: whiteboardY } = coordsContext.convertFromCanvas(
@@ -150,17 +181,25 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       return;
     }
 
-    const hoveredItem = this.findSelectedItemUnderPointer(
-      whiteboardX,
-      whiteboardY
-    );
+    const hoveredItem = this.findItemUnderPointer(whiteboardX, whiteboardY);
     const hoveredItemId = hoveredItem?.getId() || null;
     whiteboard.setHoveredItemId(hoveredItemId);
     this.setCursor(hoveredItem ? "move" : "default");
   }
 
   public override handleMouseMove(e: MouseEvent): void {
-    this.throttleMouseMove(e);
+    const scheduled = this.pendingMove !== null;
+    this.pendingMove = e;
+    if (scheduled) {
+      return;
+    }
+    requestAnimationFrame(() => {
+      const move = this.pendingMove;
+      this.pendingMove = null;
+      if (move) {
+        this.updateHover(move);
+      }
+    });
   }
 
   public override handleDrawingMove(x: number, y: number): void {
@@ -277,10 +316,7 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
 
     const currentSelectedItemId = currentSelectedItem?.getId() || null;
     const hoveredItemId = whiteboard.getHoveredItemId();
-    const potentialItem = this.findSelectedItemUnderPointer(
-      whiteboardX,
-      whiteboardY
-    );
+    const potentialItem = this.findItemUnderPointer(whiteboardX, whiteboardY);
 
     const itemId = potentialItem ? potentialItem.getId() : null;
     whiteboard.setSelectedItemId(itemId);
@@ -318,6 +354,7 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
   public override onToolUnselected(): void {
     super.onToolUnselected();
     // Leave no hover state behind for the next tool.
+    this.pendingMove = null;
     const whiteboard = this.getSimpleWhiteboardInstance();
     whiteboard.setHoveredResizeHandle(null);
     whiteboard.setCursor("default");
