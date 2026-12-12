@@ -1,5 +1,5 @@
 ---
-"@ludovicm67/simple-whiteboard": patch
+"@ludovicm67/simple-whiteboard": minor
 ---
 
 Check items that come from outside the board before using them:

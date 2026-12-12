@@ -1,4 +1,4 @@
-# @ludovicm67/whiteboard
+# @ludovicm67/simple-whiteboard
 
 ## 0.7.1
 

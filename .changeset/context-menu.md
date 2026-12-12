@@ -13,7 +13,7 @@ A right-click menu, clipboard and stacking-order shortcuts.
 - New shortcuts: `Ctrl`/`Cmd`+`C`, `X`, `V` and `D` copy, cut, paste and
   duplicate the selection; `Ctrl`/`Cmd`+`]` and `[` bring it forward or send
   it backward, all the way with `Shift`. Copied items can be pasted into
-  another board on the same page.
+  another board (see the system clipboard entry for other tabs).
 - Double-clicking a text or a sticky note edits it.
 - The right mouse button no longer draws with the drawing tools.
 

@@ -11,5 +11,6 @@ permission if the browser requires it.
 
 New board methods: `pasteFromClipboard(at?)` and `canPasteFromClipboard()`.
 Custom tools can take pasted content with the new `pasteFiles(files, at?)`
-and `pasteText(text, at?)` hooks. `PictureTool.insertPicture(file, at?)` can
-now centre the picture on a given point.
+and `pasteText(text, at?)` hooks. The picture tool's `insertPicture(file, at?)`
+(through `getToolInstance("picture")`) can now centre the picture on a given
+point.
