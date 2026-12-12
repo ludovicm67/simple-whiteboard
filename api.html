@@ -133,6 +133,28 @@
             </div>
             <pre id="code-import"><span class="c-key">import</span> <span class="c-str">"@ludovicm67/simple-whiteboard"</span>;</pre>
           </div>
+          <p>
+            Its dependencies (Lit, i18next, Rough.js, …) are regular npm
+            dependencies: your bundler resolves them and shares them with the
+            rest of your app, so a page that already uses Lit loads it once.
+          </p>
+          <h3 id="no-bundler">Without a bundler</h3>
+          <p>
+            Load the standalone build instead: a single file with every
+            dependency included. Pin a version in production.
+          </p>
+          <div class="code">
+            <div class="code-head">
+              <span class="code-file">index.html</span>
+              <button class="code-copy" data-copy="#code-standalone" type="button">Copy</button>
+            </div>
+            <pre id="code-standalone" tabindex="0"><span class="c-tag">&lt;script</span> <span class="c-attr">type</span>=<span class="c-str">"module"</span>
+  <span class="c-attr">src</span>=<span class="c-str">"https://cdn.jsdelivr.net/npm/@ludovicm67/simple-whiteboard/dist/standalone.js"</span><span class="c-tag">&gt;&lt;/script&gt;</span></pre>
+          </div>
+          <p>
+            The same file is available to bundlers as
+            <code>@ludovicm67/simple-whiteboard/standalone</code>.
+          </p>
         </section>
 
         <!-- ------------------------------------------------ quick start -->

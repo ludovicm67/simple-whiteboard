@@ -1,6 +1,22 @@
 import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin, type UserConfig } from "vite";
 import dts from "unplugin-dts/vite";
+
+/**
+ * The package's runtime dependencies. The library build leaves them out of
+ * `dist/index.js` (they are installed alongside it, and the app's bundler
+ * dedupes them, e.g. a single copy of Lit); only `dist/standalone.js` bundles
+ * them.
+ */
+const pkg = JSON.parse(
+  readFileSync(new URL("./package.json", import.meta.url), "utf8")
+) as { dependencies?: Record<string, string>; peerDependencies?: Record<string, string> };
+const DEPENDENCIES = Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies });
+
+/** Whether an import specifier is one of the dependencies, or a file in one. */
+const isDependency = (id: string): boolean =>
+  DEPENDENCIES.some((dep) => id === dep || id.startsWith(`${dep}/`));
 
 /** Public origin the site is deployed to (used by the sitemap). */
 const SITE_URL = "https://simple-whiteboard.ludovicm67.fr";
@@ -104,9 +120,37 @@ export default defineConfig(({ mode, command }): UserConfig => {
     };
   }
 
+  // Standalone build (`vite build --mode standalone`, run after the library
+  // build): one minified file with every dependency bundled in, for pages that
+  // load the component straight from a CDN with `<script type="module">`, with
+  // no bundler to resolve the dependencies.
+  if (mode === "standalone") {
+    return {
+      publicDir: false,
+      build: {
+        emptyOutDir: false,
+        lib: {
+          entry: "src/index.ts",
+          formats: ["es"],
+          fileName: () => "standalone.js",
+        },
+        rollupOptions: {
+          output: {
+            // A single file: nothing to resolve relative to it.
+            codeSplitting: false,
+            // Library mode keeps whitespace in ES output; this file is only
+            // ever loaded as is, so minify it fully.
+            minify: true,
+          },
+        },
+      },
+    };
+  }
+
   // Library build (the default, used by `npm run build`): this is what gets
   // published to npm. It only emits the library entry, its chunks, the
-  // extracted CSS and the TypeScript declarations — no HTML.
+  // extracted CSS and the TypeScript declarations — no HTML. Dependencies stay
+  // imports, resolved by the app's bundler.
   return {
     // `public/` holds site-only assets (favicons, robots.txt). They must not be
     // copied into the published package, but the dev server (which uses this
@@ -125,14 +169,11 @@ export default defineConfig(({ mode, command }): UserConfig => {
     build: {
       sourcemap: true,
       lib: {
-        entry: "src/simple-whiteboard.ts",
+        entry: "src/index.ts",
         formats: ["es"],
       },
       rollupOptions: {
-        external: mode === "production" ? "" : /^lit-element/,
-        input: {
-          index: "./src/index.ts",
-        },
+        external: isDependency,
         output: {
           entryFileNames: "[name].js",
           chunkFileNames: "[name].js",

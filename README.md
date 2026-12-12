@@ -33,7 +33,31 @@ This allows the whiteboard to be easily embedded in any web application regardle
 
 ## Usage
 
-Add the `<simple-whiteboard>` element to your page and drop the default tools in
+Install it from npm, and import it once in your JavaScript (the import
+registers the `<simple-whiteboard>` element and its tools):
+
+```sh
+npm install @ludovicm67/simple-whiteboard
+```
+
+```js
+import "@ludovicm67/simple-whiteboard";
+```
+
+Its dependencies (Lit, i18next, Rough.js, …) are regular npm dependencies that
+your bundler resolves and shares with the rest of your app.
+
+Without a bundler, load the standalone build instead: a single file with every
+dependency included (pin a version in production):
+
+```html
+<script
+  type="module"
+  src="https://cdn.jsdelivr.net/npm/@ludovicm67/simple-whiteboard/dist/standalone.js"
+></script>
+```
+
+Then add the `<simple-whiteboard>` element to your page and drop the default tools in
 its `tools` slot:
 
 ```html
@@ -92,6 +116,8 @@ The whiteboard is designed to stay light on the CPU:
   same frame only trigger a single render;
 - items that are outside the visible viewport are skipped (viewport culling);
 - the dotted background only computes and draws the dots that are visible.
+- shapes are built once and reused on every frame until they change, instead of
+  being rebuilt on each pan or zoom.
 
 ## Development
 
