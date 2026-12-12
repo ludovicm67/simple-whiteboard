@@ -10,12 +10,16 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./standalone": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/standalone.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/typescript/bin/tsc --noEmit -p tsconfig.node.json",
-    "build": "npm run typecheck && vite build",
+    "build": "npm run typecheck && vite build && vite build --mode standalone",
     "build:site": "npm run typecheck && vite build --mode site",
     "preview": "vite preview --outDir dist-site",
     "test": "node --test",
