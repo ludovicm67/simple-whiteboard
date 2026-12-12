@@ -7,6 +7,21 @@
 import type { Drawable } from "roughjs/bin/core";
 import type { DrawingContext } from "./types";
 
+/**
+ * Padding (in canvas pixels) added around an item's bounding box when drawing
+ * its hover/selection box. It gives the box a bit of breathing room, and covers
+ * the few pixels by which the sketchy (Rough.js) strokes wobble outside of the
+ * exact geometry they are drawn from. Being expressed in canvas pixels, it
+ * stays visually constant at any zoom level — just like that wobble.
+ */
+export const BOX_PADDING = 4;
+
+/**
+ * How far from an item (in canvas pixels) the pointer still hovers and picks
+ * it, so thin strokes do not need pixel-perfect aim.
+ */
+export const HIT_TOLERANCE = 6;
+
 /** Size, in canvas pixels, of the square resize handles. */
 export const RESIZE_HANDLE_SIZE = 9;
 

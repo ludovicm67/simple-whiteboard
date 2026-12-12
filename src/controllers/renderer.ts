@@ -7,17 +7,12 @@ import {
 } from "../lib/item";
 import { DrawingContext, RoughCanvas } from "../lib/types";
 import { drawDottedBackground } from "../lib/background";
-import { RESIZE_HANDLE_SIZE, roundedRectPath } from "../lib/canvas";
+import {
+  BOX_PADDING,
+  RESIZE_HANDLE_SIZE,
+  roundedRectPath,
+} from "../lib/canvas";
 import { toDarkColor } from "../lib/theme";
-
-/**
- * Padding (in canvas pixels) added around an item's bounding box when drawing
- * its hover/selection box. It gives the box a bit of breathing room, and covers
- * the few pixels by which the sketchy (Rough.js) strokes wobble outside of the
- * exact geometry they are drawn from. Being expressed in canvas pixels, it
- * stays visually constant at any zoom level — just like that wobble.
- */
-const BOX_PADDING = 4;
 
 /** Corner radius of the boxes, matching the `--sw-radius-sm` token. */
 const BOX_RADIUS = 6;

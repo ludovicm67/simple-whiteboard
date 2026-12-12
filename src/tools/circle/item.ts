@@ -10,6 +10,7 @@ import {
 } from "../../lib/types";
 import type { Drawable } from "roughjs/bin/core";
 import { drawInWorld, drawRough } from "../../lib/canvas";
+import { distance } from "../../lib/geometry";
 import {
   coordinate,
   MAX_COORDINATE,
@@ -176,6 +177,14 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
   /**
    * Get the bounding box of the item.
    */
+  /**
+   * Whether the eraser (or the pointer) touches the disc itself, not the
+   * corners of the square around it.
+   */
+  public override isHitByEraser(x: number, y: number, radius: number): boolean {
+    return distance({ x, y }, { x: this.x, y: this.y }) <= this.diameter / 2 + radius;
+  }
+
   public override getBoundingBox(): {
     x: number;
     y: number;
