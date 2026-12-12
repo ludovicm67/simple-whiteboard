@@ -26,6 +26,25 @@ import { styles } from "./styles";
 
 import "./components/menu";
 
+/**
+ * How the built-in tools are grouped in the toolbar (a divider separates the
+ * groups). Other tools go in a group of their own, after these.
+ */
+const TOOL_GROUPS: Record<string, string> = {
+  move: "navigate",
+  pointer: "navigate",
+  rect: "shapes",
+  circle: "shapes",
+  line: "shapes",
+  arrow: "shapes",
+  pen: "content",
+  text: "content",
+  sticky: "content",
+  picture: "content",
+  eraser: "erase",
+  clear: "erase",
+};
+
 @customElement("simple-whiteboard")
 export class SimpleWhiteboard extends LitElement {
   @property({ type: Boolean })
@@ -220,7 +239,22 @@ export class SimpleWhiteboard extends LitElement {
     this.dispatchEvent(readyEvent);
   }
 
+  /**
+   * Mark the toolbar while some of its tools are out of view (a narrow board),
+   * so its edge fades to show that it scrolls.
+   */
+  private updateToolbarOverflow(): void {
+    const toolbar = this.shadowRoot?.querySelector<HTMLElement>(".tools");
+    if (!toolbar) {
+      return;
+    }
+    const hidden =
+      toolbar.scrollLeft + toolbar.clientWidth < toolbar.scrollWidth - 1;
+    toolbar.classList.toggle("tools--more", hidden);
+  }
+
   protected updated(changedProperties: PropertyValues): void {
+    this.updateToolbarOverflow();
     // The dotted background is drawn on the canvas, not via the Lit template, so
     // we need to trigger a redraw ourselves when the property changes.
     if (changedProperties.has("dottedBackground")) {
@@ -254,6 +288,7 @@ export class SimpleWhiteboard extends LitElement {
     this.pixelRatio = ratio;
 
     this.coordsContext.setOffset(width / 2, height / 2);
+    this.updateToolbarOverflow();
 
     // A cleared canvas is redrawn right away: resize observers run after this
     // frame's animation callbacks, so a scheduled redraw would leave it blank
@@ -952,7 +987,14 @@ export class SimpleWhiteboard extends LitElement {
     const tools = entries.map(([toolName, tool], index) => {
       const label = this.getToolTooltip(toolName);
       const isActive = this.currentTool === toolName;
-      return html`<button
+      // A thin divider between groups of related tools.
+      const group = TOOL_GROUPS[toolName] ?? "other";
+      const previous = index > 0 ? entries[index - 1][0] : null;
+      const separator =
+        previous !== null && (TOOL_GROUPS[previous] ?? "other") !== group
+          ? html`<span class="tools-separator" aria-hidden="true"></span>`
+          : null;
+      return html`${separator}<button
         class=${isActive ? "tools--active" : ""}
         aria-label=${label}
         title=${label}
@@ -972,6 +1014,7 @@ export class SimpleWhiteboard extends LitElement {
     return html`<div
       class="tools"
       role="toolbar"
+      @scroll=${() => this.updateToolbarOverflow()}
       aria-label=${i18n.t("toolbar-label")}
       @keydown=${(e: KeyboardEvent) => this.handleToolbarKeyDown(e)}
     >

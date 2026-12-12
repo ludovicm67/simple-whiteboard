@@ -76,6 +76,11 @@ test.describe("accessibility", () => {
     await page.locator("simple-whiteboard").locator(".tools button").last().click();
     const dialog = page.locator("simple-whiteboard").locator("dialog.confirm");
     await expect(dialog).toBeVisible();
+    // Check the dialog as it is read, once it has faded in: mid-animation its
+    // text is still translucent.
+    await dialog.evaluate((d) =>
+      Promise.all(d.getAnimations().map((animation) => animation.finished))
+    );
 
     // Modal: the platform keeps focus inside and the board inert.
     expect(

@@ -1,4 +1,6 @@
 import { html, TemplateResult } from "lit";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import { getIconSvg } from "./icons";
 import { SimpleWhiteboard } from "../simple-whiteboard";
 import {
   ExportedWhiteboardItem,
@@ -97,6 +99,25 @@ export abstract class WhiteboardTool<
    */
   public import(item: ExportedWhiteboardItem<WhiteboardItemType>): ItemType {
     return this.newItem(item.data, item.id);
+  }
+
+  /**
+   * Render the button that deletes the selected item, shared by every tool's
+   * options panel so it looks and behaves the same everywhere.
+   *
+   * @param item The selected item.
+   */
+  protected renderDeleteButton(
+    item: WhiteboardItem<WhiteboardItemType>
+  ): TemplateResult {
+    const whiteboard = this.getSimpleWhiteboardInstance();
+    return html`<button
+      class="button button-delete width-100-percent"
+      @click=${() => whiteboard.removeItemById(item.getId(), true)}
+    >
+      ${unsafeHTML(getIconSvg("Trash2"))}
+      <span>${whiteboard.getI18nContext().t("tool-options-delete")}</span>
+    </button>`;
   }
 
   /**

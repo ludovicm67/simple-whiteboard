@@ -189,14 +189,7 @@ export abstract class ShapeTool<
               (color) => change({ fill: color })
             )}`
         : null}
-      ${item
-        ? html`<button
-            class="button width-100-percent"
-            @click=${() => whiteboard.removeItemById(item.getId(), true)}
-          >
-            ${i18n.t("tool-options-delete")}
-          </button>`
-        : null}
+      ${item ? this.renderDeleteButton(item) : null}
     `;
   }
 

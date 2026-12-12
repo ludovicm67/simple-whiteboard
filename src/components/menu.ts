@@ -12,17 +12,19 @@ export class SimpleWhiteboardMenu extends LitElement {
       --sw-surface: #ffffff;
       --sw-surface-translucent: color-mix(
         in srgb,
-        var(--sw-surface) 88%,
+        var(--sw-surface) 84%,
         transparent
       );
       --sw-border: rgba(15, 23, 42, 0.08);
       --sw-text-muted: #59626d;
       --sw-accent: #135aa0;
       --sw-accent-soft: rgba(19, 90, 160, 0.12);
-      --sw-radius: 10px;
-      --sw-radius-sm: 6px;
-      --sw-shadow: 0 1px 2px rgba(15, 23, 42, 0.06),
-        0 6px 16px rgba(15, 23, 42, 0.1);
+      --sw-hover: rgba(15, 23, 42, 0.05);
+      --sw-radius: 12px;
+      --sw-radius-sm: 8px;
+      --sw-shadow: 0 1px 2px rgba(15, 23, 42, 0.05),
+        0 4px 12px -2px rgba(15, 23, 42, 0.08),
+        0 12px 32px -8px rgba(15, 23, 42, 0.12);
       color: #1f2933;
     }
 
@@ -37,11 +39,11 @@ export class SimpleWhiteboardMenu extends LitElement {
     .btn-container {
       box-shadow: var(--sw-shadow);
       background-color: var(--sw-surface-translucent);
-      -webkit-backdrop-filter: blur(8px);
-      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(14px) saturate(160%);
+      backdrop-filter: blur(14px) saturate(160%);
       border: 1px solid var(--sw-border);
       user-select: none;
-      padding: 4px;
+      padding: 5px;
       border-radius: var(--sw-radius);
     }
 
@@ -51,14 +53,20 @@ export class SimpleWhiteboardMenu extends LitElement {
       justify-content: center;
       background-color: transparent;
       color: inherit;
+      width: 36px;
+      height: 36px;
       border-radius: var(--sw-radius-sm);
-      padding: 8px;
+      padding: 0;
       border: none;
       cursor: pointer;
       transition: background-color 0.15s ease, color 0.15s ease;
     }
+    .menu-button svg {
+      width: 18px;
+      height: 18px;
+    }
     .menu-button:hover {
-      background-color: rgba(15, 23, 42, 0.06);
+      background-color: var(--sw-hover);
     }
     .menu-button.active {
       background-color: var(--sw-accent-soft);
@@ -78,16 +86,16 @@ export class SimpleWhiteboardMenu extends LitElement {
       margin: 0;
       padding: 4px;
       background-color: var(--sw-surface-translucent);
-      -webkit-backdrop-filter: blur(8px);
-      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(14px) saturate(160%);
+      backdrop-filter: blur(14px) saturate(160%);
       box-shadow: var(--sw-shadow);
       border: 1px solid var(--sw-border);
       border-radius: var(--sw-radius);
     }
 
     .dropdown {
-      margin-top: 6px;
-      min-width: 190px;
+      margin-top: 8px;
+      min-width: 200px;
       display: none;
     }
     .dropdown.open {
@@ -106,8 +114,8 @@ export class SimpleWhiteboardMenu extends LitElement {
       display: flex;
       align-items: center;
       gap: 10px;
-      font-size: 14px;
-      padding: 7px 10px;
+      font-size: 13.5px;
+      padding: 8px 10px;
       cursor: pointer;
       border-radius: var(--sw-radius-sm);
       position: relative;
@@ -115,8 +123,9 @@ export class SimpleWhiteboardMenu extends LitElement {
       color: inherit;
     }
     .menu-item:hover,
-    .submenu-item:hover {
-      background-color: var(--sw-accent-soft);
+    .submenu-item:hover,
+    .menu-item-wrap.open > .menu-item {
+      background-color: var(--sw-hover);
     }
 
     .menu-item-icon,
@@ -146,7 +155,7 @@ export class SimpleWhiteboardMenu extends LitElement {
     .submenu {
       position: absolute;
       top: -5px;
-      left: calc(100% - 2px);
+      left: calc(100% + 4px);
       min-width: 170px;
       display: none;
     }
