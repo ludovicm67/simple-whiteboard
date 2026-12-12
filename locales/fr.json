@@ -66,6 +66,7 @@
   "tool-tooltip-picture": "Insérer une image",
   "tool-tooltip-eraser": "Gomme",
   "tool-tooltip-clear": "Réinitialiser",
+  "toolbar-draw-hint": "Appuyez à nouveau sur Entrée pour ajouter la forme au centre de la vue",
   "toolbar-label": "Outils",
   "whiteboard-added": "{{name}} ajouté",
   "whiteboard-arranged": "Ordre d’empilement modifié",

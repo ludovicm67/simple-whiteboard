@@ -66,6 +66,7 @@
   "tool-tooltip-picture": "Vložit obrázek",
   "tool-tooltip-eraser": "Guma",
   "tool-tooltip-clear": "Vymazat tabuli",
+  "toolbar-draw-hint": "Opětovným stisknutím Enter přidáte tvar doprostřed zobrazení",
   "toolbar-label": "Nástroje",
   "whiteboard-added": "{{name}} přidáno",
   "whiteboard-arranged": "Pořadí vrstev změněno",

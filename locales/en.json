@@ -66,6 +66,7 @@
   "tool-tooltip-picture": "Insert image",
   "tool-tooltip-eraser": "Eraser",
   "tool-tooltip-clear": "Clear whiteboard",
+  "toolbar-draw-hint": "Press Enter again to add one in the middle of the view",
   "toolbar-label": "Tools",
   "whiteboard-added": "{{name}} added",
   "whiteboard-arranged": "Stacking order changed",

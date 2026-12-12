@@ -314,7 +314,8 @@ export const styles = css`
     font-weight: 500;
     border-radius: var(--sw-radius-sm);
     pointer-events: none;
-    white-space: nowrap;
+    /* One line per line of text: the label, then any keyboard hint. */
+    white-space: pre;
   }
 
   /* -------------------------------------------------------- options panel */

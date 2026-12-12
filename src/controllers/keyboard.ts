@@ -364,7 +364,7 @@ export class KeyboardController implements ReactiveController {
    *
    * @returns Whether the tool draws that way.
    */
-  private drawWithKeyboard(): boolean {
+  drawWithKeyboard(): boolean {
     const board = this.board;
     const tool = board.getToolInstance(board.getCurrentTool());
     const size = board.getViewSize();

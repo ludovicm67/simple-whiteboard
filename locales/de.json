@@ -66,6 +66,7 @@
   "tool-tooltip-picture": "Bild einfügen",
   "tool-tooltip-eraser": "Radiergummi",
   "tool-tooltip-clear": "Whiteboard löschen",
+  "toolbar-draw-hint": "Erneut die Eingabetaste drücken, um die Form in der Mitte der Ansicht einzufügen",
   "toolbar-label": "Werkzeuge",
   "whiteboard-added": "{{name}} hinzugefügt",
   "whiteboard-arranged": "Reihenfolge geändert",

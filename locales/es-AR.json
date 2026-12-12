@@ -66,6 +66,7 @@
   "tool-tooltip-picture": "Insertar imagen",
   "tool-tooltip-eraser": "Borrador",
   "tool-tooltip-clear": "Borrar pizarra",
+  "toolbar-draw-hint": "Pulsa Intro otra vez para agregar la forma en el centro de la vista",
   "toolbar-label": "Herramientas",
   "whiteboard-added": "{{name}} agregado",
   "whiteboard-arranged": "Orden de apilado cambiado",

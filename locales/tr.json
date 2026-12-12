@@ -66,6 +66,7 @@
   "tool-tooltip-picture": "Resim ekle",
   "tool-tooltip-eraser": "Silgi",
   "tool-tooltip-clear": "Tahtayı temizle",
+  "toolbar-draw-hint": "Şekli görünümün ortasına eklemek için Enter tuşuna tekrar basın",
   "toolbar-label": "Araçlar",
   "whiteboard-added": "{{name}} eklendi",
   "whiteboard-arranged": "Katman sırası değişti",
