@@ -36,7 +36,9 @@ test("the collaboration recipe on the API page keeps two boards in sync", async 
   );
   await page.evaluate((code) => {
     for (const id of ["app", "second"]) {
-      new Function("board", code!)(document.getElementById(id));
+      // Its `document.querySelector("simple-whiteboard")` finds this board.
+      const board = document.getElementById(id);
+      new Function("document", code!)({ querySelector: () => board });
     }
   }, recipe);
 

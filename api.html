@@ -598,7 +598,8 @@
               <span class="code-file">collab.js</span>
               <button class="code-copy" data-copy="#code-collab" type="button">Copy</button>
             </div>
-            <pre id="code-collab" tabindex="0"><span class="c-key">const</span> channel = <span class="c-key">new</span> <span class="c-fn">BroadcastChannel</span>(<span class="c-str">"whiteboard"</span>);
+            <pre id="code-collab" tabindex="0"><span class="c-key">const</span> board = document.<span class="c-fn">querySelector</span>(<span class="c-str">"simple-whiteboard"</span>);
+<span class="c-key">const</span> channel = <span class="c-key">new</span> <span class="c-fn">BroadcastChannel</span>(<span class="c-str">"whiteboard"</span>);
 
 <span class="c-com">// Send local changes to peers: the event detail is plain JSON.</span>
 board.<span class="c-fn">addEventListener</span>(<span class="c-str">"items-updated"</span>, (e) =&gt; {

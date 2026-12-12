@@ -1053,9 +1053,9 @@ export class SimpleWhiteboard extends LitElement {
 
   /**
    * Copy the selected items, to paste them later on this board or another
-   * one: on the page, and also in another tab when the browser lets the
-   * system clipboard be written to (in a secure context, during a user
-   * action).
+   * one: on the page, and also in another tab through the system clipboard,
+   * which browsers only let the page write to during a user action (such as
+   * a click or a key press) while the board has focus.
    *
    * @returns How many items were copied.
    */

@@ -9,7 +9,8 @@ A right-click menu, clipboard and stacking-order shortcuts.
   the menu acts on all the selected items. On the empty board, it offers
   Paste (where it was opened) and Select all. The context menu key and
   `Shift`+`F10` open it from the keyboard, and it is navigated with the arrow
-  keys.
+  keys. Its actions are announced to screen readers like their shortcuts,
+  and keys pressed in it stay in it.
 - New shortcuts: `Ctrl`/`Cmd`+`C`, `X`, `V` and `D` copy, cut, paste and
   duplicate the selection; `Ctrl`/`Cmd`+`]` and `[` bring it forward or send
   it backward, all the way with `Shift`. Copied items can be pasted into
