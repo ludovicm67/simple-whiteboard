@@ -27,9 +27,7 @@ const makeHost = () => ({
   draws: 0,
   updates: 0,
   commits: 0,
-  baselineResets: 0,
   interacting: false,
-  restoring: false,
   events: [] as any[],
   tools: new Map<string, { import: (e: any) => any }>(),
   requestUpdate() {
@@ -47,12 +45,6 @@ const makeHost = () => ({
   },
   isInteracting() {
     return this.interacting;
-  },
-  isRestoringHistory() {
-    return this.restoring;
-  },
-  resetHistoryBaseline() {
-    this.baselineResets++;
   },
   getToolInstance(type: string) {
     return this.tools.get(type);
@@ -98,8 +90,8 @@ test("addItem with sendEvent=false stays silent", () => {
   const store = new ItemStore(host as any);
   store.addItem(makeItem("a") as any, false);
   assert.equal(host.events.length, 0);
-  // Still committed (idle, not an interaction).
-  assert.equal(host.commits, 1);
+  // A remote add is not recorded as a local undo step.
+  assert.equal(host.commits, 0);
 });
 
 test("removeItemById removes, runs onRemove, emits and commits", () => {
@@ -189,17 +181,104 @@ test("importItems keeps items with a known tool and skips unknown ones", () => {
     store.getItems().map((i) => i.getId()),
     ["a", "c"]
   );
-  // Loading a fresh set resets the history baseline (we are not restoring).
-  assert.equal(host.baselineResets, 1);
 });
 
-test("importItems does not reset the baseline while restoring", () => {
+test("importItems disposes the items it replaces and drops a stale selection", () => {
   const host = makeHost();
-  host.restoring = true;
   host.tools.set("rect", { import: (e: any) => makeItem(e.id, "rect") });
   const store = new ItemStore(host as any);
   store.importItems([{ id: "a", type: "rect", data: {} }] as any);
-  assert.equal(host.baselineResets, 0);
+  const old = store.getItemById("a") as any;
+  store.setSelectedItemId("a");
+
+  store.importItems([{ id: "b", type: "rect", data: {} }] as any);
+  assert.equal(old.removed, true);
+  assert.equal(store.getSelectedItemId(), null);
+});
+
+test("importItems leaves the board untouched when an item throws", () => {
+  const host = makeHost();
+  host.tools.set("rect", { import: (e: any) => makeItem(e.id, "rect") });
+  const store = new ItemStore(host as any);
+  store.importItems([{ id: "a", type: "rect", data: {} }] as any);
+
+  assert.throws(() =>
+    store.importItems(
+      [
+        { id: "b", type: "rect", data: {} },
+        { id: "c", type: "ghost", data: {} },
+      ] as any,
+      true
+    )
+  );
+  assert.deepEqual(store.getItems().map((i) => i.getId()), ["a"]);
+});
+
+test("malformed entries are skipped", () => {
+  const host = makeHost();
+  host.tools.set("rect", { import: (e: any) => makeItem(e.id, "rect") });
+  const store = new ItemStore(host as any);
+
+  const silence = console.error;
+  console.error = () => {};
+  store.importItems([
+    null,
+    "rect",
+    { type: "rect", data: {} }, // no id
+    { id: "", type: "rect", data: {} },
+    { id: "x", type: "rect" }, // no data
+    { id: "y", type: "rect", data: [] },
+    { id: "ok", type: "rect", data: {} },
+  ] as any);
+  assert.equal(store.importItem(null as any), null);
+  console.error = silence;
+
+  assert.deepEqual(store.getItems().map((i) => i.getId()), ["ok"]);
+});
+
+test("importing an id that already exists replaces the item", () => {
+  const host = makeHost();
+  host.tools.set("rect", { import: (e: any) => makeItem(e.id, "rect") });
+  const store = new ItemStore(host as any);
+  store.importItem({ id: "a", type: "rect", data: {} } as any);
+  const first = store.getItemById("a") as any;
+  store.importItem({ id: "a", type: "rect", data: {} } as any);
+
+  assert.equal(store.getItems().length, 1);
+  assert.equal(first.removed, true);
+});
+
+test("putItem replaces in place or inserts at the index, with events", () => {
+  const { host, store, ids0 } = storeWith("a", "c");
+  host.tools.set("rect", { import: (e: any) => makeItem(e.id, "rect") });
+  host.events.length = 0;
+
+  store.putItem({ id: "b", type: "rect", data: {} } as any, 1);
+  assert.deepEqual(ids0(), ["a", "b", "c"]);
+  store.putItem({ id: "a", type: "rect", data: {} } as any);
+  assert.deepEqual(ids0(), ["a", "b", "c"]);
+
+  assert.deepEqual(
+    host.events.map((e) => e.type),
+    ["add", "update"]
+  );
+  assert.deepEqual(host.events[1].item, { id: "a", type: "rect", data: {} });
+});
+
+test("update events carry the exported item, and updates accept it", () => {
+  const { host, store } = storeWith("a");
+  host.tools.set("mock", { import: (e: any) => makeItem(e.id) });
+  host.events.length = 0;
+  const old = store.getItemById("a") as any;
+
+  // Exported JSON, as received from a peer's `update` event.
+  store.updateItemById("a", { id: "a", type: "mock", data: {} } as any, true);
+  assert.equal(old.removed, true);
+  assert.deepEqual(host.events.at(-1), {
+    type: "update",
+    itemId: "a",
+    item: { id: "a", type: "mock", data: {} },
+  });
 });
 
 test("importItem throws for an unknown tool when shouldThrow is set", () => {

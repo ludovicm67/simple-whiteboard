@@ -92,6 +92,7 @@
               });
               break;
             case "update":
+              // `item` is the exported item (e.g. put back by undo/redo).
               bc.postMessage({
                 type: "item-update",
                 itemId: e.detail.itemId,
@@ -116,13 +117,6 @@
                 itemId: e.detail.itemId,
               });
               break;
-            case "set":
-              // Full-state change (e.g. undo/redo): sync the whole board.
-              bc.postMessage({
-                type: "sync",
-                items: e.detail.items,
-              });
-              break;
             case "reorder":
               // Stacking-order change: share the new order of item ids.
               bc.postMessage({
@@ -134,6 +128,7 @@
         });
 
         const bc = new BroadcastChannel("whiteboard-channel");
+        let synced = false;
         bc.onmessage = (e) => {
           if (!e.data.type) {
             return;
@@ -153,13 +148,20 @@
               app.removeItemById(e.data.itemId);
               break;
             case "join":
+              // Answer the newcomer only: other tabs ignore this sync.
               bc.postMessage({
                 type: "sync",
+                to: e.data.id,
                 items: app.exportItems(),
               });
               break;
             case "sync":
-              app.importItems(e.data.items);
+              // Only the tab that just joined takes the board, once (every
+              // open tab answers it). It has no undo history to keep yet.
+              if (e.data.to === id && !synced) {
+                synced = true;
+                app.importItems(e.data.items);
+              }
               break;
             case "reorder":
               app.applyItemsOrder(e.data.order, false);

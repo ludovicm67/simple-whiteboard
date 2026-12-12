@@ -43,3 +43,82 @@ test("a tab joining later receives the existing board", async ({ context }) => {
   await openApp(b);
   await expect.poll(() => itemTypes(b)).toEqual(["rect"]);
 });
+
+const canUndo = (page: Page) =>
+  page.evaluate(() => (document.getElementById("app") as any).canUndo());
+const undo = (page: Page) =>
+  page.evaluate(() => (document.getElementById("app") as any).undo());
+const bbox = (page: Page, id: string) =>
+  page.evaluate(
+    (itemId) =>
+      (document.getElementById("app") as any).getItemById(itemId).getBoundingBox(),
+    id
+  );
+
+test("undo only reverts the tab's own changes, in every tab", async ({
+  context,
+}) => {
+  const a = await context.newPage();
+  const b = await context.newPage();
+  await openApp(a);
+  await openApp(b);
+
+  await drawShape(a, "rect", -200, -60, -80, 40);
+  await expect.poll(() => itemTypes(b)).toEqual(["rect"]);
+  await drawShape(b, "circle", 40, -40, 140, 60);
+  await expect.poll(() => itemTypes(a)).toEqual(["rect", "circle"]);
+
+  // A undoes its rectangle: B's circle stays, in both tabs.
+  await undo(a);
+  expect(await itemTypes(a)).toEqual(["circle"]);
+  await expect.poll(() => itemTypes(b)).toEqual(["circle"]);
+
+  // B still has its own step to undo.
+  expect(await canUndo(b)).toBe(true);
+  await undo(b);
+  expect(await itemCount(b)).toBe(0);
+  await expect.poll(() => itemCount(a)).toBe(0);
+});
+
+test("undoing a move is mirrored in the other tab", async ({ context }) => {
+  const a = await context.newPage();
+  const b = await context.newPage();
+  await openApp(a);
+  await openApp(b);
+
+  await drawShape(a, "rect", -100, -50, 0, 50);
+  await expect.poll(() => itemCount(b)).toBe(1);
+  const id = (await idsOf(a))[0];
+  const start = await bbox(a, id);
+
+  await a.evaluate((itemId) => {
+    const app = document.getElementById("app") as any;
+    app.partialItemUpdateById(itemId, app.getItemById(itemId).relativeMoveOperation(150, 0));
+    app.commitHistory();
+  }, id);
+  await expect.poll(async () => (await bbox(b, id)).x).toBeCloseTo(start.x + 150, 0);
+
+  await undo(a);
+  await expect.poll(async () => (await bbox(b, id)).x).toBeCloseTo(start.x, 0);
+});
+
+test("opening another tab keeps the undo history of the open ones", async ({
+  context,
+}) => {
+  const a = await context.newPage();
+  await openApp(a);
+  await drawShape(a, "rect", -120, -40, 20, 60);
+  const b = await context.newPage();
+  await openApp(b);
+  await expect.poll(() => itemTypes(b)).toEqual(["rect"]);
+
+  // A third tab joins: both open tabs answer it, and neither loses anything.
+  const c = await context.newPage();
+  await openApp(c);
+  await expect.poll(() => itemTypes(c)).toEqual(["rect"]);
+
+  expect(await canUndo(a)).toBe(true);
+  await undo(a);
+  await expect.poll(() => itemCount(b)).toBe(0);
+  await expect.poll(() => itemCount(c)).toBe(0);
+});
