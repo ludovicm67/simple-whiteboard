@@ -13,6 +13,7 @@ copied in another app after copying on the board is what gets pasted.
 
 New board methods: `pasteFromClipboard(at?)` and `canPasteFromClipboard()`.
 Custom tools can take pasted content with the new `pasteFiles(files, at?)`
-and `pasteText(text, at?)` hooks. The picture tool's `insertPicture(file, at?)`
-(through `getToolInstance("picture")`) can now centre the picture on a given
-point.
+and `pasteText(text, at?)` hooks. The picture tool has a new
+`insertPicture(file, at?)` method (through `getToolInstance("picture")`) that
+adds a picture from a `File`, centred on a given point or in the view, as one
+undo step.

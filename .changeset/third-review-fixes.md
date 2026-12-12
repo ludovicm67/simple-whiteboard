@@ -21,19 +21,3 @@ Fix issues found in a third pre-release review:
   longer fails.
 - The text and sticky-note editors hold at most 100,000 characters, like an
   item.
-- Accessibility:
-  - The canvas is exposed as an application ("whiteboard"), so screen
-    readers pass the board's keys through.
-  - Undo, redo, changes to the stacking order, the panel's Delete and
-    clearing the board are announced.
-  - The panel's Delete leaves the focus on the board. The Arrange, Undo and
-    Redo buttons keep the focus when they run out of moves.
-  - Closing the menu or the zoom list from inside gives the focus back to
-    its button.
-  - The zoom button's name includes the zoom level.
-  - The Clear button is no longer announced as a toggle.
-  - Colour names, the menu button and the text tool's hint are translated.
-  - Language names in the picker carry their own language.
-- New: `announce(message)` on the board says something through its live
-  region, and tools can return `true` from `isAction()` for a button that runs
-  a one-off action rather than switching to a mode.

@@ -6,6 +6,8 @@
 **[Home](https://simple-whiteboard.ludovicm67.fr/)** · **[Docs](https://simple-whiteboard.ludovicm67.fr/api.html)** · **[Demo](https://simple-whiteboard.ludovicm67.fr/app.html)**
 
 Simple Whiteboard is a simple web-based whiteboard application that allows users to draw on a canvas.
+It works with a mouse, a pen, a touch screen, or the keyboard alone, and with a
+screen reader.
 
 The application is built as a Web Component using [LitElement](https://lit.dev/).
 This allows the whiteboard to be easily embedded in any web application regardless of the framework used.
@@ -35,6 +37,46 @@ This allows the whiteboard to be easily embedded in any web application regardle
 - Optional dotted grid background
 - Pan & pinch-to-zoom (zoom follows the cursor / pinch center)
 - Export as a PNG image: the current view, the full board, or a selected area
+- [Accessible](#accessibility): usable with the keyboard alone and with a
+  screen reader, WCAG 2.2 AA in both themes
+- Light and dark themes (or follow the system), restyled with CSS custom
+  properties
+- Translated into 10 languages: Czech, German, English, Spanish (and its
+  Argentinian variant), French, Italian, Polish, Portuguese and Turkish
+- Real-time collaboration over any channel: every change is an event that
+  another board can apply
+- Items from imports and peers are checked before use
+- [Custom tools](https://simple-whiteboard.ludovicm67.fr/api.html#custom-tools)
+  next to the built-in ones
+
+## Accessibility
+
+Everything a pointer does can be done from the keyboard, and the board tells
+screen-reader users what is happening:
+
+- **Keyboard-only drawing.** Pick a tool in the toolbar (one tab stop, walked
+  with the arrow keys) and press `Enter` again: its shape is added in the
+  middle of the view and the focus moves to the board. `Enter` on the board
+  does the same with the current tool. Texts and sticky notes open for typing.
+- **Keyboard editing.** `Enter` and `Space` walk through the items, the arrow
+  keys move the selection, `Alt`+arrow keys resize it, `Shift`+`F10` opens its
+  actions menu (cut, copy, duplicate, turn, arrange, delete), and every change
+  can be undone.
+- **Announcements.** The canvas is exposed as a whiteboard application with a
+  description of its shortcuts. Adding, selecting, moving, resizing and
+  deleting items, undo, redo and clearing are announced through a live
+  region, in the board's language. Host apps can announce their own messages
+  with `announce(message)`.
+- **Real menus and controls.** The main menu, zoom list, context menu and
+  colour swatches follow the WAI-ARIA keyboard patterns, and the focus is
+  never lost or trapped.
+- **Visible and easy to grab.** Focus rings everywhere, contrast checked in
+  both themes, Windows high-contrast mode, reduced motion, and resize handles
+  that react within 24 px (WCAG 2.2 target size).
+
+Every change is checked with [axe](https://github.com/dequelabs/axe-core) in
+light and dark themes, and keyboard and screen-reader behaviour is covered by
+end-to-end tests in Chromium, Firefox and WebKit.
 
 ## Usage
 
@@ -123,6 +165,9 @@ paste, duplicate, turn, arrange or delete it; right-click the empty board to
 paste or select everything. From the keyboard, the context menu key or `Shift`+`F10`
 opens it. Double-clicking a text or a sticky note edits it.
 
+In the toolbar, `Enter` on the chosen drawing tool adds its shape in the middle
+of the view and moves the focus to the board.
+
 | Shortcut                                  | Action                                               |
 | ----------------------------------------- | ---------------------------------------------------- |
 | `Ctrl`/`Cmd`+`C`, `X`, `V`                | Copy, cut, paste                                     |
@@ -132,7 +177,9 @@ opens it. Double-clicking a text or a sticky note edits it.
 | `Ctrl`/`Cmd`+`A`                          | Select everything                                    |
 | `Backspace`/`Delete`                      | Delete the selection                                 |
 | `Enter` or `Space` (`Shift` for previous) | Select the next, previous item                       |
+| `Enter` with a drawing tool               | Add its shape in the middle of the view              |
 | Arrow keys (`Shift` for bigger steps)     | Move the selection, or pan                           |
+| `Alt`+arrow keys (`Shift` for bigger steps) | Resize the selection                               |
 | `Escape`                                  | Deselect, stop editing a text, cancel an area export |
 | `Shift`+`F10`, context menu key           | Open the context menu                                |
 | `Ctrl`/`Cmd`+wheel                        | Zoom around the pointer                              |
@@ -192,7 +239,16 @@ system preference. On it, the drawings are shown with their lightness inverted
 colours, so exports stay light and each viewer sees their own theme. Pictures
 and sticky notes are shown as they are. To retheme the dark variant, set the
 tokens on `simple-whiteboard[theme="dark"]` (and in a
-`prefers-color-scheme: dark` media query for `theme="auto"`).
+`prefers-color-scheme: dark` media query for `theme="auto"`); a token set on
+`simple-whiteboard` alone applies to both themes.
+
+### Custom tools
+
+Tools are custom elements slotted next to the built-in ones. A tool draws its
+own kind of item, gets a toolbar button, and can opt into the options panel,
+resizing, rotation, pasting and drawing from the keyboard. See
+[Custom tools](https://simple-whiteboard.ludovicm67.fr/api.html#custom-tools)
+in the docs for a complete example.
 
 ## Performance
 
@@ -201,7 +257,7 @@ The whiteboard is designed to stay light on the CPU:
 - redraws are coalesced with `requestAnimationFrame`, so many updates in the
   same frame only trigger a single render;
 - items that are outside the visible viewport are skipped (viewport culling);
-- the dotted background only computes and draws the dots that are visible.
+- the dotted background only computes and draws the dots that are visible;
 - shapes are built once and reused on every frame until they change, instead of
   being rebuilt on each pan or zoom.
 

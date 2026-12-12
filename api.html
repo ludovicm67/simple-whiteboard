@@ -114,6 +114,7 @@
         <h4>On this page</h4>
         <a href="#install">Installation</a>
         <a href="#quick-start">Quick start</a>
+        <a href="#accessibility">Accessibility</a>
         <a href="#attributes">Attributes</a>
         <a href="#tools">Tools</a>
         <a href="#methods">Methods</a>
@@ -121,6 +122,7 @@
         <a href="#theming">Theming</a>
         <a href="#frameworks">Framework usage</a>
         <a href="#collab">Collaboration</a>
+        <a href="#custom-tools">Custom tools</a>
       </aside>
 
       <!-- content -->
@@ -199,6 +201,87 @@
           </p>
         </section>
 
+        <!-- ---------------------------------------------- accessibility -->
+        <section id="accessibility">
+          <h2>Accessibility</h2>
+          <p>
+            The board works with the keyboard alone and with a screen reader,
+            and meets WCAG 2.2 AA in both themes. There is nothing to turn on:
+            every board gets it, in every language.
+          </p>
+
+          <h3>Keyboard</h3>
+          <p>
+            Tab moves between the menu, the toolbar, the options panel, the
+            footer and the board. The toolbar and each row of colour swatches
+            are a single stop, walked with the arrow keys, Home and End.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Keys</th><th>Where</th><th>What they do</th></tr></thead>
+              <tbody>
+                <tr><td><kbd>Enter</kbd> / <kbd>Space</kbd></td><td>Toolbar</td><td>Pick a tool. <kbd>Enter</kbd> again on a drawing tool adds its shape in the middle of the view and moves the focus to the board.</td></tr>
+                <tr><td><kbd>Enter</kbd></td><td>Board, with a drawing tool</td><td>Add the tool&rsquo;s shape in the middle of the view. Texts and sticky notes open for typing.</td></tr>
+                <tr><td><kbd>Enter</kbd> / <kbd>Space</kbd> (<kbd>Shift</kbd> for previous)</td><td>Board</td><td>Select the next item.</td></tr>
+                <tr><td>Arrow keys (<kbd>Shift</kbd> for bigger steps)</td><td>Board</td><td>Move the selection, or pan the view.</td></tr>
+                <tr><td><kbd>Alt</kbd> + arrow keys (<kbd>Shift</kbd> for bigger steps)</td><td>Board</td><td>Resize the selection.</td></tr>
+                <tr><td><kbd>Shift</kbd>+<kbd>F10</kbd> / context menu key</td><td>Board</td><td>Open the actions menu: edit, cut, copy, paste, duplicate, turn, arrange, delete.</td></tr>
+                <tr><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td><td>Board</td><td>Delete the selection.</td></tr>
+                <tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>Board</td><td>Undo, redo. Every change from the keyboard is one undo step.</td></tr>
+                <tr><td>Arrow keys, <kbd>Home</kbd>, <kbd>End</kbd></td><td>Menus, zoom list</td><td>Move between entries; <kbd>&rarr;</kbd> and <kbd>&larr;</kbd> open and close a submenu.</td></tr>
+                <tr><td><kbd>Escape</kbd></td><td>Anywhere</td><td>Close a menu (back on its button), stop editing a text, deselect, hide the tooltip.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Screen readers</h3>
+          <p>
+            The canvas is exposed as a <em>whiteboard</em> application named
+            &ldquo;Whiteboard drawing area&rdquo;, so screen readers pass its
+            keys through, and its description lists the shortcuts above. What
+            happens is said through a polite live region, in the board&rsquo;s
+            language: items added, selected (&ldquo;Rectangle selected, 2 of 5&rdquo;),
+            moved, resized and deleted, undo and redo, changes to the stacking
+            order, clearing the board. The toolbar, swatches, menus and dialog
+            use the matching ARIA roles, and the focus always lands somewhere
+            sensible: back on a menu&rsquo;s button, on the board after a
+            deletion, on a button that has run out of moves.
+          </p>
+          <p>
+            Your app can speak through the same live region, for instance when
+            a peer joins:
+          </p>
+          <div class="code">
+            <div class="code-head">
+              <span class="code-file">app.js</span>
+              <button class="code-copy" data-copy="#code-announce" type="button">Copy</button>
+            </div>
+            <pre id="code-announce">board.<span class="c-fn">announce</span>(<span class="c-str">"Alex joined the board"</span>);</pre>
+          </div>
+
+          <h3>Seeing and pointing</h3>
+          <ul>
+            <li>Every control has a visible focus ring, and text and controls meet the contrast ratios in the light and dark themes.</li>
+            <li>Windows high-contrast (forced colours) mode keeps the chosen tool, colour and zoom level visible.</li>
+            <li>Menus and panels skip their animations when the system asks for reduced motion.</li>
+            <li>Resize handles react within 24&nbsp;px and the rotation handle within 12&nbsp;px (WCAG 2.2 target size), at any zoom.</li>
+          </ul>
+          <p>
+            When you retheme the board, keep the pairs readable: text on
+            <code>--sw-surface</code>, <code>--sw-accent-contrast</code> on
+            <code>--sw-accent</code> and <code>--sw-danger-contrast</code> on
+            <code>--sw-danger</code> need a contrast ratio of at least 4.5:1.
+          </p>
+
+          <h3>How it is checked</h3>
+          <p>
+            Every change runs <a href="https://github.com/dequelabs/axe-core" target="_blank" rel="noopener">axe</a>
+            on these pages and on every tool&rsquo;s options panel, menu and
+            dialog, in both themes, along with end-to-end tests of the keyboard
+            and screen-reader behaviour in Chromium, Firefox and WebKit.
+          </p>
+        </section>
+
         <!-- ------------------------------------------------- attributes -->
         <section id="attributes">
           <h2>Attributes</h2>
@@ -213,7 +296,7 @@
                   <td><code>locale</code></td>
                   <td><span class="badge">string</span></td>
                   <td><code>"en"</code></td>
-                  <td>The UI language, e.g. <code>fr</code> or <code>pt-BR</code>. 9 languages are translated (cs, de, en, es, fr, it, pl, pt, tr); a regional code falls back to its language, and anything else to English.</td>
+                  <td>The UI language, e.g. <code>fr</code> or <code>pt-BR</code>. 10 languages are translated (cs, de, en, es, es-AR, fr, it, pl, pt, tr); another regional code falls back to its language (<code>es-MX</code> to <code>es</code>), and anything else to English.</td>
                 </tr>
                 <tr>
                   <td><code>dotted-background</code></td>
@@ -415,6 +498,7 @@
                 <tr><td><code>getCanvasElement()</code></td><td><span class="badge">HTMLCanvasElement?</span></td><td>The underlying canvas, if you need it. Its <code>width</code> and <code>height</code> are in device pixels.</td></tr>
                 <tr><td><code>getViewSize()</code></td><td><span class="badge">{ width, height }</span></td><td>The size of the board in CSS pixels: the space the canvas is drawn in.</td></tr>
                 <tr><td><code>getPixelRatio()</code></td><td><span class="badge">number</span></td><td>Device pixels per CSS pixel in the canvas (2 on most Retina screens).</td></tr>
+                <tr><td><code>announce(message)</code></td><td><span class="badge">void</span></td><td>Say a message to screen-reader users, through the board&rsquo;s polite live region (see <a href="#accessibility">Accessibility</a>).</td></tr>
                 <tr><td><code>isDarkTheme()</code></td><td><span class="badge">boolean</span></td><td>Whether the board is shown on the dark theme: <code>theme="dark"</code>, or <code>theme="auto"</code> on a system that prefers dark.</td></tr>
               </tbody>
             </table>
@@ -515,7 +599,7 @@
                 <tr><td><code>--sw-danger-contrast</code></td><td><code>#ffffff</code></td><td>Text on the filled Clear button.</td></tr>
                 <tr><td><code>--sw-text-disabled</code></td><td><code>rgba(15,23,42,.25)</code></td><td>Disabled buttons (undo, redo, arrange).</td></tr>
                 <tr><td><code>--sw-tooltip</code> / <code>--sw-tooltip-text</code></td><td><code>#1f2933</code> / <code>#ffffff</code></td><td>The toolbar tooltip.</td></tr>
-                <tr><td><code>--sw-swatch-outline</code> / <code>--sw-checker</code></td><td><code>rgba(15,23,42,.14)</code> / <code>#d5d8dd</code></td><td>Colour swatches: their hairline, and the squares of &ldquo;no fill&rdquo;.</td></tr>
+                <tr><td><code>--sw-swatch-outline</code> / <code>--sw-checker</code></td><td><code>rgba(15,23,42,.45)</code> / <code>#d5d8dd</code></td><td>Colour swatches: their hairline, and the squares of &ldquo;no fill&rdquo;.</td></tr>
                 <tr><td><code>--sw-dots</code></td><td><code>#d7dbe3</code></td><td>The dotted background.</td></tr>
                 <tr><td><code>--sw-backdrop</code></td><td><code>rgba(15,23,42,.28)</code></td><td>Behind the confirmation dialog.</td></tr>
                 <tr><td><code>--sw-glass</code></td><td><code>blur(18px) saturate(180%)</code></td><td>The panels&rsquo; <code>backdrop-filter</code>.</td></tr>
@@ -535,10 +619,16 @@
             board sees their own theme.
           </p>
           <p>
-            To retheme the dark variant, set the tokens on
+            A token set on <code>simple-whiteboard</code> applies to both
+            themes. To retheme only the dark variant, set the tokens on
             <code>simple-whiteboard[theme="dark"]</code>, and inside a
             <code>prefers-color-scheme: dark</code> media query for
             <code>theme="auto"</code>.
+          </p>
+          <p>
+            Custom items follow the theme by passing the colours they draw
+            with through the drawing context&rsquo;s <code>color()</code> (see
+            <a href="#custom-tools">Custom tools</a>).
           </p>
         </section>
 
@@ -649,6 +739,176 @@ channel.<span class="c-fn">onmessage</span> = ({ data }) =&gt; {
             browser tabs and draw — the boards stay in sync.
           </p>
         </section>
+        <!-- ----------------------------------------------- custom tools -->
+        <section id="custom-tools">
+          <h2>Custom tools</h2>
+          <p>
+            A tool is three small classes: an <strong>item</strong> (what is
+            drawn, saved and sent to peers), a <strong>tool</strong> (its
+            toolbar button and what pressing on the board does) and an
+            <strong>element</strong> that registers the tool on the board it is
+            slotted in. The base classes are exported as
+            <code>ItemLib</code>, <code>ToolLib</code> and
+            <code>ElementLib</code>, and the types they use
+            (<code>DrawingContext</code>, <code>Point</code>,
+            <code>BoundingRect</code>, …) from the package root. This tool
+            drops a red dot where you press, or in the middle of the view with
+            <kbd>Enter</kbd>:
+          </p>
+          <div class="code">
+            <div class="code-head">
+              <span class="code-file">dot-tool.js</span>
+              <button class="code-copy" data-copy="#code-custom-tool" type="button">Copy</button>
+            </div>
+            <pre id="code-custom-tool" tabindex="0"><span class="c-key">import</span> { ElementLib, ItemLib, ToolLib } <span class="c-key">from</span> <span class="c-str">"@ludovicm67/simple-whiteboard"</span>;
+<span class="c-key">import</span> { html } <span class="c-key">from</span> <span class="c-str">"lit"</span>;
+
+<span class="c-key">const</span> RADIUS = 10;
+
+<span class="c-com">// The item: what is drawn, saved and sent to peers.</span>
+<span class="c-key">class</span> DotItem <span class="c-key">extends</span> ItemLib.WhiteboardItem {
+  <span class="c-key">constructor</span>(data, id) {
+    <span class="c-key">super</span>(data, id);
+    <span class="c-key">this</span>.<span class="c-fn">update</span>(data);
+  }
+  <span class="c-fn">getType</span>() {
+    <span class="c-key">return</span> <span class="c-str">"dot"</span>; <span class="c-com">// the name of the tool that draws it</span>
+  }
+  <span class="c-fn">update</span>(data) {
+    <span class="c-key">this</span>.x = data.x;
+    <span class="c-key">this</span>.y = data.y;
+    <span class="c-key">this</span>.color = data.color;
+  }
+  <span class="c-fn">partialUpdate</span>(data) {
+    <span class="c-key">this</span>.<span class="c-fn">update</span>({ ...<span class="c-key">this</span>.<span class="c-fn">export</span>().data, ...data });
+  }
+  <span class="c-fn">export</span>() {
+    <span class="c-key">const</span> { x, y, color } = <span class="c-key">this</span>;
+    <span class="c-key">return</span> { id: <span class="c-key">this</span>.<span class="c-fn">getId</span>(), type: <span class="c-str">"dot"</span>, data: { x, y, color } };
+  }
+  <span class="c-fn">draw</span>(context) {
+    <span class="c-key">const</span> { canvas, coords } = context;
+    <span class="c-key">const</span> { x, y } = coords.<span class="c-fn">convertToCanvas</span>(<span class="c-key">this</span>.x, <span class="c-key">this</span>.y);
+    <span class="c-com">// On the dark theme, context.color() gives the colour to draw with.</span>
+    canvas.fillStyle = context.color?.(<span class="c-key">this</span>.color) ?? <span class="c-key">this</span>.color;
+    canvas.<span class="c-fn">beginPath</span>();
+    canvas.<span class="c-fn">arc</span>(x, y, RADIUS * coords.<span class="c-fn">getZoom</span>(), 0, 2 * Math.PI);
+    canvas.<span class="c-fn">fill</span>();
+  }
+  <span class="c-com">// In world units: picks, erases, selects and exports the item.</span>
+  <span class="c-fn">getBoundingBox</span>() {
+    <span class="c-key">const</span> size = 2 * RADIUS;
+    <span class="c-key">return</span> { x: <span class="c-key">this</span>.x - RADIUS, y: <span class="c-key">this</span>.y - RADIUS, width: size, height: size };
+  }
+  <span class="c-com">// Lets it be dragged, nudged with the arrow keys and pasted.</span>
+  <span class="c-fn">relativeMoveOperation</span>(dx, dy) {
+    <span class="c-key">return</span> { x: <span class="c-key">this</span>.x + dx, y: <span class="c-key">this</span>.y + dy };
+  }
+}
+
+<span class="c-com">// The tool: its toolbar button, and what pressing on the board does.</span>
+<span class="c-key">class</span> DotTool <span class="c-key">extends</span> ToolLib.WhiteboardTool {
+  <span class="c-fn">getName</span>() {
+    <span class="c-key">return</span> <span class="c-str">"dot"</span>;
+  }
+  <span class="c-fn">getIcon</span>() {
+    <span class="c-key">return</span> <span class="c-fn">html</span><span class="c-str">`&lt;svg viewBox="0 0 24 24" width="20" height="20"&gt;
+      &lt;circle cx="12" cy="12" r="5" fill="currentColor" /&gt;
+    &lt;/svg&gt;`</span>;
+  }
+  <span class="c-com">// Checks items from imports and peers before they are built.</span>
+  <span class="c-fn">validateData</span>(data) {
+    <span class="c-key">const</span> ok = Number.<span class="c-fn">isFinite</span>(data?.x) &amp;&amp; Number.<span class="c-fn">isFinite</span>(data?.y)
+      &amp;&amp; <span class="c-key">typeof</span> data.color === <span class="c-str">"string"</span>;
+    <span class="c-key">return</span> ok ? <span class="c-key">null</span> : <span class="c-str">"a dot needs a finite x and y, and a colour"</span>;
+  }
+  <span class="c-com">// x and y are in canvas pixels.</span>
+  <span class="c-fn">handleDrawingStart</span>(x, y) {
+    <span class="c-key">const</span> board = <span class="c-key">this</span>.<span class="c-fn">getSimpleWhiteboardInstance</span>();
+    <span class="c-key">const</span> at = board.<span class="c-fn">getCoordsContext</span>().<span class="c-fn">convertFromCanvas</span>(x, y);
+    <span class="c-key">const</span> dot = <span class="c-key">this</span>.<span class="c-fn">newItem</span>({ ...at, color: <span class="c-str">"#e03131"</span> });
+    board.<span class="c-fn">addItem</span>(dot);
+    board.<span class="c-fn">setCurrentTool</span>(board.<span class="c-fn">getDefaultToolName</span>());
+    board.<span class="c-fn">setSelectedItemId</span>(dot.<span class="c-fn">getId</span>());
+  }
+  <span class="c-com">// Enter adds a dot in the middle of the view: a press and release there.</span>
+  <span class="c-fn">keyboardGesture</span>(center) {
+    <span class="c-key">return</span> [center, center];
+  }
+}
+
+<span class="c-com">// The element: registers the tool on the board it is slotted in.</span>
+customElements.<span class="c-fn">define</span>(
+  <span class="c-str">"my-dot-tool"</span>,
+  <span class="c-key">class</span> <span class="c-key">extends</span> ElementLib.WhiteboardElement {
+    <span class="c-key">constructor</span>() {
+      <span class="c-key">super</span>((board) =&gt; <span class="c-key">new</span> <span class="c-fn">DotTool</span>(board, (data, id) =&gt; <span class="c-key">new</span> <span class="c-fn">DotItem</span>(data, id)));
+    }
+  },
+);</pre>
+          </div>
+          <p style="margin-top: 20px">Slot it next to the built-in tools:</p>
+          <div class="code">
+            <div class="code-head">
+              <span class="code-file">index.html</span>
+              <button class="code-copy" data-copy="#code-custom-slot" type="button">Copy</button>
+            </div>
+            <pre id="code-custom-slot" tabindex="0"><span class="c-tag">&lt;simple-whiteboard&gt;</span>
+  <span class="c-tag">&lt;simple-whiteboard--tool-defaults</span> <span class="c-attr">slot</span>=<span class="c-str">"tools"</span><span class="c-tag">&gt;&lt;/simple-whiteboard--tool-defaults&gt;</span>
+  <span class="c-tag">&lt;my-dot-tool</span> <span class="c-attr">slot</span>=<span class="c-str">"tools"</span><span class="c-tag">&gt;&lt;/my-dot-tool&gt;</span>
+<span class="c-tag">&lt;/simple-whiteboard&gt;</span></pre>
+          </div>
+          <p style="margin-top: 20px">
+            That is enough for the dot to be drawn, picked, moved with the
+            mouse or the arrow keys, erased, copied, duplicated, undone,
+            exported, synced with peers and checked when it comes from
+            elsewhere. A tool that returns <code>null</code> from
+            <code>getIcon()</code> gets no button, but its items still work.
+            The coordinates an item keeps are world units; the tool&rsquo;s
+            handlers get canvas pixels, which
+            <code>getCoordsContext()</code> converts.
+          </p>
+
+          <h3>Accessible by default</h3>
+          <ul>
+            <li>The button and announcements use the <code>tool-tooltip-&lt;name&gt;</code> translation, or the tool&rsquo;s name, capitalized (&ldquo;Dot&rdquo;). Add your own translations to the board&rsquo;s i18next instance: <code>board.getI18nContext().getInstance().addResource("fr", "translation", "tool-tooltip-dot", "Point")</code>.</li>
+            <li>Return the press and release points of a drag from <code>keyboardGesture(center)</code>, so <kbd>Enter</kbd> draws with the tool; leave it returning <code>null</code> for tools a single drag cannot express.</li>
+            <li>Return <code>true</code> from <code>isAction()</code> when the button runs a one-off action (like Clear) instead of switching to a mode, so it is not announced as a toggle.</li>
+            <li>Use <code>announce(message)</code> on the board for anything else worth saying.</li>
+          </ul>
+
+          <h3>More hooks</h3>
+          <p>Every hook is optional; the defaults are shown in the TypeScript declarations.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>On the tool</th><th>Purpose</th></tr></thead>
+              <tbody>
+                <tr><td><code>handleDrawingMove(x, y)</code>, <code>handleDrawingEnd()</code></td><td>Follow a drag, in canvas pixels. Everything changed during a drag is one undo step.</td></tr>
+                <tr><td><code>handleMouseDown(e)</code>, <code>handleMouseMove(e)</code></td><td>The raw pointer events, before <code>handleDrawingStart</code> and while hovering.</td></tr>
+                <tr><td><code>onToolSelected()</code>, <code>onToolUnselected()</code></td><td>The tool is picked or left.</td></tr>
+                <tr><td><code>renderToolOptions(item)</code></td><td>A Lit template for the options panel, for the tool or its selected item.</td></tr>
+                <tr><td><code>drawOverlay(context)</code></td><td>Draw over the board, e.g. a preview.</td></tr>
+                <tr><td><code>canEditItem(item)</code>, <code>editItem(item)</code></td><td>Make items editable from the context menu and with a double-click.</td></tr>
+                <tr><td><code>pasteFiles(files, at?)</code>, <code>pasteText(text, at?)</code></td><td>Take content pasted from other apps; return <code>true</code> when handled.</td></tr>
+                <tr><td><code>validateData(data)</code></td><td>What is wrong with an item&rsquo;s data from outside, or <code>null</code>.</td></tr>
+                <tr><td><code>keyboardGesture(center)</code>, <code>isAction()</code></td><td>Keyboard drawing and action buttons (above).</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>On the item</th><th>Purpose</th></tr></thead>
+              <tbody>
+                <tr><td><code>isHitAt(x, y, tolerance)</code>, <code>isHitByEraser(x, y, radius)</code></td><td>Pick and erase by the item&rsquo;s shape rather than its box.</td></tr>
+                <tr><td><code>resizesAsBox()</code>, <code>resizeToBox(box)</code>, <code>keepsAspectRatio()</code>, <code>canResizeToBox()</code></td><td>Eight resize handles, <kbd>Alt</kbd>+arrow keys, and resizing in a group.</td></tr>
+                <tr><td><code>getSelectionPath()</code></td><td>A selection outline that follows the item (lines, arrows) instead of a box.</td></tr>
+                <tr><td><code>canRotate()</code>, <code>rotationData()</code>, <code>applyRotation()</code></td><td>Turning; geometry methods stay in the unrotated frame.</td></tr>
+                <tr><td><code>isRemovableWithBackspace()</code></td><td>Keep <kbd>Backspace</kbd> from deleting the item, e.g. while it is being edited.</td></tr>
+                <tr><td><code>whenReady()</code>, <code>onRemove()</code></td><td>Make exports wait for asynchronous resources (then call the context&rsquo;s <code>requestRedraw()</code>), and clean up.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </main>
     </div>
 
@@ -669,6 +929,7 @@ channel.<span class="c-fn">onmessage</span> = ({ data }) =&gt; {
             <h4>Product</h4>
             <a href="/app.html">Live demo</a>
             <a href="/#features">Features</a>
+            <a href="/#accessibility">Accessibility</a>
             <a href="/api.html">API docs</a>
           </div>
           <div class="footer-col">

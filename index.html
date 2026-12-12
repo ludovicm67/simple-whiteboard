@@ -166,8 +166,8 @@
           </h1>
           <p class="hero-sub">
             Draw, pan, zoom, undo, rearrange and export — all from a single
-            custom element. It works with React, Vue, Svelte or plain HTML, and
-            it&rsquo;s tiny.
+            custom element, by mouse, touch or keyboard. It works with React,
+            Vue, Svelte or plain HTML, and it&rsquo;s tiny.
           </p>
           <div class="hero-actions">
             <a class="btn btn-primary btn-lg" href="/app.html">
@@ -277,11 +277,11 @@
           <div class="stat-label">built-in tools</div>
         </div>
         <div class="stat">
-          <div class="stat-num">9</div>
+          <div class="stat-num">10</div>
           <div class="stat-label">languages</div>
         </div>
         <div class="stat">
-          <div class="stat-num">~89&nbsp;kB</div>
+          <div class="stat-num">~93&nbsp;kB</div>
           <div class="stat-label">gzipped, everything in</div>
         </div>
         <div class="stat">
@@ -361,9 +361,9 @@
             ></span>
             <h3>Undo &amp; redo</h3>
             <p>
-              A full history with <code>Ctrl</code>/<code>Cmd</code>+Z, a redo
-              stack, and a <code>history-changed</code> event to drive your own
-              buttons.
+              A history per user, with <code>Ctrl</code>/<code>Cmd</code>+Z,
+              that never reverts a collaborator&rsquo;s work, and a
+              <code>history-changed</code> event to drive your own buttons.
             </p>
           </div>
           <div class="feature">
@@ -380,10 +380,11 @@
                 <path d="m2 12 10 5 10-5" />
                 <path d="m2 17 10 5 10-5" /></svg
             ></span>
-            <h3>Layers &amp; arrange</h3>
+            <h3>Select, turn &amp; arrange</h3>
             <p>
-              Bring items forward or send them backward, all the way to the
-              front or the back — every change stays in sync.
+              Select several items, then move, resize, turn, copy, duplicate or
+              restack them together, from the handles, a right-click menu or
+              the keyboard.
             </p>
           </div>
           <div class="feature">
@@ -402,8 +403,8 @@
             ></span>
             <h3>Export to PNG</h3>
             <p>
-              Download the current view as a crisp PNG in a single call — with
-              your own background color if you like.
+              Download the current view, the whole board or an area you pick
+              as a crisp PNG — with your own background color if you like.
             </p>
           </div>
           <div class="feature">
@@ -439,11 +440,11 @@
                 <path d="M2 12h20" />
                 <path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20Z" /></svg
             ></span>
-            <h3>9 languages</h3>
+            <h3>10 languages</h3>
             <p>
-              The entire UI is translated out of the box, in 24 regional
-              variants, with an optional built-in language picker you can hide
-              with one attribute.
+              The entire UI, announcements included, is translated out of the
+              box, in 24 regional variants, with an optional built-in language
+              picker you can hide with one attribute.
             </p>
           </div>
           <div class="feature">
@@ -460,10 +461,11 @@
                   d="M12 2.5S5 9 5 14a7 7 0 0 0 14 0c0-5-7-11.5-7-11.5Z"
                 /></svg
             ></span>
-            <h3>Fully themeable</h3>
+            <h3>Light, dark, yours</h3>
             <p>
-              Restyle every surface with a handful of CSS custom properties. One
-              line changes the accent across the whole UI.
+              Light and dark themes, or follow the system. Restyle every
+              surface with CSS custom properties: one line changes the accent
+              across the whole UI.
             </p>
           </div>
           <div class="feature">
@@ -521,8 +523,9 @@
             ></span>
             <h3>Just a Web Component</h3>
             <p>
-              Framework-agnostic and standards-based. No wrapper, no adapter —
-              it&rsquo;s a custom element that works everywhere.
+              Framework-agnostic and standards-based: a custom element that
+              works everywhere, with room for your own tools next to the
+              built-in ones.
             </p>
           </div>
           <div class="feature">
@@ -552,8 +555,179 @@
       </div>
     </section>
 
+    <!-- ==================================================== accessibility -->
+    <section class="section section-alt" id="accessibility">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Accessibility</span>
+          <h2>A whiteboard everyone can use</h2>
+          <p>
+            Keyboard only, screen reader, high contrast: every board works for
+            everyone, meeting WCAG 2.2 AA out of the box, with nothing to
+            configure.
+          </p>
+        </div>
+
+        <div class="features reveal">
+          <div class="feature">
+            <span class="feature-icon"
+              ><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect width="20" height="16" x="2" y="4" rx="2" />
+                <path d="M6 8h.01" />
+                <path d="M10 8h.01" />
+                <path d="M14 8h.01" />
+                <path d="M18 8h.01" />
+                <path d="M8 12h.01" />
+                <path d="M12 12h.01" />
+                <path d="M16 12h.01" />
+                <path d="M7 16h10" />
+                </svg
+            ></span>
+            <h3>Keyboard-only drawing</h3>
+            <p>
+              Pick a tool and press <kbd>Enter</kbd>: the shape lands in the
+              middle of the view. Move it with the arrow keys, resize it with
+              <kbd>Alt</kbd>+arrows, and undo anything.
+            </p>
+          </div>
+          <div class="feature">
+            <span class="feature-icon"
+              ><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+                <path d="M16 9a5 5 0 0 1 0 6" />
+                <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
+                </svg
+            ></span>
+            <h3>Made for screen readers</h3>
+            <p>
+              A labelled whiteboard application that says what happens, in
+              the board&rsquo;s language: items added, selected, moved,
+              resized and deleted, undo, redo.
+            </p>
+          </div>
+          <div class="feature">
+            <span class="feature-icon"
+              ><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M3 6h.01" />
+                <path d="M3 12h.01" />
+                <path d="M3 18h.01" />
+                <path d="M8 6h13" />
+                <path d="M8 12h13" />
+                <path d="M8 18h13" />
+                </svg
+            ></span>
+            <h3>Real menus, steady focus</h3>
+            <p>
+              The toolbar, swatches, menus and dialog follow the WAI-ARIA
+              keyboard patterns, and the focus is never lost or trapped.
+            </p>
+          </div>
+          <div class="feature">
+            <span class="feature-icon"
+              ><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 18a6 6 0 0 0 0-12v12z" />
+                </svg
+            ></span>
+            <h3>Easy to see</h3>
+            <p>
+              Contrast checked in the light and dark themes, visible focus
+              rings everywhere, and support for Windows high-contrast mode.
+            </p>
+          </div>
+          <div class="feature">
+            <span class="feature-icon"
+              ><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2" />
+                <path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2" />
+                <path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8" />
+                <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+                </svg
+            ></span>
+            <h3>Easy to grab</h3>
+            <p>
+              Resize handles that meet the WCAG 2.2 target size, reduced
+              motion when the system asks for it, and mouse, pen or touch.
+            </p>
+          </div>
+          <div class="feature">
+            <span class="feature-icon"
+              ><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+                <path d="m9 12 2 2 4-4" />
+                </svg
+            ></span>
+            <h3>Checked on every change</h3>
+            <p>
+              Automated axe audits in both themes, and keyboard and
+              screen-reader tests in Chromium, Firefox and WebKit, run on
+              every pull request.
+            </p>
+          </div>
+        </div>
+        <div class="section-more reveal">
+          <a class="btn btn-secondary" href="/api.html#accessibility">
+            Read the accessibility guide
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
     <!-- ============================================================ usage -->
-    <section class="section section-alt" id="usage">
+    <section class="section" id="usage">
       <div class="container usage-grid">
         <div class="usage-copy reveal">
           <span class="eyebrow">Get started</span>
@@ -652,7 +826,7 @@
     </section>
 
     <!-- ============================================================= tech -->
-    <section class="section">
+    <section class="section section-alt">
       <div class="container">
         <div class="section-head reveal" style="margin-bottom: 34px">
           <span class="eyebrow">Under the hood</span>
@@ -750,6 +924,7 @@
             <h4>Product</h4>
             <a href="/app.html">Live demo</a>
             <a href="#features">Features</a>
+            <a href="#accessibility">Accessibility</a>
             <a href="/api.html">API docs</a>
           </div>
           <div class="footer-col">

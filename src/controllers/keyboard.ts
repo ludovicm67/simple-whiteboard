@@ -505,7 +505,7 @@ export class KeyboardController implements ReactiveController {
 
   /** The localized name of an item's kind, e.g. "Rectangle". */
   private itemLabel(item: WhiteboardItem<WhiteboardItemType>): string {
-    return this.board.getI18nContext().t(`tool-tooltip-${item.getType()}`);
+    return this.board.getI18nContext().toolLabel(item.getType());
   }
 
   /** Whether the keyboard event happened while the canvas had focus. */

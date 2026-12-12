@@ -1,6 +1,6 @@
 {
   "name": "@ludovicm67/simple-whiteboard",
-  "description": "Simple Whiteboard is a simple and lightweight web component that can be integrated in any web application",
+  "description": "Simple Whiteboard is a simple, lightweight and accessible whiteboard web component that can be integrated in any web application",
   "version": "0.7.1",
   "type": "module",
   "main": "./dist/index.js",
@@ -30,6 +30,10 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ludovicm67/simple-whiteboard.git"
+  },
+  "homepage": "https://simple-whiteboard.ludovicm67.fr/",
+  "bugs": {
+    "url": "https://github.com/ludovicm67/simple-whiteboard/issues"
   },
   "author": {
     "name": "Ludovic Muller",
@@ -62,7 +66,14 @@
     "simple-whiteboard",
     "drawing",
     "webcomponent",
-    "lit-element"
+    "web-component",
+    "custom-element",
+    "lit-element",
+    "lit",
+    "canvas",
+    "collaboration",
+    "accessibility",
+    "a11y"
   ],
   "license": "MIT",
   "publishConfig": {
