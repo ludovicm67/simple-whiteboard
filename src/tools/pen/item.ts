@@ -59,6 +59,30 @@ export interface PenItemType extends WhiteboardItemType {
 /**
  * Class for a pen item.
  */
+/**
+ * The smallest extent (in world units) a resized path keeps on each axis.
+ *
+ * A box squeezed thinner than the stroke leaves no room for the path inside
+ * it. Flattening the path to nothing would lose its shape for good: every
+ * point on the same line, with nothing left to scale back up. A sliver keeps
+ * the points apart, so growing the box again brings the shape back.
+ */
+const MIN_PATH_EXTENT = 0.01;
+
+/** An extent of at least `MIN_PATH_EXTENT`, kept centred where it was. */
+const keepExtent = <P extends "x" | "y", S extends "width" | "height">(
+  start: number,
+  size: number,
+  position: P,
+  extent: S
+): Record<P | S, number> => {
+  const kept = Math.max(size, MIN_PATH_EXTENT);
+  return {
+    [position]: start + (size - kept) / 2,
+    [extent]: kept,
+  } as Record<P | S, number>;
+};
+
 export class PenItem extends WhiteboardItem<PenItemType> {
   private path: { x: number; y: number }[];
   private options: PenItemOptions;
@@ -314,8 +338,8 @@ export class PenItem extends WhiteboardItem<PenItemType> {
       path: this.path.map((point) =>
         mapPoint(point, from, {
           ...to,
-          width: Math.max(0, to.width),
-          height: Math.max(0, to.height),
+          ...keepExtent(to.x, to.width, "x", "width"),
+          ...keepExtent(to.y, to.height, "y", "height"),
         })
       ),
     };

@@ -190,3 +190,56 @@ test("lines and arrows keep a handle on each end, and no box", async ({
   await drag(page, [100, 50], [150, 80]);
   expect(await data(page)).toMatchObject({ x1: -100, y1: -50, x2: 150, y2: 80 });
 });
+
+for (const axis of ["width", "height"] as const) {
+  test(`a freehand stroke squeezed to its minimum ${axis} grows back`, async ({
+    page,
+  }) => {
+    await selectOnly(page, {
+      id: "pen",
+      type: "pen",
+      data: {
+        path: [
+          { x: 0, y: 0 },
+          { x: 60, y: 120 },
+          { x: 150, y: 30 },
+        ],
+        options: { color: "#000000", size: 4 },
+      },
+    });
+    const box = () =>
+      page.evaluate(() =>
+        (document.getElementById("app") as any).getItems()[0].getBoundingBox()
+      );
+
+    // Squeeze it flat with the right (or bottom) side, in one drag…
+    let b = await box();
+    if (axis === "width") {
+      const y = b.y + b.height / 2;
+      await drag(page, [b.x + b.width + PAD, y], [-400, y]);
+    } else {
+      const x = b.x + b.width / 2;
+      await drag(page, [x, b.y + b.height + PAD], [x, -400]);
+    }
+    b = await box();
+    expect(axis === "width" ? b.width : b.height).toBeLessThan(10);
+
+    // …then grow it again, in another one.
+    if (axis === "width") {
+      const y = b.y + b.height / 2;
+      await drag(page, [b.x + b.width + PAD, y], [b.x + 300, y]);
+    } else {
+      const x = b.x + b.width / 2;
+      await drag(page, [x, b.y + b.height + PAD], [x, b.y + 300]);
+    }
+
+    // The stroke has its shape back: the middle point is where it was,
+    // relative to the two ends.
+    const { path } = await data(page);
+    const key = axis === "width" ? "x" : "y";
+    const span = path[2][key] - path[0][key];
+    const expected = axis === "width" ? 60 / 150 : 120 / 30;
+    expect(Math.abs(span)).toBeGreaterThan(20);
+    expect((path[1][key] - path[0][key]) / span).toBeCloseTo(expected, 1);
+  });
+}
