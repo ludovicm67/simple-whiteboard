@@ -8,6 +8,21 @@
       name="description"
       content="API reference for the Simple Whiteboard web component: attributes, methods, events, tools and theming."
     />
+    <link rel="canonical" href="https://simple-whiteboard.ludovicm67.fr/api.html" />
+    <!-- How the page looks when shared (Open Graph, also read by X/Twitter). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Simple Whiteboard" />
+    <meta property="og:url" content="https://simple-whiteboard.ludovicm67.fr/api.html" />
+    <meta property="og:title" content="API reference — Simple Whiteboard" />
+    <meta property="og:description" content="API reference for the Simple Whiteboard web component: attributes, methods, events, tools and theming." />
+    <meta property="og:image" content="https://simple-whiteboard.ludovicm67.fr/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="The Simple Whiteboard component, with a few hand-drawn shapes and arrows on it."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -195,7 +210,7 @@
                   <td><code>locale</code></td>
                   <td><span class="badge">string</span></td>
                   <td><code>"en"</code></td>
-                  <td>The UI language. One of the 24 bundled locales.</td>
+                  <td>The UI language, e.g. <code>fr</code> or <code>pt-BR</code>. 9 languages are translated (cs, de, en, es, fr, it, pl, pt, tr); a regional code falls back to its language, and anything else to English.</td>
                 </tr>
                 <tr>
                   <td><code>dotted-background</code></td>
@@ -238,8 +253,8 @@
           <p>
             Tools are individual custom elements placed in the
             <code>tools</code> slot. Use <code>tool-defaults</code> for the full
-            set, or cherry-pick only the ones you need to keep the toolbar (and
-            your bundle) lean:
+            set, or cherry-pick only the ones you need to keep the toolbar
+            focused:
           </p>
           <div class="code">
             <div class="code-head">
@@ -286,6 +301,7 @@
                 <tr><td><code>redo()</code></td><td><span class="badge">void</span></td><td>Redo the last undone change.</td></tr>
                 <tr><td><code>canUndo()</code></td><td><span class="badge">boolean</span></td><td>Whether there is anything to undo.</td></tr>
                 <tr><td><code>canRedo()</code></td><td><span class="badge">boolean</span></td><td>Whether there is anything to redo.</td></tr>
+                <tr><td><code>commitHistory()</code></td><td><span class="badge">void</span></td><td>Record what changed since the last undo step as one new step. Adding, removing and reordering items do it on their own; after <code>partialItemUpdateById</code> or <code>updateItemById</code> from your own UI, call it so the change is an undo step of its own.</td></tr>
               </tbody>
             </table>
           </div>
@@ -298,12 +314,15 @@
                 <tr><td><code>getItems()</code></td><td><span class="badge">Item[]</span></td><td>The current items, in stacking order.</td></tr>
                 <tr><td><code>getItemById(id)</code></td><td><span class="badge">Item | null</span></td><td>Look up a single item.</td></tr>
                 <tr><td><code>exportItems()</code></td><td><span class="badge">Exported[]</span></td><td>Serialize every item to plain JSON.</td></tr>
-                <tr><td><code>importItems(items, options?)</code></td><td><span class="badge">void</span></td><td>Replace the board with the given exported items. Starts a fresh undo history, unless <code>{ resetHistory: false }</code> (for syncing with peers).</td></tr>
-                <tr><td><code>importItem(item)</code></td><td><span class="badge">Item | null</span></td><td>Add a single exported item, or replace the one with the same id.</td></tr>
-                <tr><td><code>addItem(item, sendEvent?)</code></td><td><span class="badge">void</span></td><td>Append an item. Emits <code>add</code> unless <code>sendEvent</code> is <code>false</code>.</td></tr>
-                <tr><td><code>removeItemById(id, sendEvent?)</code></td><td><span class="badge">void</span></td><td>Remove an item by id.</td></tr>
-                <tr><td><code>partialItemUpdateById(id, updates, sendEvent?)</code></td><td><span class="badge">void</span></td><td>Patch some fields of an item.</td></tr>
-                <tr><td><code>clearWhiteboard()</code></td><td><span class="badge">void</span></td><td>Remove everything and reset the view.</td></tr>
+                <tr><td><code>importItems(items, options?)</code></td><td><span class="badge">void</span></td><td>Replace the board with the given exported items, without emitting events. Starts a fresh undo history, unless <code>{ resetHistory: false }</code> (for syncing with peers).</td></tr>
+                <tr><td><code>importItem(item)</code></td><td><span class="badge">Item | null</span></td><td>Add a single exported item, or replace the one with the same id, without emitting an event (e.g. a peer’s <code>add</code>).</td></tr>
+                <tr><td><code>updateItem(id, item)</code></td><td><span class="badge">void</span></td><td>Replace an item with an exported one, without emitting an event (e.g. a peer’s <code>update</code>).</td></tr>
+                <tr><td><code>updateItemById(id, item, sendEvent = false)</code></td><td><span class="badge">void</span></td><td>Replace an item with a live or exported one. Silent by default; pass <code>true</code> to emit <code>update</code>.</td></tr>
+                <tr><td><code>partialItemUpdateById(id, updates, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Patch some fields of an item. Emits <code>partial-update</code>; pass <code>false</code> to apply a peer’s change silently.</td></tr>
+                <tr><td><code>removeItemById(id, sendEvent = false)</code></td><td><span class="badge">void</span></td><td>Remove an item. Silent by default (e.g. a peer’s <code>remove</code>); pass <code>true</code> to emit <code>remove</code>.</td></tr>
+                <tr><td><code>addItem(item, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Put a live item (built by a tool, not exported JSON) on top. Emits <code>add</code> unless <code>sendEvent</code> is <code>false</code>.</td></tr>
+                <tr><td><code>clearWhiteboard()</code></td><td><span class="badge">void</span></td><td>Remove everything and reset the view, as the Clear tool does: emits <code>clear</code>, and can be undone.</td></tr>
+                <tr><td><code>clear()</code></td><td><span class="badge">void</span></td><td>Remove everything without emitting an event or recording an undo step (e.g. a peer’s <code>clear</code>).</td></tr>
               </tbody>
             </table>
           </div>
@@ -313,11 +332,11 @@
             <table>
               <thead><tr><th>Method</th><th>Returns</th><th>Description</th></tr></thead>
               <tbody>
-                <tr><td><code>bringItemToFront(id)</code></td><td><span class="badge">void</span></td><td>Move an item on top of everything.</td></tr>
-                <tr><td><code>sendItemToBack(id)</code></td><td><span class="badge">void</span></td><td>Move an item behind everything.</td></tr>
-                <tr><td><code>moveItemForward(id)</code></td><td><span class="badge">void</span></td><td>Move an item one step towards the front.</td></tr>
-                <tr><td><code>moveItemBackward(id)</code></td><td><span class="badge">void</span></td><td>Move an item one step towards the back.</td></tr>
-                <tr><td><code>applyItemsOrder(orderIds)</code></td><td><span class="badge">void</span></td><td>Reorder every item to match a list of ids.</td></tr>
+                <tr><td><code>bringItemToFront(id, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move an item on top of everything. Emits <code>reorder</code>.</td></tr>
+                <tr><td><code>sendItemToBack(id, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move an item behind everything. Emits <code>reorder</code>.</td></tr>
+                <tr><td><code>moveItemForward(id, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move an item one step towards the front. Emits <code>reorder</code>.</td></tr>
+                <tr><td><code>moveItemBackward(id, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move an item one step towards the back. Emits <code>reorder</code>.</td></tr>
+                <tr><td><code>applyItemsOrder(orderIds, sendEvent = false)</code></td><td><span class="badge">void</span></td><td>Reorder every item to match a list of ids (e.g. a peer’s <code>reorder</code>). Silent by default.</td></tr>
               </tbody>
             </table>
           </div>
@@ -331,6 +350,7 @@
                 <tr><td><code>downloadCurrentCanvasAsPng(options?)</code></td><td><span class="badge">void</span></td><td>Download the current view as a PNG. Options: <code>fileName</code>, <code>backgroundColor</code>.</td></tr>
                 <tr><td><code>downloadFullViewAsPng(options?)</code></td><td><span class="badge">Promise&lt;void&gt;</span></td><td>Download the whole board (framed to every item) as a PNG, ignoring the current pan/zoom. Resolves once pictures have loaded and the download has started.</td></tr>
                 <tr><td><code>startAreaExport(options?)</code></td><td><span class="badge">void</span></td><td>Enter area-select mode: drag a rectangle on the canvas to export just that region (Escape to cancel).</td></tr>
+                <tr><td><code>cancelAreaExport()</code></td><td><span class="badge">void</span></td><td>Leave area-select mode without exporting.</td></tr>
                 <tr><td><code>downloadRegionAsPng(rect, options?)</code></td><td><span class="badge">Promise&lt;void&gt;</span></td><td>Download an arbitrary world-space <code>{x, y, width, height}</code> region as a PNG.</td></tr>
                 <tr><td><code>setCurrentTool(name)</code></td><td><span class="badge">void</span></td><td>Activate a tool by its name (e.g. <code>"pen"</code>).</td></tr>
                 <tr><td><code>getCurrentTool()</code></td><td><span class="badge">string</span></td><td>The name of the active tool.</td></tr>
@@ -427,7 +447,7 @@
                 <tr><td><code>--sw-accent</code></td><td><code>#135aa0</code></td><td>Accent for the active tool, focus rings, sliders.</td></tr>
                 <tr><td><code>--sw-accent-soft</code></td><td><code>rgba(19,90,160,.12)</code></td><td>Soft accent fill (active/hover).</td></tr>
                 <tr><td><code>--sw-text</code></td><td><code>#1f2933</code></td><td>Primary text.</td></tr>
-                <tr><td><code>--sw-text-muted</code></td><td><code>rgba(31,41,51,.55)</code></td><td>Secondary text.</td></tr>
+                <tr><td><code>--sw-text-muted</code></td><td><code>#59626d</code></td><td>Secondary text.</td></tr>
                 <tr><td><code>--sw-border</code></td><td><code>rgba(15,23,42,.08)</code></td><td>Panel borders.</td></tr>
                 <tr><td><code>--sw-radius</code> / <code>--sw-radius-sm</code></td><td><code>10px</code> / <code>6px</code></td><td>Corner rounding.</td></tr>
                 <tr><td><code>--sw-shadow</code></td><td><span class="badge">shadow</span></td><td>Floating-panel shadow.</td></tr>
@@ -480,33 +500,48 @@
         <section id="collab">
           <h2>Collaboration</h2>
           <p>
-            The whiteboard doesn&rsquo;t ship a transport — instead, every change
-            emits an <code>items-updated</code> event, and every method takes an
-            optional <code>sendEvent</code> flag so you can apply a remote change
-            without echoing it back. That&rsquo;s all you need to build real-time
-            sync over any channel (WebSocket, WebRTC, or, as in the demo, a
-            <code>BroadcastChannel</code> between tabs):
+            The whiteboard doesn&rsquo;t ship a transport. Instead, every local
+            change emits an <code>items-updated</code> event, and each event
+            type has a method that applies it on another board without emitting
+            anything, so changes are not echoed back. That&rsquo;s all you need
+            to build real-time sync over any channel (WebSocket, WebRTC, or, as
+            in the demo, a <code>BroadcastChannel</code> between tabs):
           </p>
           <div class="code">
             <div class="code-head">
               <span class="code-file">collab.js</span>
               <button class="code-copy" data-copy="#code-collab" type="button">Copy</button>
             </div>
-            <pre id="code-collab"><span class="c-key">const</span> channel = <span class="c-key">new</span> <span class="c-fn">BroadcastChannel</span>(<span class="c-str">"whiteboard"</span>);
+            <pre id="code-collab" tabindex="0"><span class="c-key">const</span> channel = <span class="c-key">new</span> <span class="c-fn">BroadcastChannel</span>(<span class="c-str">"whiteboard"</span>);
 
-<span class="c-com">// Broadcast local changes to peers.</span>
+<span class="c-com">// Send local changes to peers: the event detail is plain JSON.</span>
 board.<span class="c-fn">addEventListener</span>(<span class="c-str">"items-updated"</span>, (e) =&gt; {
-  <span class="c-key">if</span> (e.detail.type === <span class="c-str">"add"</span>) {
-    channel.<span class="c-fn">postMessage</span>({ type: <span class="c-str">"add"</span>, item: e.detail.item });
-  }
+  channel.<span class="c-fn">postMessage</span>(e.detail);
 });
 
-<span class="c-com">// Apply remote changes without re-broadcasting (sendEvent = false).</span>
-channel.<span class="c-fn">onmessage</span> = (e) =&gt; {
-  <span class="c-key">if</span> (e.data.type === <span class="c-str">"add"</span>) board.<span class="c-fn">importItem</span>(e.data.item);
+<span class="c-com">// Apply peers&rsquo; changes silently, so they are not sent back.</span>
+channel.<span class="c-fn">onmessage</span> = ({ data }) =&gt; {
+  <span class="c-key">switch</span> (data.type) {
+    <span class="c-key">case</span> <span class="c-str">"add"</span>:
+      <span class="c-key">return</span> board.<span class="c-fn">importItem</span>(data.item);
+    <span class="c-key">case</span> <span class="c-str">"update"</span>:
+      <span class="c-key">return</span> board.<span class="c-fn">updateItem</span>(data.itemId, data.item);
+    <span class="c-key">case</span> <span class="c-str">"partial-update"</span>:
+      <span class="c-key">return</span> board.<span class="c-fn">partialItemUpdateById</span>(data.itemId, data.updates, <span class="c-key">false</span>);
+    <span class="c-key">case</span> <span class="c-str">"remove"</span>:
+      <span class="c-key">return</span> board.<span class="c-fn">removeItemById</span>(data.itemId);
+    <span class="c-key">case</span> <span class="c-str">"reorder"</span>:
+      <span class="c-key">return</span> board.<span class="c-fn">applyItemsOrder</span>(data.order);
+    <span class="c-key">case</span> <span class="c-str">"clear"</span>:
+      <span class="c-key">return</span> board.<span class="c-fn">clear</span>();
+  }
 };</pre>
           </div>
           <p style="margin-top: 20px">
+            A board that joins later can catch up with another one&rsquo;s
+            <code>exportItems()</code>, loaded with <code>importItems()</code>.
+          </p>
+          <p>
             Undo and redo are per user: they only revert this board&rsquo;s own
             changes, item by item, and never what was applied from peers. They
             emit regular <code>add</code>, <code>update</code>,
