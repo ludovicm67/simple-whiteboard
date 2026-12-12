@@ -258,13 +258,22 @@ export const mapBox = (box: Box, from: Box, to: Box): Box => {
   };
 };
 
+/** Whether every number of a box is finite (a custom item may get it wrong). */
+export const isFiniteBox = (box: Box | null): box is Box =>
+  box !== null &&
+  Number.isFinite(box.x) &&
+  Number.isFinite(box.y) &&
+  Number.isFinite(box.width) &&
+  Number.isFinite(box.height);
+
 /**
  * The smallest box containing every given box, or `null` when there is none.
+ * Boxes that are not finite are left out.
  */
 export const unionBox = (boxes: (Box | null)[]): Box | null => {
   let union: Box | null = null;
   for (const box of boxes) {
-    if (!box) {
+    if (!isFiniteBox(box)) {
       continue;
     }
     if (!union) {

@@ -1,37 +1,6 @@
 import { html, css, LitElement } from "lit";
 import { customElement, property } from "lit/decorators.js";
 
-/**
- * Human-readable names for the palette, so a swatch announces "Red" rather
- * than "#ff1a40". Anything outside the palette falls back to its value.
- */
-const COLOR_NAMES: Record<string, string> = {
-  transparent: "No fill",
-  // Stroke palette
-  "#000000": "Black",
-  "#ff1a40": "Red",
-  "#29b312": "Green",
-  "#135aa0": "Blue",
-  "#fc8653": "Orange",
-  "#8b3fd9": "Violet",
-  // Fill palette
-  "#ff8dad": "Pink",
-  "#9bff8c": "Light green",
-  "#8fddff": "Light blue",
-  "#ffc7a9": "Peach",
-  "#d3b8ff": "Lavender",
-  // Sticky-note paper
-  "#ffe084": "Yellow",
-  "#ffc2d1": "Pink",
-  "#b8f2c9": "Mint",
-  "#a9d5ff": "Sky blue",
-  "#ffd7a8": "Peach",
-  "#dccbff": "Lavender",
-};
-
-const colorName = (color: string): string =>
-  COLOR_NAMES[color.toLowerCase()] ?? color;
-
 @customElement("color-select")
 export class ColorSelect extends LitElement {
   static styles = css`
@@ -105,6 +74,10 @@ export class ColorSelect extends LitElement {
   @property({ type: Boolean })
   selected = false;
 
+  /** The colour's name, for assistive technology and the tooltip. */
+  @property({ type: String })
+  label = "";
+
   updated(changedProperties: Map<string | number | symbol, unknown>) {
     if (changedProperties.has("color")) {
       this.style.setProperty("--bg-color", this.color);
@@ -130,7 +103,7 @@ export class ColorSelect extends LitElement {
   }
 
   render() {
-    const name = colorName(this.color);
+    const name = this.label || this.color;
     return html`<button
       type="button"
       role="radio"

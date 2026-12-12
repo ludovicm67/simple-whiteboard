@@ -1,7 +1,7 @@
 import { html, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { isHexColor } from "./palette";
+import { colorName, isHexColor } from "./palette";
 import { getIconSvg } from "./icons";
 import { SimpleWhiteboard } from "../simple-whiteboard";
 import {
@@ -70,6 +70,16 @@ export abstract class WhiteboardTool<
   }
 
   /**
+   * Whether the tool's button runs a one-off action (like clearing the board)
+   * rather than switching to a mode: it is then not announced as a toggle.
+   *
+   * @returns `false` by default.
+   */
+  public isAction(): boolean {
+    return false;
+  }
+
+  /**
    * Get the name of the tool.
    * It's the name that will be used to identify the tool internally.
    * It should be unique.
@@ -113,9 +123,19 @@ export abstract class WhiteboardTool<
     item: WhiteboardItem<WhiteboardItemType>
   ): TemplateResult {
     const whiteboard = this.getSimpleWhiteboardInstance();
+    const i18n = whiteboard.getI18nContext();
     return html`<button
       class="button button-delete width-100-percent"
-      @click=${() => whiteboard.removeItemById(item.getId(), true)}
+      @click=${() => {
+        whiteboard.removeItemById(item.getId(), true);
+        whiteboard.announce(
+          i18n.t("whiteboard-removed", {
+            name: i18n.t(`tool-tooltip-${item.getType()}`),
+          })
+        );
+        // The button goes with the item: the focus stays on the board.
+        whiteboard.getCanvasElement()?.focus({ preventScroll: true });
+      }}
     >
       ${unsafeHTML(getIconSvg("Trash2"))}
       <span>${whiteboard.getI18nContext().t("tool-options-delete")}</span>
@@ -154,15 +174,15 @@ export abstract class WhiteboardTool<
     // Only a hex colour is shown in the picker (a colour from a peer is any
     // string, and a colour input only takes hex anyway).
     const custom = !isPreset && isHexColor(current) ? current : null;
-    const customLabel = whiteboard
-      .getI18nContext()
-      .t("tool-options-custom-color");
+    const i18n = whiteboard.getI18nContext();
+    const customLabel = i18n.t("tool-options-custom-color");
 
     return html`<div class="color-row">
       <div role="radiogroup" aria-label=${label}>
         ${colors.map(
           (color) => html`<color-select
             color=${color}
+            label=${colorName(color, (key) => i18n.t(key))}
             .selected=${current === color.toLowerCase()}
             @color-click=${(e: CustomEvent) => pick(e.detail.color)}
           ></color-select>`

@@ -138,9 +138,7 @@ export class SimpleWhiteboard extends LitElement {
   // it needs to put items back (`putItem`) stay out of the public API.
   private readonly history = new HistoryController({
     exportItems: () => this.store.exportItems(),
-    putItem: (item, index) => {
-      this.store.putItem(item, index);
-    },
+    putItem: (item, index) => this.store.putItem(item, index) !== null,
     removeItemById: (itemId, sendEvent) =>
       this.store.removeItemById(itemId, sendEvent),
     applyItemsOrder: (orderIds, sendEvent) =>
@@ -152,6 +150,13 @@ export class SimpleWhiteboard extends LitElement {
 
   // The data model: items, selection and hover. See `controllers/items.ts`.
   private readonly store = new ItemStore(this);
+
+  constructor() {
+    super();
+    // Every local change emits this event (remote ones do not): until it is
+    // recorded as a step, it can already be undone.
+    this.addEventListener("items-updated", () => this.history.noteChange());
+  }
 
   // Canvas size and pixel ratio. See `controllers/viewport.ts`.
   private readonly viewport = new ViewportController(this, {
@@ -187,6 +192,7 @@ export class SimpleWhiteboard extends LitElement {
   private readonly clipboard = new ClipboardController(this, {
     getTools: () => this.registeredTools,
     announce: (message) => this.keyboard.announce(message),
+    isBlocked: () => this.confirmation.isOpen || this.contextMenu.isOpen,
   });
 
   // The right-click menu. See `controllers/contextMenu.ts`.
@@ -194,6 +200,7 @@ export class SimpleWhiteboard extends LitElement {
     selectAll: () => this.keyboard.selectAll(),
     duplicateSelection: () => this.keyboard.duplicateSelection(),
     removeItems: (items) => this.keyboard.removeItems(items),
+    announce: (message) => this.keyboard.announce(message),
   });
 
   // Which theme is in use, for the canvas. See `controllers/theme.ts`.
@@ -608,6 +615,9 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   public clearWhiteboard() {
+    // Whatever was pending (text being typed) is its own step, not undone
+    // along with the clear.
+    this.commitHistory();
     this.resetWhiteboard();
     this.coordsContext.reset();
     this.draw();
@@ -690,6 +700,10 @@ export class SimpleWhiteboard extends LitElement {
 
         <canvas
           tabindex="0"
+          role="application"
+          aria-roledescription=${this.i18nContext.t(
+            "whiteboard-roledescription"
+          )}
           aria-label=${this.i18nContext.t("whiteboard-label")}
           aria-describedby="whiteboard-hint"
           @pointerdown="${this.handlePointerDown}"
@@ -1152,6 +1166,17 @@ export class SimpleWhiteboard extends LitElement {
     }
     tool.editItem(item);
     return true;
+  }
+
+  /**
+   * Say something to assistive technology, through the board's live region:
+   * what an action did, when it is not visible otherwise. Custom tools can use
+   * it for their own actions.
+   *
+   * @param message The text to announce, already translated.
+   */
+  public announce(message: string): void {
+    this.keyboard.announce(message);
   }
 
   /**

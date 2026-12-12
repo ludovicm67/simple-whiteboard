@@ -21,22 +21,34 @@ export function renderFooterTools(board: SimpleWhiteboard): TemplateResult {
 
 function renderHistoryControls(board: SimpleWhiteboard): TemplateResult {
   const i18n = board.getI18nContext();
+  // Disabled with `aria-disabled` rather than `disabled`, so the button keeps
+  // the focus when it runs out of steps.
   return html`<div class="history-tools">
     <button
       class="history-button"
-      ?disabled=${!board.canUndo()}
+      aria-disabled=${board.canUndo() ? "false" : "true"}
       title=${i18n.t("history-undo")}
       aria-label=${i18n.t("history-undo")}
-      @click=${() => board.undo()}
+      @click=${() => {
+        if (board.canUndo()) {
+          board.undo();
+          board.announce(i18n.t("whiteboard-undone"));
+        }
+      }}
     >
       ${unsafeHTML(getIconSvg("Undo2"))}
     </button>
     <button
       class="history-button"
-      ?disabled=${!board.canRedo()}
+      aria-disabled=${board.canRedo() ? "false" : "true"}
       title=${i18n.t("history-redo")}
       aria-label=${i18n.t("history-redo")}
-      @click=${() => board.redo()}
+      @click=${() => {
+        if (board.canRedo()) {
+          board.redo();
+          board.announce(i18n.t("whiteboard-redone"));
+        }
+      }}
     >
       ${unsafeHTML(getIconSvg("Redo2"))}
     </button>

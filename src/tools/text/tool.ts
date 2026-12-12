@@ -148,7 +148,7 @@ export class TextTool extends WhiteboardTool<TextItem> {
 
     // Case: no item selected = new item
     if (!item) {
-      return html`<p>Click somewhere to create a text zone</p>`;
+      return html`<p>${i18n.t("tool-text-no-item-selected")}</p>`;
     }
 
     // Case: item selected

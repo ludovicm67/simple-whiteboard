@@ -31,7 +31,14 @@ export function renderToolsOptions(
       <p>${i18n.t("tool-options-selected-count", { count: ids.length })}</p>
       <button
         class="button button-delete width-100-percent"
-        @click=${() => board.removeItemsByIds(ids, true)}
+        @click=${() => {
+          board.removeItemsByIds(ids, true);
+          board.announce(
+            i18n.t("whiteboard-removed-many", { count: ids.length })
+          );
+          // The button goes with the selection: the focus stays on the board.
+          board.getCanvasElement()?.focus({ preventScroll: true });
+        }}
       >
         ${unsafeHTML(getIconSvg("Trash2"))}
         <span>${i18n.t("tool-options-delete")}</span>
@@ -109,7 +116,8 @@ function renderGroupLayerControls(
 
 /**
  * The four "Arrange" buttons, each with its action and whether it is
- * disabled.
+ * disabled. Disabled with `aria-disabled` rather than `disabled`: a button
+ * that disables itself once used (at the front, …) keeps the focus.
  */
 function layerButtons(
   board: SimpleWhiteboard,
@@ -124,8 +132,13 @@ function layerButtons(
     class="layer-button"
     title=${i18n.t(labelKey)}
     aria-label=${i18n.t(labelKey)}
-    ?disabled=${disabled}
-    @click=${action}
+    aria-disabled=${disabled ? "true" : "false"}
+    @click=${() => {
+      if (!disabled) {
+        action();
+        board.announce(i18n.t("whiteboard-arranged"));
+      }
+    }}
   >
     ${unsafeHTML(getIconSvg(icon))}
   </button>`;

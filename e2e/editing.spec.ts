@@ -166,6 +166,40 @@ test("Delete leaves a text or note alone while its editor is open", async ({
   }
 });
 
+test("an option set in the panel is its own undo step", async ({ page }) => {
+  const board = page.locator("simple-whiteboard");
+  await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    app.importItems([
+      { id: "r", type: "rect", data: { x1: 0, y1: 0, x2: 80, y2: 80, options: { stroke: "#000000" } } },
+    ]);
+    app.setCurrentTool("pointer");
+    app.setSelectedItemId("r");
+  });
+  const undo = board.getByRole("button", { name: "Undo" });
+  await expect(undo).toHaveAttribute("aria-disabled", "true");
+
+  await board
+    .locator('[role="radiogroup"][aria-label="Stroke"] color-select[label="Red"]')
+    .click();
+  // Not recorded yet, but it can already be undone.
+  await expect(undo).toHaveAttribute("aria-disabled", "false");
+
+  await board.locator(".tools-options .button-delete").click();
+  expect(await itemCount(page)).toBe(0);
+  // Undoing the delete brings the item back red, not black.
+  await page.evaluate(() => (document.getElementById("app") as any).undo());
+  const stroke = () =>
+    page.evaluate(
+      () =>
+        (document.getElementById("app") as any).getItemById("r")?.export().data
+          .options.stroke
+    );
+  expect(await stroke()).toBe("#ff1a40");
+  await page.evaluate(() => (document.getElementById("app") as any).undo());
+  expect(await stroke()).toBe("#000000");
+});
+
 test("the Delete button in the options panel removes the item", async ({ page }) => {
   await drawShape(page, "rect", -60, -40, 40, 40);
   await setTool(page, "pointer");
