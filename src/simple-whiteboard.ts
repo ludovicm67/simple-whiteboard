@@ -209,6 +209,7 @@ export class SimpleWhiteboard extends LitElement {
   // The toolbar of tool buttons. See `controllers/toolbar.ts`.
   private readonly toolbar = new ToolbarController(this, {
     getTools: () => this.registeredTools,
+    drawWithKeyboard: () => this.keyboard.drawWithKeyboard(),
   });
 
   // `true` between a drawing start and end (a pointer interaction). Item changes

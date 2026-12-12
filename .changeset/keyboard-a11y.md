@@ -4,7 +4,7 @@
 
 Keyboard and accessibility improvements:
 
-- With a drawing tool, Enter on the board adds its shape in the middle of the view (text and sticky notes open for typing), and Alt with the arrow keys resizes the selection (Shift for bigger steps). Both are announced to screen readers and are one undo step each.
+- With a drawing tool, Enter on the board adds its shape in the middle of the view (text and sticky notes open for typing); so does Enter again on the chosen tool's toolbar button, which then moves the focus to the board, and Alt with the arrow keys resizes the selection (Shift for bigger steps). Both are announced to screen readers and are one undo step each.
 - Custom tools can take part with the new `keyboardGesture(center)` hook: return the press and release points of the drag that draws the tool's item, or `null` (the default) to opt out.
 - The colour swatches are a single tab stop, walked with the arrow keys, Home and End.
 - The main menu and the zoom list behave as menus: Enter, Space or the arrow keys open them on an entry, the arrow keys, Home and End move between entries, Right and Left open and close a submenu, Escape closes them back on their button, and Tab moves on, closing them.

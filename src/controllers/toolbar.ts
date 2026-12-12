@@ -13,6 +13,8 @@ type AnyTool = WhiteboardTool<WhiteboardItem<WhiteboardItemType>>;
 export interface ToolbarBridge {
   /** The registered tools, in registration order. */
   getTools(): Map<string, AnyTool>;
+  /** Draw with the current tool in the middle of the view, if it can. */
+  drawWithKeyboard(): boolean;
 }
 
 /**
@@ -141,6 +143,56 @@ export class ToolbarController implements ReactiveController {
     buttons[next].focus();
   }
 
+  /** Whether a tool can draw from the keyboard (see `keyboardGesture()`). */
+  private drawsFromKeyboard(tool: AnyTool): boolean {
+    return tool.keyboardGesture?.({ x: 0, y: 0 }) != null;
+  }
+
+  /**
+   * A tool button pressed from the keyboard (Enter or Space). The first press
+   * picks the tool; on the tool already picked, a drawing tool adds its item
+   * in the middle of the view, and the focus goes to the board to go on with
+   * it (move, resize, type).
+   */
+  private activateFromKeyboard(
+    button: HTMLElement,
+    toolName: string,
+    tool: AnyTool,
+  ): void {
+    const board = this.board;
+    if (board.getCurrentTool() !== toolName) {
+      board.setCurrentTool(toolName);
+      if (this.drawsFromKeyboard(tool)) {
+        // Say what the next press does, now that it does it.
+        this.tooltip.hide();
+        void board.updateComplete.then(() => {
+          if (board.shadowRoot?.activeElement === button) {
+            this.tooltip.show(button, this.focusLabel(toolName, tool));
+          }
+        });
+      }
+      return;
+    }
+    if (!this.drawsFromKeyboard(tool)) {
+      return;
+    }
+    // Focused first: a text editor takes the focus over once it is drawn.
+    board.getCanvasElement()?.focus();
+    this.bridge.drawWithKeyboard();
+  }
+
+  /** The tooltip shown while a tool button has the focus. */
+  private focusLabel(toolName: string, tool: AnyTool): string {
+    const label = this.label(toolName);
+    if (
+      this.board.getCurrentTool() !== toolName ||
+      !this.drawsFromKeyboard(tool)
+    ) {
+      return label;
+    }
+    return `${label}\n${this.board.getI18nContext().t("toolbar-draw-hint")}`;
+  }
+
   render() {
     const board = this.board;
     const currentTool = board.getCurrentTool();
@@ -168,17 +220,29 @@ export class ToolbarController implements ReactiveController {
         previous !== null && (TOOL_GROUPS[previous] ?? "other") !== group
           ? html`<span class="tools-separator" aria-hidden="true"></span>`
           : null;
+      const drawHint = isActive && this.drawsFromKeyboard(tool);
       return html`${separator}<button
           class=${isActive ? "tools--active" : ""}
           aria-label=${label}
+          aria-describedby=${drawHint ? "toolbar-draw-hint" : nothing}
           aria-pressed=${tool.isAction?.() ? nothing : isActive}
           tabindex=${index === activeIndex ? 0 : -1}
           @mouseover=${(e: MouseEvent) => this.tooltip.show(e.target, label)}
           @mouseout=${() => this.tooltip.hide()}
-          @focus=${(e: FocusEvent) => this.tooltip.show(e.target, label)}
+          @focus=${(e: FocusEvent) =>
+            this.tooltip.show(e.target, this.focusLabel(toolName, tool))}
           @blur=${() => this.tooltip.hide()}
-          @click=${(e: Event) => {
+          @click=${(e: MouseEvent) => {
             e.stopPropagation();
+            // A click without a pointer comes from the keyboard.
+            if (e.detail === 0) {
+              this.activateFromKeyboard(
+                e.currentTarget as HTMLElement,
+                toolName,
+                tool,
+              );
+              return;
+            }
             board.setCurrentTool(toolName);
           }}
         >
@@ -194,6 +258,9 @@ export class ToolbarController implements ReactiveController {
       @keydown=${(e: KeyboardEvent) => this.handleKeyDown(e)}
     >
       ${tools}
+      <span id="toolbar-draw-hint" class="visually-hidden"
+        >${board.getI18nContext().t("toolbar-draw-hint")}</span
+      >
     </div>`;
   }
 }

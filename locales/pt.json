@@ -66,6 +66,7 @@
   "tool-tooltip-picture": "Inserir imagem",
   "tool-tooltip-eraser": "Borracha",
   "tool-tooltip-clear": "Limpar quadro",
+  "toolbar-draw-hint": "Pressione Enter novamente para adicionar a forma no centro da visualização",
   "toolbar-label": "Ferramentas",
   "whiteboard-added": "{{name}} adicionado",
   "whiteboard-arranged": "Ordem de empilhamento alterada",

@@ -311,3 +311,111 @@ test.describe("colour swatches", () => {
     expect(stillInside).toBe(false);
   });
 });
+
+test.describe("drawing from the toolbar", () => {
+  /** Focus the toolbar's button for a tool (the toolbar is one tab stop). */
+  const focusTool = (page: import("@playwright/test").Page, name: string) =>
+    page
+      .locator("simple-whiteboard")
+      .getByRole("toolbar")
+      .getByRole("button", { name, exact: true })
+      .focus();
+
+  test("Enter on the chosen drawing tool adds one and moves to the board", async ({
+    page,
+  }) => {
+    await openApp(page);
+    const board = page.locator("simple-whiteboard");
+    await focusTool(page, "Circle");
+    const circle = board
+      .getByRole("toolbar")
+      .getByRole("button", { name: "Circle", exact: true });
+
+    // The first press picks the tool; the button then says what is next.
+    await page.keyboard.press("Enter");
+    await expect(circle).toHaveAttribute("aria-pressed", "true");
+    await expect(circle).toHaveAttribute(
+      "aria-describedby",
+      "toolbar-draw-hint"
+    );
+    await expect(board.locator("#tools-tooltip")).toContainText(
+      "Press Enter again"
+    );
+    expect(
+      await page.evaluate(
+        () => (document.getElementById("app") as any).getItems().length
+      )
+    ).toBe(0);
+
+    // The second adds a circle, selected, with the focus on the board.
+    await page.keyboard.press("Enter");
+    await expect.poll(() => status(page)).toBe("Circle added");
+    await expect(board.locator("canvas")).toBeFocused();
+    const before = (await selectedBox(page))!;
+    await page.keyboard.press("Alt+ArrowRight");
+    expect((await selectedBox(page))!.width).toBeGreaterThan(before.width);
+  });
+
+  test("Enter on the chosen text tool opens a new text for typing", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await focusTool(page, "Text");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          let el: Element | null = document.activeElement;
+          while (el?.shadowRoot?.activeElement) {
+            el = el.shadowRoot.activeElement;
+          }
+          return el?.tagName;
+        })
+      )
+      .toBe("TEXTAREA");
+    await page.keyboard.type("Hi");
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (document.getElementById("app") as any)
+            .getItems()
+            .map((item: any) => item.export().data.content)
+            .join("|")
+        )
+      )
+      .toBe("Hi");
+  });
+
+  test("tools that do not draw, and pointer clicks, add nothing", async ({
+    page,
+  }) => {
+    await openApp(page);
+    const board = page.locator("simple-whiteboard");
+    const toolbar = board.getByRole("toolbar");
+    const count = () =>
+      page.evaluate(
+        () => (document.getElementById("app") as any).getItems().length
+      );
+
+    // The selection tool has nothing to draw: Enter keeps the focus.
+    await focusTool(page, "Selection");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await expect(
+      toolbar.getByRole("button", { name: "Selection", exact: true })
+    ).toBeFocused();
+    await expect(
+      toolbar.getByRole("button", { name: "Selection", exact: true })
+    ).not.toHaveAttribute("aria-describedby", /.+/);
+
+    // Clicking the chosen tool again does not draw either.
+    const rect = toolbar.getByRole("button", {
+      name: "Rectangle",
+      exact: true,
+    });
+    await rect.click();
+    await rect.click();
+    expect(await count()).toBe(0);
+  });
+});

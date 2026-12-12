@@ -66,6 +66,7 @@
   "tool-tooltip-picture": "Inserisci immagine",
   "tool-tooltip-eraser": "Gomma",
   "tool-tooltip-clear": "Cancella lavagna",
+  "toolbar-draw-hint": "Premi di nuovo Invio per aggiungere la forma al centro della vista",
   "toolbar-label": "Strumenti",
   "whiteboard-added": "{{name}} aggiunto",
   "whiteboard-arranged": "Ordine di sovrapposizione cambiato",

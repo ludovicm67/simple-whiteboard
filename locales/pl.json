@@ -66,6 +66,7 @@
   "tool-tooltip-picture": "Wstaw obraz",
   "tool-tooltip-eraser": "Gumka",
   "tool-tooltip-clear": "Wyczyść tablicę",
+  "toolbar-draw-hint": "Naciśnij ponownie Enter, aby dodać kształt na środku widoku",
   "toolbar-label": "Narzędzia",
   "whiteboard-added": "{{name}} dodano",
   "whiteboard-arranged": "Zmieniono kolejność warstw",
