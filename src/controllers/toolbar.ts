@@ -59,6 +59,22 @@ export class ToolbarController implements ReactiveController {
     board.addController(this);
   }
 
+  // Escape dismisses the tooltip (which may cover the options panel) without
+  // moving the pointer away, wherever the focus is.
+  private readonly onDocumentKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      this.tooltip.hide();
+    }
+  };
+
+  hostConnected(): void {
+    document.addEventListener("keydown", this.onDocumentKeyDown);
+  }
+
+  hostDisconnected(): void {
+    document.removeEventListener("keydown", this.onDocumentKeyDown);
+  }
+
   hostUpdated(): void {
     this.updateOverflow();
   }
@@ -155,7 +171,6 @@ export class ToolbarController implements ReactiveController {
       return html`${separator}<button
           class=${isActive ? "tools--active" : ""}
           aria-label=${label}
-          title=${label}
           aria-pressed=${tool.isAction?.() ? nothing : isActive}
           tabindex=${index === activeIndex ? 0 : -1}
           @mouseover=${(e: MouseEvent) => this.tooltip.show(e.target, label)}

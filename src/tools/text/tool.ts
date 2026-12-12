@@ -46,6 +46,11 @@ export class TextTool extends WhiteboardTool<TextItem> {
     return TEXT_TOOL_NAME;
   }
 
+  /** A text in the middle of the view, opened for editing. */
+  public override keyboardGesture(center: Point): [Point, Point] {
+    return [center, center];
+  }
+
   public override handleDrawingStart(x: number, y: number): void {
     const whiteboard = this.getSimpleWhiteboardInstance();
     const { x: whiteboardX, y: whiteboardY } = whiteboard

@@ -35,11 +35,12 @@ export const EDGE_HIT_TOLERANCE = 5;
 export const MIN_RESIZE_SIZE = 4;
 
 /**
- * Size, in canvas pixels, of the area that grabs a resize handle. It is a bit
- * larger than the handle itself so that handles stay comfortable to hit — with
- * a mouse or a finger — at any zoom level.
+ * Size, in canvas pixels, of the area that grabs a resize handle. It is larger
+ * than the handle itself so that handles stay comfortable to hit — with a
+ * mouse or a finger — at any zoom level: at least 24 pixels, the minimum
+ * target size of WCAG 2.2.
  */
-export const RESIZE_HANDLE_HIT_SIZE = 18;
+export const RESIZE_HANDLE_HIT_SIZE = 24;
 
 /**
  * How far above the selection box (in canvas pixels) the handle that turns
@@ -47,7 +48,7 @@ export const RESIZE_HANDLE_HIT_SIZE = 18;
  * grabs it.
  */
 export const ROTATE_HANDLE_OFFSET = 24;
-export const ROTATE_HANDLE_HIT_RADIUS = 11;
+export const ROTATE_HANDLE_HIT_RADIUS = 12;
 
 /** The name of the handle that turns the selection, when hovered. */
 export const ROTATE_HANDLE = "rotate";

@@ -142,6 +142,21 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
         transform: none;
       }
     }
+
+    /* The board's own rule does not reach into this shadow root. */
+    @media (prefers-reduced-motion: reduce) {
+      .dropdown {
+        animation: none;
+      }
+    }
+
+    /* High contrast: the chosen level is marked by more than its colour. */
+    @media (forced-colors: active) {
+      .zoom-item.active {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+      }
+    }
   `;
 
   @property()
@@ -198,6 +213,61 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
     super.disconnectedCallback();
   }
 
+  /** Focus a level once the list is rendered (it may just be opening). */
+  private focusLevel(which: "active" | "last"): void {
+    void this.updateComplete.then(() => {
+      const items = [
+        ...(this.shadowRoot?.querySelectorAll<HTMLElement>(".zoom-item") ??
+          []),
+      ];
+      const target =
+        which === "last"
+          ? items[items.length - 1]
+          : items.find((item) => item.classList.contains("active")) ??
+            items[0];
+      target?.focus();
+    });
+  }
+
+  /**
+   * The list's keyboard: the arrow keys, Home and End move between the
+   * levels, Tab leaves the list (closing it). Escape is handled on the
+   * document.
+   */
+  private handleListKeyDown(e: KeyboardEvent): void {
+    const items = [
+      ...(this.shadowRoot?.querySelectorAll<HTMLElement>(".zoom-item") ?? []),
+    ];
+    const index = items.indexOf(this.shadowRoot?.activeElement as HTMLElement);
+    if (index < 0) {
+      return;
+    }
+    let next: number;
+    switch (e.key) {
+      case "ArrowDown":
+        next = (index + 1) % items.length;
+        break;
+      case "ArrowUp":
+        next = (index - 1 + items.length) % items.length;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = items.length - 1;
+        break;
+      case "Tab":
+        this.isOpen = false;
+        return;
+      default:
+        return;
+    }
+    e.preventDefault();
+    // The board's own arrow keys (nudging, panning) stay out of it.
+    e.stopPropagation();
+    items[next].focus();
+  }
+
   private select(level: number): void {
     this.instance?.setZoom(level);
     this.close();
@@ -217,7 +287,21 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
         aria-label=${`${title} ${this.label(this.zoom)}`}
         aria-haspopup="true"
         aria-expanded=${this.isOpen}
-        @click=${() => (this.isOpen = !this.isOpen)}
+        @click=${(e: MouseEvent) => {
+          this.isOpen = !this.isOpen;
+          // Opened from the keyboard: the focus goes to the current level.
+          if (this.isOpen && e.detail === 0) {
+            this.focusLevel("active");
+          }
+        }}
+        @keydown=${(e: KeyboardEvent) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            e.stopPropagation();
+            this.isOpen = true;
+            this.focusLevel(e.key === "ArrowDown" ? "active" : "last");
+          }
+        }}
       >
         <span class="zoom-value">${this.label(this.zoom)}</span>
         <span class="zoom-chevron"
@@ -225,7 +309,11 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
         >
       </button>
 
-      <ul class="dropdown ${this.isOpen ? "open" : ""}" role="menu">
+      <ul
+        class="dropdown ${this.isOpen ? "open" : ""}"
+        role="menu"
+        @keydown=${(e: KeyboardEvent) => this.handleListKeyDown(e)}
+      >
         ${ZOOM_LEVELS.map((level) => {
           const isActive = Math.abs(level - this.zoom) < ACTIVE_TOLERANCE;
           return html`<li role="none">

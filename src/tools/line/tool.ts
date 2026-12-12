@@ -22,6 +22,14 @@ export class LineTool extends ShapeTool<LineItem> {
     });
   }
 
+  /** A line across the middle of the view. */
+  public override keyboardGesture(center: Point): [Point, Point] {
+    return [
+      { x: center.x - 80, y: center.y },
+      { x: center.x + 80, y: center.y },
+    ];
+  }
+
   protected override startShape(start: Point, options: RoughCanvasOptions) {
     return twoPointStart(start, options);
   }
