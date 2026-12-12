@@ -5,7 +5,7 @@ import {
   WhiteboardItemType,
   drawItemSafely,
 } from "../lib/item";
-import { DrawingContext } from "../lib/types";
+import { DrawingContext, RoughCanvas } from "../lib/types";
 import { drawDottedBackground } from "../lib/background";
 import { RESIZE_HANDLE_SIZE, roundedRectPath } from "../lib/canvas";
 
@@ -51,6 +51,10 @@ const DEFAULT_ACCENT = "#135aa0";
  */
 export interface RendererHost {
   getCanvasElement(): HTMLCanvasElement | undefined;
+  /** Size of the drawing surface in CSS pixels (the space everything is drawn in). */
+  getViewSize(): { width: number; height: number };
+  /** Device pixels per CSS pixel in the canvas backing store. */
+  getPixelRatio(): number;
   getCoordsContext(): CoordsContext;
   getItems(): WhiteboardItem<WhiteboardItemType>[];
   readonly dottedBackground: boolean;
@@ -82,6 +86,8 @@ export class CanvasRenderer {
   // Used to coalesce redraws into a single render per frame.
   private scheduled = false;
   private rafId = 0;
+  /** The Rough.js canvas, kept as long as the canvas element is the same. */
+  private roughCanvas?: { canvas: HTMLCanvasElement; rough: RoughCanvas };
 
   constructor(private readonly host: RendererHost) {}
 
@@ -132,10 +138,15 @@ export class CanvasRenderer {
     if (!canvas || !context) {
       throw new Error("Canvas not found");
     }
-    const roughCanvas = rough.canvas(canvas, { options: { seed: 42 } });
+    if (this.roughCanvas?.canvas !== canvas) {
+      this.roughCanvas = {
+        canvas,
+        rough: rough.canvas(canvas, { options: { seed: 42 } }),
+      };
+    }
     return {
       canvas: context,
-      roughCanvas,
+      roughCanvas: this.roughCanvas.rough,
       coords: this.host.getCoordsContext(),
       requestRedraw: () => this.draw(),
     };
@@ -278,7 +289,11 @@ export class CanvasRenderer {
       return;
     }
 
-    const { width, height } = canvas;
+    // Draw in CSS pixels: the base transform maps them onto the (HiDPI)
+    // backing store, so nothing else needs to know about the pixel ratio.
+    const { width, height } = this.host.getViewSize();
+    const ratio = this.host.getPixelRatio();
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, width, height);
 
     const coords = this.host.getCoordsContext();

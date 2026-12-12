@@ -102,7 +102,8 @@ export class PictureTool extends WhiteboardTool<PictureItem> {
     // Fit within 80% of the visible part of the board, in world units, so the
     // result does not depend on the current zoom.
     const coords = whiteboard.getCoordsContext();
-    const view = coords.getVisibleWorldRect(canvas.width, canvas.height);
+    const size = whiteboard.getViewSize();
+    const view = coords.getVisibleWorldRect(size.width, size.height);
     const scale = Math.min(
       1,
       (view.width * 0.8) / resized.width,

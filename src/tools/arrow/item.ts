@@ -9,6 +9,8 @@ import {
   ResizeHandle,
   RoughCanvasOptions,
 } from "../../lib/types";
+import type { Drawable } from "roughjs/bin/core";
+import { drawInWorld } from "../../lib/canvas";
 import { distanceToSegment } from "../../lib/geometry";
 
 export const ARROW_ITEM_TYPE = "arrow";
@@ -45,6 +47,13 @@ export class ArrowItem extends WhiteboardItem<ArrowItemType> {
   private x2: number;
   private y2: number;
   private options: RoughCanvasOptions;
+
+  /**
+   * The shape built by Rough.js in world coordinates, drawn on every frame
+   * under the current pan and zoom. Built on first draw, dropped whenever the
+   * item changes.
+   */
+  private drawable: Drawable[] | null = null;
 
   constructor(item: ArrowItemType, id?: string) {
     super(item, id);
@@ -91,6 +100,7 @@ export class ArrowItem extends WhiteboardItem<ArrowItemType> {
    * @param item item with the properties to update.
    */
   public override partialUpdate(item: Partial<ArrowItemType>): void {
+    this.drawable = null;
     this.x1 = item.x1 ?? this.x1;
     this.y1 = item.y1 ?? this.y1;
     this.x2 = item.x2 ?? this.x2;
@@ -105,6 +115,7 @@ export class ArrowItem extends WhiteboardItem<ArrowItemType> {
    * @param item item with all the properties.
    */
   public override update(item: ArrowItemType): void {
+    this.drawable = null;
     this.x1 = item.x1;
     this.y1 = item.y1;
     this.x2 = item.x2;
@@ -149,26 +160,26 @@ export class ArrowItem extends WhiteboardItem<ArrowItemType> {
    * @param context The context to draw on.
    */
   public override draw(context: DrawingContext): void {
-    // Convert the coordinates to canvas coordinates
-    const { x: x1, y: y1 } = context.coords.convertToCanvas(this.x1, this.y1);
-    const { x: x2, y: y2 } = context.coords.convertToCanvas(this.x2, this.y2);
-
-    // Handle zoom
-    const zoom = context.coords.getZoom();
-    const strokeWidth = this.options.strokeWidth ?? 1;
-    const drawOptions: RoughCanvasOptions = {
-      ...this.options,
-      strokeWidth: strokeWidth * zoom,
-    };
-
-    // Draw the shaft.
-    context.roughCanvas.line(x1, y1, x2, y2, drawOptions);
-
-    // Draw the arrowhead at the end point, pointing along the shaft direction.
-    this.getHeadPoints().forEach((point) => {
-      const { x, y } = context.coords.convertToCanvas(point.x, point.y);
-      context.roughCanvas.line(x2, y2, x, y, drawOptions);
-    });
+    if (!this.drawable) {
+      const { generator } = context.roughCanvas;
+      const { x1, y1, x2, y2 } = this;
+      const options: RoughCanvasOptions = {
+        ...this.options,
+        strokeWidth: this.options.strokeWidth ?? 1,
+      };
+      this.drawable = [
+        // The shaft…
+        generator.line(x1, y1, x2, y2, options),
+        // …and the arrowhead at the end point, along the shaft direction.
+        ...this.getHeadPoints().map(({ x, y }) =>
+          generator.line(x2, y2, x, y, options)
+        ),
+      ];
+    }
+    const drawables = this.drawable;
+    drawInWorld(context, () =>
+      drawables.forEach((drawable) => context.roughCanvas.draw(drawable))
+    );
   }
 
   /**
@@ -184,6 +195,7 @@ export class ArrowItem extends WhiteboardItem<ArrowItemType> {
    * @param options The new options.
    */
   public setOptions(options: RoughCanvasOptions): void {
+    this.drawable = null;
     this.options = options;
   }
 
@@ -191,6 +203,7 @@ export class ArrowItem extends WhiteboardItem<ArrowItemType> {
    * Update the item's options.
    */
   public updateOptions(options: Partial<RoughCanvasOptions>): void {
+    this.drawable = null;
     this.options = {
       ...this.options,
       ...options,

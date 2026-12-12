@@ -312,7 +312,9 @@
                 <tr><td><code>downloadRegionAsPng(rect, options?)</code></td><td><span class="badge">Promise&lt;void&gt;</span></td><td>Download an arbitrary world-space <code>{x, y, width, height}</code> region as a PNG.</td></tr>
                 <tr><td><code>setCurrentTool(name)</code></td><td><span class="badge">void</span></td><td>Activate a tool by its name (e.g. <code>"pen"</code>).</td></tr>
                 <tr><td><code>getCurrentTool()</code></td><td><span class="badge">string</span></td><td>The name of the active tool.</td></tr>
-                <tr><td><code>getCanvasElement()</code></td><td><span class="badge">HTMLCanvasElement?</span></td><td>The underlying canvas, if you need it.</td></tr>
+                <tr><td><code>getCanvasElement()</code></td><td><span class="badge">HTMLCanvasElement?</span></td><td>The underlying canvas, if you need it. Its <code>width</code> and <code>height</code> are in device pixels.</td></tr>
+                <tr><td><code>getViewSize()</code></td><td><span class="badge">{ width, height }</span></td><td>The size of the board in CSS pixels: the space the canvas is drawn in.</td></tr>
+                <tr><td><code>getPixelRatio()</code></td><td><span class="badge">number</span></td><td>Device pixels per CSS pixel in the canvas (2 on most Retina screens).</td></tr>
               </tbody>
             </table>
           </div>

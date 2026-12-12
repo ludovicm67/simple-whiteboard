@@ -92,10 +92,15 @@ export class HistoryController {
    * nothing before it can be undone.
    */
   reset(): void {
+    // Only the undo and redo buttons depend on the stacks: re-render only if
+    // they were enabled (not on start-up, where it would be a wasted update).
+    const hadSteps = this.canUndo() || this.canRedo();
     this.baseline = this.snapshot();
     this.undoStack = [];
     this.redoStack = [];
-    this.host.requestUpdate();
+    if (hadSteps) {
+      this.host.requestUpdate();
+    }
     this.dispatchChanged();
   }
 

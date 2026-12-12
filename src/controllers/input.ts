@@ -54,7 +54,11 @@ export class PointerInputController implements ReactiveController {
       return;
     }
 
-    this.host.requestUpdate();
+    // Only the debug readout of the pointer position needs a re-render on every
+    // move; anything else that changes (hover, selection) asks for one itself.
+    if (this.host.debug) {
+      this.host.requestUpdate();
+    }
     this.host.handleDrawingMove(e.offsetX, e.offsetY);
 
     // Forward the event to the tool (used e.g. for hover highlighting).
@@ -233,6 +237,5 @@ export class PointerInputController implements ReactiveController {
     const { x, y } = coords.getCoords();
     coords.setCoords(x - e.deltaX, y - e.deltaY);
     this.host.draw();
-    this.host.requestUpdate();
   }
 }
