@@ -78,7 +78,12 @@ export class SimpleWhiteboard extends LitElement {
   @property({ type: Boolean, attribute: "skip-clear-confirmation" })
   skipClearConfirmation = false;
 
-  @state()
+  /**
+   * Whether the element is connected to a document. Not reactive on purpose:
+   * the template must survive being detached and attached again (moved in the
+   * page, or put away by a tab panel), or the canvas would be replaced by a
+   * new one while the board kept drawing on the old one.
+   */
   isReady: boolean = false;
 
   @state()
@@ -657,6 +662,12 @@ export class SimpleWhiteboard extends LitElement {
     // The input controller (a ReactiveController) ends any in-progress pan and
     // removes its window listeners via `hostDisconnected`.
 
+    // A drag cut short by detaching never gets its pointer release: end it now,
+    // so what was drawn so far is recorded as one undo step.
+    if (this.interacting) {
+      this.handleDrawingEnd();
+    }
+
     // Cancel any pending redraw so we do not run after being detached.
     this.renderer.cancel();
     super.disconnectedCallback();
@@ -1062,10 +1073,6 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   render() {
-    if (!this.isReady) {
-      return null;
-    }
-
     return html`
       <div class="root" style="cursor: ${this.cursor}">
         ${this.renderMenu()}
