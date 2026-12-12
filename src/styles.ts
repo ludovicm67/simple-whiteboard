@@ -1,5 +1,38 @@
 import { css } from "lit";
 
+/**
+ * The dark theme's tokens, applied with `theme="dark"`, or with
+ * `theme="auto"` on a system that prefers dark.
+ */
+const darkTokens = css`
+  color-scheme: dark;
+  --sw-board: #141417;
+  --sw-surface: #23252c;
+  --sw-surface-muted: #2e3139;
+  --sw-border: rgba(255, 255, 255, 0.09);
+  --sw-text: #e6e8eb;
+  --sw-text-muted: #a2a9b4;
+  --sw-text-disabled: rgba(255, 255, 255, 0.28);
+  --sw-accent: #7ab4ff;
+  --sw-accent-soft: rgba(122, 180, 255, 0.16);
+  --sw-accent-contrast: #0b1a2e;
+  --sw-hover: rgba(255, 255, 255, 0.06);
+  --sw-pressed: rgba(255, 255, 255, 0.11);
+  --sw-danger: #ff8a80;
+  --sw-danger-soft: rgba(255, 138, 128, 0.12);
+  --sw-danger-contrast: #2b0b08;
+  --sw-tooltip: #e6e8eb;
+  --sw-tooltip-text: #1b1d22;
+  --sw-swatch-outline: rgba(255, 255, 255, 0.22);
+  --sw-checker: #474b55;
+  --sw-dots: #34373f;
+  --sw-backdrop: rgba(0, 0, 0, 0.5);
+  --sw-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --sw-shadow: 0 1px 2px rgba(0, 0, 0, 0.3),
+    0 4px 12px -2px rgba(0, 0, 0, 0.35),
+    0 12px 32px -8px rgba(0, 0, 0, 0.45);
+`;
+
 export const styles = css`
   /*
    * Design tokens.
@@ -7,18 +40,20 @@ export const styles = css`
    * whiteboard (e.g. \`simple-whiteboard { --sw-accent: #7c3aed; }\`).
    */
   :host {
+    color-scheme: light;
     --sw-board: #fcfcff;
     --sw-surface: #ffffff;
     /* Frosted, semi-transparent surface used by every floating panel. */
     --sw-surface-translucent: color-mix(
       in srgb,
-      var(--sw-surface) 84%,
+      var(--sw-surface) 76%,
       transparent
     );
     --sw-surface-muted: #f2f3f5;
     --sw-border: rgba(15, 23, 42, 0.08);
     --sw-text: #1f2933;
     --sw-text-muted: #59626d;
+    --sw-text-disabled: rgba(15, 23, 42, 0.25);
     --sw-accent: #135aa0;
     --sw-accent-soft: rgba(19, 90, 160, 0.12);
     --sw-accent-contrast: #ffffff;
@@ -26,6 +61,21 @@ export const styles = css`
     --sw-pressed: rgba(15, 23, 42, 0.09);
     --sw-danger: #b3261e;
     --sw-danger-soft: rgba(179, 38, 30, 0.08);
+    --sw-danger-contrast: #ffffff;
+    --sw-tooltip: #1f2933;
+    --sw-tooltip-text: #ffffff;
+    /* A hairline that keeps light swatches visible on the panels. */
+    --sw-swatch-outline: rgba(15, 23, 42, 0.14);
+    /* The squares of the "no fill" swatch. */
+    --sw-checker: #d5d8dd;
+    /* The dotted background, drawn on the canvas. */
+    --sw-dots: #d7dbe3;
+    /* Behind the confirmation dialog. */
+    --sw-backdrop: rgba(15, 23, 42, 0.28);
+    /* The panels' glass: how the board behind them is blurred, and the light
+       catching their top edge. */
+    --sw-glass: blur(18px) saturate(180%);
+    --sw-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
     --sw-radius: 12px;
     --sw-radius-sm: 8px;
     --sw-shadow: 0 1px 2px rgba(15, 23, 42, 0.05),
@@ -33,6 +83,16 @@ export const styles = css`
       0 12px 32px -8px rgba(15, 23, 42, 0.12);
 
     overflow: hidden;
+  }
+
+  :host([theme="dark"]) {
+    ${darkTokens}
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :host([theme="auto"]) {
+      ${darkTokens}
+    }
   }
 
   .root {
@@ -57,11 +117,11 @@ export const styles = css`
   .tools-options,
   .footer-tools {
     background-color: var(--sw-surface-translucent);
-    -webkit-backdrop-filter: blur(14px) saturate(160%);
-    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: var(--sw-glass);
+    backdrop-filter: var(--sw-glass);
     border: 1px solid var(--sw-border);
     border-radius: var(--sw-radius);
-    box-shadow: var(--sw-shadow);
+    box-shadow: var(--sw-highlight), var(--sw-shadow);
   }
 
   .button {
@@ -245,8 +305,8 @@ export const styles = css`
     top: 66px;
     z-index: 2;
     display: none;
-    background-color: #1f2933;
-    color: #fff;
+    background-color: var(--sw-tooltip);
+    color: var(--sw-tooltip-text);
     box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
     padding: 5px 9px;
     font-size: 12px;
@@ -325,7 +385,7 @@ export const styles = css`
       #8b3fd9,
       #ff1a40
     );
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14);
+    box-shadow: inset 0 0 0 1px var(--sw-swatch-outline);
     cursor: pointer;
     transition:
       box-shadow 0.15s ease,
@@ -353,7 +413,7 @@ export const styles = css`
   .color-custom--active {
     background: var(--custom-color);
     box-shadow:
-      inset 0 0 0 1px rgba(15, 23, 42, 0.14),
+      inset 0 0 0 1px var(--sw-swatch-outline),
       0 0 0 2px var(--sw-surface),
       0 0 0 4px var(--sw-accent);
   }
@@ -455,7 +515,7 @@ export const styles = css`
   }
 
   .layer-button:disabled {
-    color: rgba(15, 23, 42, 0.25);
+    color: var(--sw-text-disabled);
     cursor: default;
   }
 
@@ -508,7 +568,7 @@ export const styles = css`
   }
 
   .history-button:disabled {
-    color: rgba(15, 23, 42, 0.25);
+    color: var(--sw-text-disabled);
     cursor: default;
   }
 
@@ -553,7 +613,7 @@ export const styles = css`
   }
 
   .confirm::backdrop {
-    background-color: rgba(15, 23, 42, 0.28);
+    background-color: var(--sw-backdrop);
     -webkit-backdrop-filter: blur(3px);
     backdrop-filter: blur(3px);
   }
@@ -590,7 +650,7 @@ export const styles = css`
   .button-danger {
     background-color: var(--sw-danger);
     border-color: var(--sw-danger);
-    color: #fff;
+    color: var(--sw-danger-contrast);
   }
   .button-danger:hover {
     background-color: color-mix(in srgb, var(--sw-danger) 82%, #000);

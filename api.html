@@ -237,6 +237,12 @@
                   <td>Clear the board without asking first. By default the clear tool opens a confirmation dialog; clearing stays undoable either way.</td>
                 </tr>
                 <tr>
+                  <td><code>theme</code></td>
+                  <td><span class="badge">string</span></td>
+                  <td><code>light</code></td>
+                  <td><code>light</code>, <code>dark</code>, or <code>auto</code> to follow the system preference. See Theming below.</td>
+                </tr>
+                <tr>
                   <td><code>debug</code></td>
                   <td><span class="badge">boolean</span></td>
                   <td><code>false</code></td>
@@ -357,6 +363,7 @@
                 <tr><td><code>getCanvasElement()</code></td><td><span class="badge">HTMLCanvasElement?</span></td><td>The underlying canvas, if you need it. Its <code>width</code> and <code>height</code> are in device pixels.</td></tr>
                 <tr><td><code>getViewSize()</code></td><td><span class="badge">{ width, height }</span></td><td>The size of the board in CSS pixels: the space the canvas is drawn in.</td></tr>
                 <tr><td><code>getPixelRatio()</code></td><td><span class="badge">number</span></td><td>Device pixels per CSS pixel in the canvas (2 on most Retina screens).</td></tr>
+                <tr><td><code>isDarkTheme()</code></td><td><span class="badge">boolean</span></td><td>Whether the board is shown on the dark theme: <code>theme="dark"</code>, or <code>theme="auto"</code> on a system that prefers dark.</td></tr>
               </tbody>
             </table>
           </div>
@@ -452,11 +459,34 @@
                 <tr><td><code>--sw-accent-contrast</code></td><td><code>#ffffff</code></td><td>Icon colour on the accent (the active tool).</td></tr>
                 <tr><td><code>--sw-hover</code> / <code>--sw-pressed</code></td><td><code>rgba(15,23,42,.05)</code> / <code>.09</code></td><td>Hovered and pressed buttons, slider track.</td></tr>
                 <tr><td><code>--sw-danger</code> / <code>--sw-danger-soft</code></td><td><code>#b3261e</code> / <code>rgba(179,38,30,.08)</code></td><td>Delete and Clear actions.</td></tr>
+                <tr><td><code>--sw-danger-contrast</code></td><td><code>#ffffff</code></td><td>Text on the filled Clear button.</td></tr>
+                <tr><td><code>--sw-text-disabled</code></td><td><code>rgba(15,23,42,.25)</code></td><td>Disabled buttons (undo, redo, arrange).</td></tr>
+                <tr><td><code>--sw-tooltip</code> / <code>--sw-tooltip-text</code></td><td><code>#1f2933</code> / <code>#ffffff</code></td><td>The toolbar tooltip.</td></tr>
+                <tr><td><code>--sw-swatch-outline</code> / <code>--sw-checker</code></td><td><code>rgba(15,23,42,.14)</code> / <code>#d5d8dd</code></td><td>Colour swatches: their hairline, and the squares of &ldquo;no fill&rdquo;.</td></tr>
+                <tr><td><code>--sw-dots</code></td><td><code>#d7dbe3</code></td><td>The dotted background.</td></tr>
+                <tr><td><code>--sw-backdrop</code></td><td><code>rgba(15,23,42,.28)</code></td><td>Behind the confirmation dialog.</td></tr>
+                <tr><td><code>--sw-glass</code></td><td><code>blur(18px) saturate(180%)</code></td><td>The panels&rsquo; <code>backdrop-filter</code>.</td></tr>
                 <tr><td><code>--sw-radius</code> / <code>--sw-radius-sm</code></td><td><code>12px</code> / <code>8px</code></td><td>Corner rounding.</td></tr>
-                <tr><td><code>--sw-shadow</code></td><td><span class="badge">shadow</span></td><td>Floating-panel shadow.</td></tr>
+                <tr><td><code>--sw-shadow</code> / <code>--sw-highlight</code></td><td><span class="badge">shadow</span></td><td>Floating-panel shadow, and the light on their top edge.</td></tr>
               </tbody>
             </table>
           </div>
+          <h3>Dark theme</h3>
+          <p>
+            Set <code>theme="dark"</code>, or <code>theme="auto"</code> to
+            follow the system preference. The panels switch to a dark set of
+            the tokens above. The drawings are shown with their lightness
+            inverted: black ink turns light, and colours keep their hue.
+            Pictures and sticky notes are shown as they are. The items keep
+            their own colours, so exports stay light and everyone on a shared
+            board sees their own theme.
+          </p>
+          <p>
+            To retheme the dark variant, set the tokens on
+            <code>simple-whiteboard[theme="dark"]</code>, and inside a
+            <code>prefers-color-scheme: dark</code> media query for
+            <code>theme="auto"</code>.
+          </p>
         </section>
 
         <!-- -------------------------------------------------- frameworks -->

@@ -3,8 +3,10 @@
   line-height: 1.5;
   font-weight: 400;
 
-  color: #1f2933;
-  background-color: #fff;
+  /* Light or dark with the OS, unless a theme is pinned on the site. */
+  color-scheme: light dark;
+  color: light-dark(#1f2933, #e6e8eb);
+  background-color: light-dark(#fff, #141417);
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -12,13 +14,20 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 a {
   font-weight: 500;
-  color: #135aa0;
+  color: light-dark(#135aa0, #7ab4ff);
   text-decoration: inherit;
 }
 a:hover {
-  color: #0f4881;
+  color: light-dark(#0f4881, #a8ceff);
 }
 
 body {
@@ -35,7 +44,7 @@ main {
   box-sizing: border-box;
   flex: 1;
   height: 96svh;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid light-dark(#e5e7eb, #2e3139);
 }
 
 footer {
@@ -46,9 +55,9 @@ footer {
   justify-content: center;
   align-items: center;
   height: 4svh;
-  background-color: #f8f9fb;
-  border-top: 1px solid #e5e7eb;
-  color: #52606d;
+  background-color: light-dark(#f8f9fb, #1b1d22);
+  border-top: 1px solid light-dark(#e5e7eb, #2e3139);
+  color: light-dark(#52606d, #a2a9b4);
   font-size: 0.9rem;
 }
 

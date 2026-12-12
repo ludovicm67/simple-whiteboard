@@ -12,6 +12,14 @@ const violations = async (page: import("@playwright/test").Page) => {
   );
 };
 
+/** Put the demo board on a theme, and wait for it to be drawn. */
+const setTheme = (page: import("@playwright/test").Page, theme: string) =>
+  page.evaluate(async (t) => {
+    const app = document.getElementById("app") as any;
+    app.theme = t;
+    await app.updateComplete;
+  }, theme);
+
 /** What currently has focus, looked up through shadow roots. */
 const focused = (page: import("@playwright/test").Page) =>
   page.evaluate(() => {
@@ -41,60 +49,64 @@ test.describe("accessibility", () => {
     }
   }
 
-  test("the tool panels and menus stay clean", async ({ page }) => {
-    await openApp(page);
-    for (const tool of ["rect", "pen", "text", "sticky", "picture", "eraser"]) {
-      await page.evaluate(
-        (t) => (document.getElementById("app") as any).setCurrentTool(t),
-        tool
-      );
-      expect(await violations(page), `tool ${tool}`).toEqual([]);
-    }
+  for (const theme of ["light", "dark"] as const) {
+    test(`the tool panels and menus stay clean (${theme})`, async ({ page }) => {
+      await openApp(page);
+      await setTheme(page, theme);
+      for (const tool of ["rect", "pen", "text", "sticky", "picture", "eraser"]) {
+        await page.evaluate(
+          (t) => (document.getElementById("app") as any).setCurrentTool(t),
+          tool
+        );
+        expect(await violations(page), `tool ${tool}`).toEqual([]);
+      }
 
-    await page.locator("simple-whiteboard-menu .menu-button").click();
-    await page.locator("simple-whiteboard-menu .menu-item").first().click();
-    expect(await violations(page), "menu open").toEqual([]);
-    await page.keyboard.press("Escape");
+      await page.locator("simple-whiteboard-menu .menu-button").click();
+      await page.locator("simple-whiteboard-menu .menu-item").first().click();
+      expect(await violations(page), "menu open").toEqual([]);
+      await page.keyboard.press("Escape");
 
-    await page.locator(".footer-tools .zoom-button").click();
-    expect(await violations(page), "zoom open").toEqual([]);
-  });
-
-  test("the confirmation dialog is modal and clean", async ({ page }) => {
-    await openApp(page);
-    // Something to lose, so the clear tool asks first.
-    await page.evaluate(() => {
-      const app = document.getElementById("app") as any;
-      app.setCurrentTool("rect");
+      await page.locator(".footer-tools .zoom-button").click();
+      expect(await violations(page), "zoom open").toEqual([]);
     });
-    const board = (await page.locator("simple-whiteboard").boundingBox())!;
-    await page.mouse.move(board.x + 300, board.y + 260);
-    await page.mouse.down();
-    await page.mouse.move(board.x + 400, board.y + 340, { steps: 4 });
-    await page.mouse.up();
 
-    await page.locator("simple-whiteboard").locator(".tools button").last().click();
-    const dialog = page.locator("simple-whiteboard").locator("dialog.confirm");
-    await expect(dialog).toBeVisible();
-    // Check the dialog as it is read, once it has faded in: mid-animation its
-    // text is still translucent.
-    await dialog.evaluate((d) =>
-      Promise.all(d.getAnimations().map((animation) => animation.finished))
-    );
-
-    // Modal: the platform keeps focus inside and the board inert.
-    expect(
+    test(`the confirmation dialog is modal and clean (${theme})`, async ({ page }) => {
+      await openApp(page);
+      await setTheme(page, theme);
+      // Something to lose, so the clear tool asks first.
       await page.evaluate(() => {
         const app = document.getElementById("app") as any;
-        return app.shadowRoot.querySelector("dialog").matches(":modal");
-      })
-    ).toBe(true);
-    expect(await violations(page)).toEqual([]);
+        app.setCurrentTool("rect");
+      });
+      const board = (await page.locator("simple-whiteboard").boundingBox())!;
+      await page.mouse.move(board.x + 300, board.y + 260);
+      await page.mouse.down();
+      await page.mouse.move(board.x + 400, board.y + 340, { steps: 4 });
+      await page.mouse.up();
 
-    // Closing hands focus back to the button that opened it.
-    await page.keyboard.press("Escape");
-    expect(await focused(page)).toBe("Clear whiteboard");
-  });
+      await page.locator("simple-whiteboard").locator(".tools button").last().click();
+      const dialog = page.locator("simple-whiteboard").locator("dialog.confirm");
+      await expect(dialog).toBeVisible();
+      // Check the dialog as it is read, once it has faded in: mid-animation its
+      // text is still translucent.
+      await dialog.evaluate((d) =>
+        Promise.all(d.getAnimations().map((animation) => animation.finished))
+      );
+
+      // Modal: the platform keeps focus inside and the board inert.
+      expect(
+        await page.evaluate(() => {
+          const app = document.getElementById("app") as any;
+          return app.shadowRoot.querySelector("dialog").matches(":modal");
+        })
+      ).toBe(true);
+      expect(await violations(page)).toEqual([]);
+
+      // Closing hands focus back to the button that opened it.
+      await page.keyboard.press("Escape");
+      expect(await focused(page)).toBe("Clear whiteboard");
+    });
+  }
 
   test("the site can be entered with a skip link", async ({ page }) => {
     await page.goto("/index.html");

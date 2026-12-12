@@ -22,6 +22,8 @@ import { ViewportController } from "./controllers/viewport";
 import { ConfirmController, type ConfirmOptions } from "./controllers/confirm";
 import { KeyboardController } from "./controllers/keyboard";
 import { ToolbarController } from "./controllers/toolbar";
+import { ThemeController } from "./controllers/theme";
+import type { Theme } from "./lib/theme";
 import { renderFooterTools } from "./render/footer";
 import { renderToolsOptions } from "./render/toolOptions";
 import { ItemStore, type ItemInput } from "./controllers/items";
@@ -80,6 +82,18 @@ export class SimpleWhiteboard extends LitElement {
    */
   @property({ type: Boolean, attribute: "skip-clear-confirmation" })
   skipClearConfirmation = false;
+
+  /**
+   * The colour theme: `light` (the default), `dark`, or `auto` to follow
+   * the system preference.
+   *
+   * On the dark theme the drawings are shown with their lightness inverted
+   * (black ink turns light, colours keep their hue), but the items keep the
+   * colours they were given: exports stay light, and other people on the same
+   * board see their own theme. Pictures and sticky notes are shown as they are.
+   */
+  @property({ reflect: true })
+  theme: Theme = "light";
 
   /**
    * Whether the element is connected to a document. Not reactive on purpose:
@@ -159,6 +173,9 @@ export class SimpleWhiteboard extends LitElement {
     cancelAreaExport: () => this.exporter.cancelAreaExport(),
   });
 
+  // Which theme is in use, for the canvas. See `controllers/theme.ts`.
+  private readonly themeState = new ThemeController(this);
+
   // The toolbar of tool buttons. See `controllers/toolbar.ts`.
   private readonly toolbar = new ToolbarController(this, {
     getTools: () => this.registeredTools,
@@ -216,7 +233,11 @@ export class SimpleWhiteboard extends LitElement {
   protected updated(changedProperties: PropertyValues): void {
     // The dotted background is drawn on the canvas, not via the Lit template, so
     // we need to trigger a redraw ourselves when the property changes.
-    if (changedProperties.has("dottedBackground")) {
+    // The same goes for the theme: the drawings are recoloured on the canvas.
+    if (
+      changedProperties.has("dottedBackground") ||
+      changedProperties.has("theme")
+    ) {
       this.draw();
     }
   }
@@ -989,9 +1010,15 @@ export class SimpleWhiteboard extends LitElement {
     }
 
     // Make sure the latest state is rendered before capturing the pixels, as
-    // redraws are otherwise deferred to the next animation frame.
-    this.flushDraw();
+    // redraws are otherwise deferred to the next animation frame. An export
+    // always has the items' own colours, so a dark board is captured as a
+    // light one, then drawn dark again before anything is painted.
+    const dark = this.isDarkTheme();
+    this.renderer.flush({ light: true });
     downloadCanvasAsPng(this.canvas, options);
+    if (dark) {
+      this.renderer.flush();
+    }
   }
 
   // --- Full-view and selected-area export ------------------------------------
@@ -1079,6 +1106,14 @@ export class SimpleWhiteboard extends LitElement {
    */
   public isInteracting(): boolean {
     return this.interacting;
+  }
+
+  /**
+   * Whether the board is currently shown on the dark theme (set to `dark`, or
+   * to `auto` on a system that prefers dark).
+   */
+  public isDarkTheme(): boolean {
+    return this.themeState.isDark;
   }
 
   /**

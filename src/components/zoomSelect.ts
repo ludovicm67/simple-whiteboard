@@ -27,25 +27,7 @@ const ACTIVE_TOLERANCE = 0.005;
 export class SimpleWhiteboardZoomSelect extends LitElement {
   static styles = css`
     :host {
-      /* Fallbacks in case the component is used outside a simple-whiteboard. */
-      --sw-surface: #ffffff;
-      --sw-surface-translucent: color-mix(
-        in srgb,
-        var(--sw-surface) 84%,
-        transparent
-      );
-      --sw-border: rgba(15, 23, 42, 0.08);
-      --sw-text: #1f2933;
-      --sw-text-muted: #59626d;
-      --sw-accent: #135aa0;
-      --sw-accent-soft: rgba(19, 90, 160, 0.12);
-      --sw-hover: rgba(15, 23, 42, 0.05);
-      --sw-radius: 12px;
-      --sw-radius-sm: 8px;
-      --sw-shadow: 0 1px 2px rgba(15, 23, 42, 0.05),
-        0 4px 12px -2px rgba(15, 23, 42, 0.08),
-        0 12px 32px -8px rgba(15, 23, 42, 0.12);
-
+      /* The tokens (--sw-*) are inherited from the whiteboard. */
       position: relative;
       display: inline-block;
       color: var(--sw-text);
@@ -105,9 +87,9 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
       margin: 0;
       padding: 4px;
       background-color: var(--sw-surface-translucent);
-      -webkit-backdrop-filter: blur(14px) saturate(160%);
-      backdrop-filter: blur(14px) saturate(160%);
-      box-shadow: var(--sw-shadow);
+      -webkit-backdrop-filter: var(--sw-glass);
+      backdrop-filter: var(--sw-glass);
+      box-shadow: var(--sw-highlight), var(--sw-shadow);
       border: 1px solid var(--sw-border);
       border-radius: var(--sw-radius);
       display: none;

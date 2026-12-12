@@ -5,7 +5,7 @@ import {
   WhiteboardItem,
   WhiteboardItemType,
 } from "./item";
-import { drawInWorld } from "./canvas";
+import { drawInWorld, drawRough } from "./canvas";
 import { distanceToSegment } from "./geometry";
 import type {
   BoundingRect,
@@ -123,7 +123,7 @@ export abstract class TwoPointItem<
     }
     const drawables = this.drawables;
     drawInWorld(context, () =>
-      drawables.forEach((drawable) => context.roughCanvas.draw(drawable))
+      drawables.forEach((drawable) => drawRough(context, drawable))
     );
   }
 

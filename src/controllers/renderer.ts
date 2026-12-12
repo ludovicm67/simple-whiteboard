@@ -8,6 +8,7 @@ import {
 import { DrawingContext, RoughCanvas } from "../lib/types";
 import { drawDottedBackground } from "../lib/background";
 import { RESIZE_HANDLE_SIZE, roundedRectPath } from "../lib/canvas";
+import { toDarkColor } from "../lib/theme";
 
 /**
  * Padding (in canvas pixels) added around an item's bounding box when drawing
@@ -34,8 +35,8 @@ const BOX_HALO_ALPHA = 0.14;
 /** Opacity of the hover box, which stays quieter than the selection. */
 const HOVER_ALPHA = 0.4;
 
-/** Fill of an idle resize handle. */
-const HANDLE_FILL = "#fff";
+/** Fill of an idle resize handle, when `--sw-surface` cannot be resolved. */
+const DEFAULT_HANDLE_FILL = "#fff";
 
 /** Corner radius of the resize handles, in canvas pixels. */
 const HANDLE_RADIUS = 2.5;
@@ -63,6 +64,8 @@ export interface RendererHost {
   getHoveredItem(): WhiteboardItem<WhiteboardItemType> | null;
   /** Name of the resize handle the pointer is currently over, if any. */
   getHoveredResizeHandle(): string | null;
+  /** Whether the board is shown on the dark theme (drawings are recoloured). */
+  isDarkTheme(): boolean;
   /**
    * Draw transient overlays (the active tool's overlay, the export marquee, …)
    * on top of the items and the selection boxes. Called at the end of a render.
@@ -110,12 +113,12 @@ export class CanvasRenderer {
    * Force a synchronous redraw, cancelling any pending scheduled one. Used when
    * the canvas pixels must be up-to-date immediately (e.g. before exporting).
    */
-  flush(): void {
+  flush(options: { light?: boolean } = {}): void {
     if (this.scheduled) {
       cancelAnimationFrame(this.rafId);
       this.scheduled = false;
     }
-    this.render();
+    this.render(options.light ? false : this.host.isDarkTheme());
   }
 
   /**
@@ -132,7 +135,9 @@ export class CanvasRenderer {
    * Build a drawing context (2D context + Rough canvas + coordinates) for the
    * on-screen canvas.
    */
-  generateDrawingContext(): DrawingContext {
+  generateDrawingContext(
+    dark: boolean = this.host.isDarkTheme()
+  ): DrawingContext {
     const canvas = this.host.getCanvasElement();
     const context = canvas?.getContext("2d");
     if (!canvas || !context) {
@@ -149,6 +154,7 @@ export class CanvasRenderer {
       roughCanvas: this.roughCanvas.rough,
       coords: this.host.getCoordsContext(),
       requestRedraw: () => this.draw(),
+      color: dark ? toDarkColor : undefined,
     };
   }
 
@@ -157,10 +163,17 @@ export class CanvasRenderer {
    * the canvas follows the same `--sw-accent` token as the surrounding UI.
    */
   private getAccentColor(canvas: HTMLCanvasElement): string {
-    const accent = getComputedStyle(canvas)
-      .getPropertyValue("--sw-accent")
-      .trim();
-    return accent || DEFAULT_ACCENT;
+    return this.getToken(canvas, "--sw-accent") || DEFAULT_ACCENT;
+  }
+
+  /** The value of one of the whiteboard's CSS tokens, or "" when unset. */
+  private getToken(canvas: HTMLCanvasElement, name: string): string {
+    return getComputedStyle(canvas).getPropertyValue(name).trim();
+  }
+
+  /** The fill of an idle resize handle: the panels' surface colour. */
+  private handleFill(canvas: HTMLCanvasElement): string {
+    return this.getToken(canvas, "--sw-surface") || DEFAULT_HANDLE_FILL;
   }
 
   /**
@@ -267,7 +280,7 @@ export class CanvasRenderer {
       context.shadowColor = "rgba(15, 23, 42, 0.25)";
       context.shadowBlur = 4;
       context.shadowOffsetY = 1;
-      context.fillStyle = isHovered ? color : HANDLE_FILL;
+      context.fillStyle = isHovered ? color : this.handleFill(context.canvas);
       context.fill();
       context.restore();
 
@@ -282,7 +295,7 @@ export class CanvasRenderer {
    * Actually render the canvas: dotted background (if enabled), items (with
    * viewport culling), then the hover/selection boxes and finally the overlays.
    */
-  private render(): void {
+  private render(dark = this.host.isDarkTheme()): void {
     const canvas = this.host.getCanvasElement();
     const context = canvas?.getContext("2d");
     if (!canvas || !context) {
@@ -300,12 +313,17 @@ export class CanvasRenderer {
 
     // Optional dotted background, drawn behind every item.
     if (this.host.dottedBackground) {
-      drawDottedBackground(context, coords.toCamera(), width, height);
+      // The dots follow the `--sw-dots` token, except in a light render of a
+      // dark board (an export), which keeps the default light dots.
+      const themed = dark === this.host.isDarkTheme();
+      drawDottedBackground(context, coords.toCamera(), width, height, {
+        color: (themed && this.getToken(canvas, "--sw-dots")) || undefined,
+      });
     }
 
     // Draw the items, skipping the ones that are not visible. The selected item
     // is always drawn: it may manage an on-screen editor (e.g. the text tool).
-    const drawingContext = this.generateDrawingContext();
+    const drawingContext = this.generateDrawingContext(dark);
     const visibleRect = coords.getVisibleWorldRect(width, height);
     const selectedItemId = this.host.getSelectedItemId();
     this.host.getItems().forEach((item) => {

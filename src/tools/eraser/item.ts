@@ -5,7 +5,7 @@ import {
   WhiteboardItemType,
 } from "../../lib/item";
 import { DrawingContext } from "../../lib/types";
-import { drawInWorld } from "../../lib/canvas";
+import { drawInWorld, themeColor } from "../../lib/canvas";
 import { getSvgPathFromStroke } from "../../lib/svg";
 import {
   arrayOf,
@@ -136,7 +136,7 @@ export class EraserItem extends WhiteboardItem<EraserItemType> {
     }
     const outline = this.outline;
     drawInWorld(context, (canvas) => {
-      canvas.fillStyle = this.options.color;
+      canvas.fillStyle = themeColor(context, this.options.color);
       canvas.fill(outline);
     });
   }

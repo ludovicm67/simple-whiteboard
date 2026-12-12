@@ -5,7 +5,7 @@ import {
   WhiteboardItemType,
 } from "../../lib/item";
 import { DrawingContext, ResizeHandle } from "../../lib/types";
-import { drawInWorld } from "../../lib/canvas";
+import { drawInWorld, themeColor } from "../../lib/canvas";
 import { getSvgPathFromStroke } from "../../lib/svg";
 import { distance, distanceToSegment } from "../../lib/geometry";
 import {
@@ -137,7 +137,7 @@ export class PenItem extends WhiteboardItem<PenItemType> {
     }
     const outline = this.outline;
     drawInWorld(context, (canvas) => {
-      canvas.fillStyle = this.options.color;
+      canvas.fillStyle = themeColor(context, this.options.color);
       canvas.fill(outline);
     });
   }

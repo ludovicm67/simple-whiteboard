@@ -51,18 +51,22 @@ export class ColorSelect extends LitElement {
       background-image: var(--bg-image, none);
       cursor: pointer;
       /* A hairline keeps light colours (and white) visible on the panel. */
-      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14);
+      box-shadow: inset 0 0 0 1px var(--sw-swatch-outline, rgba(15, 23, 42, 0.14));
       transition:
         box-shadow 0.15s ease,
         transform 0.12s ease;
     }
 
     button.transparent {
-      background-color: #fff;
-      background-image: linear-gradient(45deg, #d5d8dd 25%, transparent 25%),
-        linear-gradient(-45deg, #d5d8dd 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, #d5d8dd 75%),
-        linear-gradient(-45deg, transparent 75%, #d5d8dd 75%);
+      background-color: var(--sw-surface, #fff);
+      background-image: linear-gradient(
+          45deg,
+          var(--sw-checker, #d5d8dd) 25%,
+          transparent 25%
+        ),
+        linear-gradient(-45deg, var(--sw-checker, #d5d8dd) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--sw-checker, #d5d8dd) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--sw-checker, #d5d8dd) 75%);
       background-size: 8px 8px;
       background-position:
         0 0,
@@ -78,7 +82,7 @@ export class ColorSelect extends LitElement {
     /* The chosen colour sits in an accent ring, set apart by a gap. */
     button[aria-checked="true"] {
       box-shadow:
-        inset 0 0 0 1px rgba(15, 23, 42, 0.14),
+        inset 0 0 0 1px var(--sw-swatch-outline, rgba(15, 23, 42, 0.14)),
         0 0 0 2px var(--sw-surface, #fff),
         0 0 0 4px var(--sw-accent, #135aa0);
     }

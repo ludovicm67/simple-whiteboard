@@ -235,16 +235,21 @@ test.describe("site theme", () => {
     expect(await bodyBackground(page)).toBe(dark);
   });
 
-  test("the embedded whiteboard keeps its light frame on the dark theme", async ({
+  test("the embedded whiteboard and its frame follow the dark theme", async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/index.html");
-    // The component is light-only for now, so its mock window stays light even
-    // though the page around it is dark.
+    // The mock window is dark like the page, and so is the board inside it.
     const chrome = await page
       .locator(".board-chrome")
       .evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(chrome).toBe("rgb(245, 247, 250)");
+    expect(chrome).toBe("rgb(22, 33, 47)");
+    await expect(page.locator("#hero-board")).toHaveAttribute("theme", "auto");
+    expect(
+      await page.evaluate(() =>
+        (document.getElementById("hero-board") as any).isDarkTheme()
+      )
+    ).toBe(true);
   });
 });
