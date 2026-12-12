@@ -87,10 +87,15 @@ export class KeyboardController implements ReactiveController {
         return;
       }
       e.preventDefault();
+      const i18n = board.getI18nContext();
       if (key === "y" || e.shiftKey) {
-        board.redo();
-      } else {
+        if (board.canRedo()) {
+          board.redo();
+          this.announce(i18n.t("whiteboard-redone"));
+        }
+      } else if (board.canUndo()) {
         board.undo();
+        this.announce(i18n.t("whiteboard-undone"));
       }
       return;
     }
@@ -261,7 +266,12 @@ export class KeyboardController implements ReactiveController {
         : e.shiftKey
           ? "back"
           : "backward";
+      const order = () => board.getItems().map((item) => item.getId()).join();
+      const before = order();
       board.arrangeItems(ids, placement, true);
+      if (order() !== before) {
+        this.announce(board.getI18nContext().t("whiteboard-arranged"));
+      }
       return true;
     }
     return false;

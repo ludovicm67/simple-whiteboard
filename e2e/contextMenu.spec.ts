@@ -219,6 +219,35 @@ test("keyboard: cut, then paste puts it back in place", async ({ page }) => {
   expect(await selectedIds(page)).toHaveLength(2);
 });
 
+test("clipboard shortcuts do nothing behind the menu or the dialog", async ({
+  page,
+}) => {
+  await load(page);
+  await select(page, ["a"]);
+  await focusCanvas(page);
+  await page.keyboard.press("ControlOrMeta+c");
+
+  // The context menu is open: the cut would act on the board behind it.
+  await page.keyboard.press("Shift+F10");
+  await expect(menu(page)).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+x");
+  expect(await order(page)).toEqual(["a", "b"]);
+  await expect(menu(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // The clear confirmation is open: nothing is pasted behind it.
+  await page.evaluate(() =>
+    (document.getElementById("app") as any).setCurrentTool("clear")
+  );
+  const dialog = board(page).locator("dialog");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+v");
+  expect(await itemCount(page)).toBe(2);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(await itemCount(page)).toBe(2);
+});
+
 test("keyboard: duplicate and arrange the selection", async ({ page }) => {
   await load(page, [...ITEMS, rect("c", 200, -50, 300, 50)]);
   await select(page, ["a"]);

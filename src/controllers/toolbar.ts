@@ -1,4 +1,4 @@
-import { html, type ReactiveController } from "lit";
+import { html, nothing, type ReactiveController } from "lit";
 import type { WhiteboardTool } from "../lib/tool";
 import type { WhiteboardItem, WhiteboardItemType } from "../lib/item";
 import { ToolbarTooltip } from "../lib/toolbarTooltip";
@@ -156,7 +156,7 @@ export class ToolbarController implements ReactiveController {
           class=${isActive ? "tools--active" : ""}
           aria-label=${label}
           title=${label}
-          aria-pressed=${isActive}
+          aria-pressed=${tool.isAction?.() ? nothing : isActive}
           tabindex=${index === activeIndex ? 0 : -1}
           @mouseover=${(e: MouseEvent) => this.tooltip.show(e.target, label)}
           @mouseout=${() => this.tooltip.hide()}

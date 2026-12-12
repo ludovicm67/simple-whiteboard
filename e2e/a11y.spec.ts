@@ -123,8 +123,13 @@ test.describe("accessibility", () => {
       return board?.shadowRoot?.querySelectorAll(".tools button").length === 8;
     });
 
+    // Covered by the gate, the board cannot take the focus.
+    const hero = page.locator("#hero-board");
+    expect(await hero.evaluate((el) => (el as HTMLElement).inert)).toBe(true);
+
     await page.locator(".board-gate").focus();
     await page.keyboard.press("Enter");
+    expect(await hero.evaluate((el) => (el as HTMLElement).inert)).toBe(false);
 
     // The button that had focus is gone, so focus moves onto the board itself
     // instead of being dropped back to the top of the page.
@@ -290,5 +295,114 @@ test.describe("accessibility", () => {
       document.getElementById("app")!.setAttribute("locale", "fr")
     );
     await expect(root).toHaveAttribute("lang", "fr");
+  });
+
+  test("the canvas is a whiteboard application for screen readers", async ({
+    page,
+  }) => {
+    await openApp(page);
+    const canvas = page.locator("simple-whiteboard").locator("canvas");
+    await expect(canvas).toHaveAttribute("role", "application");
+    await expect(canvas).toHaveAttribute("aria-roledescription", "whiteboard");
+  });
+
+  test("the Clear button is an action, not a toggle", async ({ page }) => {
+    await openApp(page);
+    const clear = page
+      .locator("simple-whiteboard")
+      .getByRole("button", { name: "Clear whiteboard" });
+    expect(await clear.getAttribute("aria-pressed")).toBeNull();
+    await expect(
+      page.locator("simple-whiteboard").getByRole("button", { name: "Draw" })
+    ).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("the zoom button names its level, and picking one keeps the focus", async ({
+    page,
+  }) => {
+    await openApp(page);
+    const zoom = page.locator("simple-whiteboard-zoom-select");
+    const button = zoom.locator(".zoom-button");
+    await expect(button).toHaveAttribute("aria-label", "Zoom 100%");
+    await button.click();
+    await zoom.locator(".zoom-item", { hasText: "150%" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(button).toHaveAttribute("aria-label", "Zoom 150%");
+    expect(await focused(page)).toBe("Zoom 150%");
+  });
+
+  test("the panel keeps the focus and says what its buttons did", async ({
+    page,
+  }) => {
+    await openApp(page);
+    const board = page.locator("simple-whiteboard");
+    const status = () =>
+      board.locator('[role="status"]').textContent().then((t) => t?.trim());
+    await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      const rect = (id: string, x: number) => ({
+        id,
+        type: "rect",
+        data: { x1: x, y1: 0, x2: x + 50, y2: 50, options: {} },
+      });
+      app.importItems([rect("a", -100), rect("b", 100)]);
+      app.setCurrentTool("pointer");
+      app.setSelectedItemId("a");
+    });
+
+    // Arrange: the button disables itself once used, and keeps the focus.
+    const front = board.getByRole("button", { name: "Bring to front" });
+    await front.focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(status).toBe("Stacking order changed");
+    await expect(front).toHaveAttribute("aria-disabled", "true");
+    expect(await focused(page)).toBe("Bring to front");
+
+    // Undo, until there is nothing left: the button keeps the focus too.
+    const undo = board.getByRole("button", { name: "Undo" });
+    await undo.focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(status).toBe("Undone");
+    await expect(undo).toHaveAttribute("aria-disabled", "true");
+    expect(await focused(page)).toBe("Undo");
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+
+    // Delete: the button goes with the item, the focus goes to the board.
+    await page.evaluate(() =>
+      (document.getElementById("app") as any).setSelectedItemId("b")
+    );
+    await board.locator(".tools-options .button-delete").focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(status).toBe("Rectangle deleted");
+    expect(await focused(page)).toBe("Whiteboard drawing area");
+
+    // Keyboard undo is announced as well.
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(status).toBe("Undone");
+  });
+
+  test("colour and language names are in their own language", async ({
+    page,
+  }) => {
+    await openApp(page);
+    const board = page.locator("simple-whiteboard");
+    await expect(
+      board.locator("simple-whiteboard-menu").locator('[lang="fr"]')
+    ).toHaveText("Français");
+    await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      app.setAttribute("locale", "de");
+      app.importItems([
+        { id: "a", type: "rect", data: { x1: 0, y1: 0, x2: 50, y2: 50, options: {} } },
+      ]);
+      app.setCurrentTool("pointer");
+      app.setSelectedItemId("a");
+    });
+    await expect(
+      board.locator('color-select[label="Schwarz"]').first()
+    ).toBeAttached();
+    await expect(
+      board.locator("simple-whiteboard-menu").locator(".menu-button")
+    ).toHaveAttribute("aria-label", "Menü");
   });
 });

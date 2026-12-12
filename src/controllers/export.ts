@@ -7,6 +7,7 @@ import {
 } from "../lib/item";
 import { BoundingRect, DrawingContext, Point } from "../lib/types";
 import { drawDottedBackground } from "../lib/background";
+import { isFiniteBox } from "../lib/selectionBox";
 import {
   downloadCanvasAsPng,
   CanvasPngExportOptions,
@@ -266,7 +267,7 @@ export class ExportController {
 
     for (const item of this.host.getItems()) {
       const box = item.getBounds();
-      if (!box) {
+      if (!isFiniteBox(box)) {
         continue;
       }
       minX = Math.min(minX, box.x);

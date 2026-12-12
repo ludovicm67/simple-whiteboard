@@ -71,6 +71,21 @@ test("the collaboration recipe on the API page keeps two boards in sync", async 
     rectId
   );
   await inSync();
+
+  // undoing the removal of an item below another puts it back below
+  await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    app.removeItemById(app.getItems()[0].getId(), true);
+  });
+  await inSync();
+  await page.evaluate(() => (document.getElementById("app") as any).undo());
+  expect(
+    await page.evaluate(() =>
+      (document.getElementById("app") as any).getItems().map((i: any) => i.getType())
+    )
+  ).toEqual(["arrow", "rect"]);
+  await inSync();
+
   await page.evaluate(
     (id) => (document.getElementById("app") as any).removeItemById(id, true),
     rectId

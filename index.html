@@ -206,12 +206,15 @@
               <div class="board-url">simple-whiteboard</div>
             </div>
             <div class="board-embed">
+              <!-- Inert until the gate over it is dismissed: covered, it
+                   must not take the keyboard focus either. -->
               <simple-whiteboard
                 id="hero-board"
                 locale="en"
                 theme="auto"
                 hide-locale-picker
                 hide-tool-options
+                inert
               >
                 <!-- A curated subset of tools for the hero, so the toolbar
                      stays comfortable and never needs a scrollbar. The full set
@@ -278,7 +281,7 @@
           <div class="stat-label">languages</div>
         </div>
         <div class="stat">
-          <div class="stat-num">~86&nbsp;kB</div>
+          <div class="stat-num">~89&nbsp;kB</div>
           <div class="stat-label">gzipped, everything in</div>
         </div>
         <div class="stat">
@@ -807,6 +810,7 @@
               .closest(".board-embed")
               ?.querySelector("simple-whiteboard");
             if (!board) return;
+            board.inert = false;
 
             // The gate promises a doodle, so hand over a pen rather than
             // leaving the visitor on the selection tool.
