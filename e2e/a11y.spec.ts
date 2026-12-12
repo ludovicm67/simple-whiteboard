@@ -276,4 +276,19 @@ test.describe("accessibility", () => {
     expect(hint).toContain("Shift+F10");
     expect(hint).not.toContain("{{");
   });
+
+  test("the board's text is marked with the board's language", async ({
+    page,
+  }) => {
+    await openApp(page);
+    const root = page.locator("simple-whiteboard").locator(".root");
+    await page.evaluate(() =>
+      document.getElementById("app")!.setAttribute("locale", "en")
+    );
+    await expect(root).toHaveAttribute("lang", "en");
+    await page.evaluate(() =>
+      document.getElementById("app")!.setAttribute("locale", "fr")
+    );
+    await expect(root).toHaveAttribute("lang", "fr");
+  });
 });

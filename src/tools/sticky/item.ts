@@ -8,6 +8,7 @@ import { fitPointsToBox } from "../../lib/selectionBox";
 import { SimpleWhiteboard } from "../../simple-whiteboard";
 import { findParentWhiteboard } from "../../lib/dom";
 import { roundedRectPath } from "../../lib/canvas";
+import { NOTE_COLORS } from "../../lib/palette";
 import {
   angle,
   coordinate,
@@ -41,6 +42,13 @@ export const STICKY_DATA: Validator = object({
   color: optional(string()),
   fontSize: number(1, 1000),
 });
+
+/**
+ * The colours of a note that comes without its own (both are optional in its
+ * data): the sticky tool's defaults.
+ */
+export const DEFAULT_BACKGROUND_COLOR = NOTE_COLORS[0];
+export const DEFAULT_TEXT_COLOR = "#1f2933";
 
 export const itemBuilder = (item: StickyItemType, id?: string) =>
   new StickyItem(item, id);
@@ -118,8 +126,8 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
     this.x2 = item.x2;
     this.y2 = item.y2;
     this.content = item.content;
-    this.backgroundColor = item.backgroundColor;
-    this.color = item.color;
+    this.backgroundColor = item.backgroundColor ?? DEFAULT_BACKGROUND_COLOR;
+    this.color = item.color ?? DEFAULT_TEXT_COLOR;
     this.fontSize = item.fontSize;
   }
 
@@ -168,8 +176,8 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
     this.x2 = item.x2;
     this.y2 = item.y2;
     this.content = item.content;
-    this.backgroundColor = item.backgroundColor;
-    this.color = item.color;
+    this.backgroundColor = item.backgroundColor ?? DEFAULT_BACKGROUND_COLOR;
+    this.color = item.color ?? DEFAULT_TEXT_COLOR;
     this.fontSize = item.fontSize;
   }
 
@@ -391,6 +399,15 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
       { x: this.x1, y: this.y1, name: "point-1" },
       { x: this.x2, y: this.y2, name: "point-2" },
     ];
+  }
+
+  /**
+   * Not while its editor is open, even when it has lost the focus (after a
+   * click on the item's edge or handles): Backspace is then meant for the
+   * text, not for the whole item.
+   */
+  public override isRemovableWithBackspace(): boolean {
+    return !this.editing;
   }
 
   /**

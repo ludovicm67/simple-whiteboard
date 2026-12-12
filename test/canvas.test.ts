@@ -1,6 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fillOptions, MAX_FILL_LINES } from "../src/lib/canvas.ts";
+import type { Drawable } from "roughjs/bin/core";
+import {
+  drawRough,
+  fillOptions,
+  MAX_FILL_LINES,
+  themeColor,
+} from "../src/lib/canvas.ts";
+import type { DrawingContext } from "../src/lib/types.ts";
+
+/** A drawing context that keeps what Rough.js is asked to draw. */
+const recordingContext = (color?: (color: string) => string) => {
+  const drawn: Drawable[] = [];
+  const context = {
+    color,
+    roughCanvas: { draw: (drawable: Drawable) => drawn.push(drawable) },
+  } as unknown as DrawingContext;
+  return { context, drawn };
+};
+
+const drawable = (options: Record<string, unknown>) =>
+  ({ shape: "line", sets: [], options } as unknown as Drawable);
 
 test("fill options start from the defaults, then the item's own", () => {
   assert.deepEqual(fillOptions({}, 100, 50), { hachureGap: 6, fillWeight: 1 });
@@ -42,4 +62,48 @@ test("fill styles whose cost grows with the area are drawn as hachure", () => {
     assert.equal(fillOptions({ fillStyle: style }, 10, 10).fillStyle, style);
   }
   assert.equal("fillStyle" in fillOptions({}, 10, 10), false);
+});
+
+test("options that would make Rough.js throw or stall are not drawn", () => {
+  for (const color of [undefined, (c: string) => c]) {
+    const { context, drawn } = recordingContext(color);
+    drawRough(
+      context,
+      drawable({
+        stroke: "#000000",
+        strokeLineDash: "x",
+        fillLineDash: [0.01, 0.01],
+        fixedDecimalPlaceDigits: 101,
+      })
+    );
+    const { options } = drawn[0];
+    assert.equal(options.stroke, "#000000");
+    assert.equal(options.strokeLineDash, undefined);
+    assert.equal(options.fillLineDash, undefined);
+    assert.equal(options.fixedDecimalPlaceDigits, undefined);
+  }
+});
+
+test("reasonable dash patterns and precision are drawn", () => {
+  const { context, drawn } = recordingContext();
+  const options = {
+    strokeLineDash: [8, 4],
+    fillLineDash: [2, 2],
+    fixedDecimalPlaceDigits: 2,
+  };
+  drawRough(context, drawable(options));
+  assert.deepEqual(
+    {
+      strokeLineDash: drawn[0].options.strokeLineDash,
+      fillLineDash: drawn[0].options.fillLineDash,
+      fixedDecimalPlaceDigits: drawn[0].options.fixedDecimalPlaceDigits,
+    },
+    options
+  );
+});
+
+test("a missing colour is drawn as it is in the dark theme", () => {
+  const { context } = recordingContext(() => "#ffffff");
+  assert.equal(themeColor(context, undefined as unknown as string), undefined);
+  assert.equal(themeColor(context, "#000000"), "#ffffff");
 });

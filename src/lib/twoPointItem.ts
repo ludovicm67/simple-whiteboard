@@ -23,6 +23,7 @@ import {
   number,
   object,
   roughOptions,
+  roughOptionsOf,
   type Validator,
 } from "./validate";
 
@@ -96,7 +97,7 @@ export abstract class TwoPointItem<
     this.y1 = item.y1;
     this.x2 = item.x2;
     this.y2 = item.y2;
-    this.options = item.options;
+    this.options = roughOptionsOf(item.options);
   }
 
   /**
@@ -135,7 +136,7 @@ export abstract class TwoPointItem<
     this.y1 = item.y1 ?? this.y1;
     this.x2 = item.x2 ?? this.x2;
     this.y2 = item.y2 ?? this.y2;
-    this.options = item.options ?? this.options;
+    this.options = item.options ? roughOptionsOf(item.options) : this.options;
   }
 
   /**
@@ -148,7 +149,7 @@ export abstract class TwoPointItem<
     this.y1 = item.y1;
     this.x2 = item.x2;
     this.y2 = item.y2;
-    this.options = item.options;
+    this.options = roughOptionsOf(item.options);
   }
 
   public override draw(context: DrawingContext): void {

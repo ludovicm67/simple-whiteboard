@@ -107,7 +107,9 @@ export const object =
     }
     if (rest) {
       for (const [key, field] of Object.entries(record)) {
-        if (!(key in fields)) {
+        // Own keys only: `in` would also find `toString`, `constructor`, …
+        // on the prototype, and let them through unchecked.
+        if (!Object.hasOwn(fields, key)) {
           const error = rest(field, `${path}.${key}`);
           if (error) {
             return error;
@@ -138,6 +140,14 @@ export const pick = <T extends object>(
 
 /** A point in world coordinates. */
 export const point: Validator = object({ x: coordinate, y: coordinate });
+
+/**
+ * A copy of a list of points with only their coordinates: a point may carry
+ * any other key (validators let them through), kept by reference otherwise.
+ */
+export const pointsOf = (
+  path: readonly { x: number; y: number }[]
+): { x: number; y: number }[] => path.map(({ x, y }) => ({ x, y }));
 
 /**
  * Any value that may sit in a set of drawing options: a short string, a
@@ -185,9 +195,45 @@ export const roughOptions: Validator = object(
     stroke: optional(string()),
     fill: optional(string()),
     fillStyle: optional(string()),
+    seed: optional(number(0, 2 ** 31)),
+    disableMultiStroke: optional(boolean),
+    disableMultiStrokeFill: optional(boolean),
+    preserveVertices: optional(boolean),
   },
   optionValue
 );
+
+/**
+ * The Rough.js options a shape keeps: the ones checked above. Any other one
+ * (accepted, so that no item is refused) is dropped: a tiny line dash takes
+ * WebKit seconds to draw, and some values make Rough.js throw mid-drawing.
+ */
+export const ROUGH_OPTION_KEYS = [
+  "strokeWidth",
+  "roughness",
+  "bowing",
+  "hachureGap",
+  "fillWeight",
+  "hachureAngle",
+  "curveStepCount",
+  "curveFitting",
+  "maxRandomnessOffset",
+  "simplification",
+  "dashOffset",
+  "dashGap",
+  "zigzagOffset",
+  "stroke",
+  "fill",
+  "fillStyle",
+  "seed",
+  "disableMultiStroke",
+  "disableMultiStrokeFill",
+  "preserveVertices",
+] as const;
+
+/** A copy of a shape's Rough.js options, with only the kept ones. */
+export const roughOptionsOf = <T extends object>(options: T): T =>
+  pick(options, ROUGH_OPTION_KEYS as readonly string[] as (keyof T)[]);
 
 /**
  * Check a value against a validator.

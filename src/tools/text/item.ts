@@ -66,6 +66,15 @@ const TEXT_OPTION_KEYS: (keyof TextOptions)[] = [
 ];
 
 /**
+ * The options the item keeps: only the known ones (see `pick`), with the
+ * tool's defaults for the optional ones its data may lack.
+ */
+const textOptions = (options: TextOptions): TextOptions => ({
+  ...{ fontFamily: "sans-serif", color: "#000000" },
+  ...pick(options, TEXT_OPTION_KEYS),
+});
+
+/**
  * Type for text options.
  */
 export type TextOptions = {
@@ -113,7 +122,7 @@ export class TextItem extends WhiteboardItem<TextItemType> {
     this.x = item.x;
     this.y = item.y;
     this.content = item.content;
-    this.options = pick(item.options, TEXT_OPTION_KEYS);
+    this.options = textOptions(item.options);
   }
 
   /**
@@ -160,7 +169,7 @@ export class TextItem extends WhiteboardItem<TextItemType> {
     this.y = item.y ?? this.y;
     this.content = item.content ?? this.content;
     this.options = item.options
-      ? pick(item.options, TEXT_OPTION_KEYS)
+      ? textOptions(item.options)
       : this.options;
   }
 
@@ -175,7 +184,7 @@ export class TextItem extends WhiteboardItem<TextItemType> {
     this.x = item.x;
     this.y = item.y;
     this.content = item.content;
-    this.options = pick(item.options, TEXT_OPTION_KEYS);
+    this.options = textOptions(item.options);
   }
 
   /**
@@ -461,6 +470,15 @@ export class TextItem extends WhiteboardItem<TextItemType> {
       x: this.x + dx,
       y: this.y + dy,
     };
+  }
+
+  /**
+   * Not while its editor is open, even when it has lost the focus (after a
+   * click on the item's edge or handles): Backspace is then meant for the
+   * text, not for the whole item.
+   */
+  public override isRemovableWithBackspace(): boolean {
+    return !this.editing;
   }
 
   /**

@@ -190,7 +190,11 @@ export class SimpleWhiteboard extends LitElement {
   });
 
   // The right-click menu. See `controllers/contextMenu.ts`.
-  private readonly contextMenu = new ContextMenuController(this);
+  private readonly contextMenu = new ContextMenuController(this, {
+    selectAll: () => this.keyboard.selectAll(),
+    duplicateSelection: () => this.keyboard.duplicateSelection(),
+    removeItems: (items) => this.keyboard.removeItems(items),
+  });
 
   // Which theme is in use, for the canvas. See `controllers/theme.ts`.
   private readonly themeState = new ThemeController(this);
@@ -440,12 +444,13 @@ export class SimpleWhiteboard extends LitElement {
   // otherwise delegate to the input controller.
 
   /**
-   * Capture the mouse for the whole gesture, so its `mousemove`/`mouseup` keep
-   * reaching the canvas when the pointer is released over the toolbar, the
-   * options panel or outside the board, instead of leaving a drag stuck.
+   * Capture the mouse (or stylus, which also sends mouse events) for the whole
+   * gesture, so its `mousemove`/`mouseup` keep reaching the canvas when the
+   * pointer is released over the toolbar, the options panel or outside the
+   * board, instead of leaving a drag stuck.
    */
   handlePointerDown(e: PointerEvent) {
-    if (e.pointerType === "mouse") {
+    if (e.pointerType === "mouse" || e.pointerType === "pen") {
       (e.currentTarget as Element).setPointerCapture(e.pointerId);
     }
   }
@@ -674,7 +679,7 @@ export class SimpleWhiteboard extends LitElement {
 
   render() {
     return html`
-      <div class="root" style="cursor: ${this.cursor}">
+      <div class="root" lang=${this.locale} style="cursor: ${this.cursor}">
         ${this.renderMenu()}
 
         <slot name="tools"></slot>

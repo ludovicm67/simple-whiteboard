@@ -2,7 +2,12 @@ import { html, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { WhiteboardTool } from "../../lib/tool";
 import { getIconSvg } from "../../lib/icons";
-import { StickyItem, STICKY_DATA } from "./item";
+import {
+  StickyItem,
+  STICKY_DATA,
+  DEFAULT_BACKGROUND_COLOR,
+  DEFAULT_TEXT_COLOR,
+} from "./item";
 
 import "../../components/colorSelect";
 import { validate } from "../../lib/validate";
@@ -28,8 +33,8 @@ export class StickyTool extends WhiteboardTool<StickyItem> {
   private lastSelectedItemId: string | null = null;
 
   private currentOptions: StickyToolOptions = {
-    backgroundColor: NOTE_COLORS[0],
-    color: "#1f2933",
+    backgroundColor: DEFAULT_BACKGROUND_COLOR,
+    color: DEFAULT_TEXT_COLOR,
     fontSize: 16,
   };
 

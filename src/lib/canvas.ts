@@ -119,7 +119,8 @@ export const drawInWorld = (
  * theme counterpart while the board is dark.
  */
 export const themeColor = (context: DrawingContext, color: string): string =>
-  context.color ? context.color(color) : color;
+  // A custom item may not have a colour at all: drawn as it is.
+  context.color && typeof color === "string" ? context.color(color) : color;
 
 /**
  * Draw a Rough.js drawable in the board's theme. The drawable (often cached by
@@ -127,19 +128,56 @@ export const themeColor = (context: DrawingContext, color: string): string =>
  */
 export const drawRough = (context: DrawingContext, drawable: Drawable): void => {
   const { color, roughCanvas } = context;
+  const options = safeDrawOptions(drawable.options);
   if (!color) {
-    roughCanvas.draw(drawable);
+    roughCanvas.draw({ ...drawable, options });
     return;
   }
-  const { stroke, fill } = drawable.options;
+  const { stroke, fill } = options;
   roughCanvas.draw({
     ...drawable,
     options: {
-      ...drawable.options,
+      ...options,
       stroke: stroke && color(stroke),
       fill: fill && color(fill),
     },
   });
+};
+
+/**
+ * A dash pattern Rough.js can draw quickly, or nothing. Rough.js passes it to
+ * `setLineDash`, which throws on anything but numbers, and a pattern of tiny
+ * dashes takes some browsers seconds to draw along a long line.
+ */
+const safeLineDash = (dash: unknown): number[] | undefined => {
+  if (!Array.isArray(dash) || dash.length > 16) {
+    return undefined;
+  }
+  const valid = dash.every(
+    (value) => typeof value === "number" && Number.isFinite(value) && value >= 0
+  );
+  const length = valid
+    ? dash.reduce((sum: number, value) => sum + value, 0)
+    : 0;
+  return length >= 1 ? dash : undefined;
+};
+
+/**
+ * The options of a drawable without the ones that make Rough.js throw half-way
+ * through drawing it, which would leave the canvas state saved but never
+ * restored (skewing everything drawn after it) or stall the page.
+ */
+const safeDrawOptions = (options: Drawable["options"]): Drawable["options"] => {
+  const { fixedDecimalPlaceDigits: digits } = options;
+  return {
+    ...options,
+    strokeLineDash: safeLineDash(options.strokeLineDash),
+    fillLineDash: safeLineDash(options.fillLineDash),
+    fixedDecimalPlaceDigits:
+      Number.isInteger(digits) && digits! >= 0 && digits! <= 100
+        ? digits
+        : undefined,
+  };
 };
 
 /**

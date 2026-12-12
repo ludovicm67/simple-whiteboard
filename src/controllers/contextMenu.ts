@@ -7,8 +7,19 @@ import { groupBox } from "../lib/group";
 import { boxContains } from "../lib/hitTest";
 import { isApple } from "../lib/dom";
 import { BOX_PADDING } from "../lib/canvas";
+import type { WhiteboardItem, WhiteboardItemType } from "../lib/item";
 import type { Point } from "../lib/types";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
+
+/**
+ * What the board gives the menu: the actions it shares with the keyboard
+ * shortcuts, which announce what they did to assistive technology.
+ */
+export interface ContextMenuBridge {
+  selectAll(): void;
+  duplicateSelection(): void;
+  removeItems(items: WhiteboardItem<WhiteboardItemType>[]): void;
+}
 
 /** A keyboard shortcut, shown next to a menu entry. */
 interface Shortcut {
@@ -88,7 +99,10 @@ export class ContextMenuController implements ReactiveController {
 
   private readonly onWindowBlur = () => this.close(false);
 
-  constructor(private readonly board: SimpleWhiteboard) {
+  constructor(
+    private readonly board: SimpleWhiteboard,
+    private readonly bridge: ContextMenuBridge
+  ) {
     board.addController(this);
   }
 
@@ -262,10 +276,7 @@ export class ContextMenuController implements ReactiveController {
           icon: "SquareDashedMousePointer",
           shortcut: { key: "A", mod: true },
           disabled: board.getItems().length === 0,
-          run: () => {
-            board.setSelectedItemIds(board.getItems().map((i) => i.getId()));
-            board.draw();
-          },
+          run: () => this.bridge.selectAll(),
         },
       ];
     }
@@ -321,7 +332,7 @@ export class ContextMenuController implements ReactiveController {
         label: i18n.t("context-menu-duplicate"),
         icon: "CopyPlus",
         shortcut: { key: "D", mod: true },
-        run: () => board.duplicateSelection(),
+        run: () => this.bridge.duplicateSelection(),
       },
       ...(selected.every((item) => item.canRotate())
         ? [
@@ -366,7 +377,7 @@ export class ContextMenuController implements ReactiveController {
         icon: "Trash2",
         shortcut: { key: isApple() ? "⌫" : "Del" },
         danger: true,
-        run: () => board.removeItemsByIds(ids, true),
+        run: () => this.bridge.removeItems(selected),
       },
     ];
   }
@@ -386,7 +397,10 @@ export class ContextMenuController implements ReactiveController {
       : [];
   }
 
-  /** Arrow keys, Home and End move between the entries; Escape closes. */
+  /**
+   * Arrow keys, Home and End move between the entries; Escape and Tab close.
+   * No key reaches the board's shortcuts.
+   */
   private handleKeyDown(e: KeyboardEvent): void {
     const buttons = this.entryButtons();
     const current = buttons.indexOf(
@@ -420,6 +434,9 @@ export class ContextMenuController implements ReactiveController {
         this.close();
         return;
       default:
+        // Any other key stays in the menu too: Delete or Ctrl+D would act on
+        // the selection behind it. Enter and Space still press the entry.
+        e.stopPropagation();
         return;
     }
     e.preventDefault();

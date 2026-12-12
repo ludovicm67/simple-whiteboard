@@ -142,6 +142,30 @@ test("the text editor does not pull the focus back once left", async ({
   await expect(editor).not.toBeFocused();
 });
 
+test("Delete leaves a text or note alone while its editor is open", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    app.importItems([
+      { id: "t", type: "text", data: { x: -100, y: -20, content: "Hello", options: { fontSize: 20 } } },
+      { id: "s", type: "sticky", data: { x1: 100, y1: -60, x2: 220, y2: 60, content: "Note", fontSize: 16 } },
+    ]);
+  });
+  for (const id of ["t", "s"]) {
+    // The editor stays open when the focus moves back to the board.
+    await page.evaluate((id) => {
+      const app = document.getElementById("app") as any;
+      app.editItem(id);
+      app.getCanvasElement().focus();
+    }, id);
+    // Backspace takes the same path, but WebKit goes back in history on one
+    // that nothing prevents.
+    await page.keyboard.press("Delete");
+    expect(await itemCount(page)).toBe(2);
+  }
+});
+
 test("the Delete button in the options panel removes the item", async ({ page }) => {
   await drawShape(page, "rect", -60, -40, 40, 40);
   await setTool(page, "pointer");
@@ -415,6 +439,31 @@ test("an item that fails to draw does not stop the others", async ({
 
   expect(drawn).toBeGreaterThan(0);
   expect(errors).toEqual([]);
+});
+
+test("a stylus is captured for the whole gesture, like a mouse", async ({
+  page,
+}) => {
+  const captured = await page.evaluate(() => {
+    const canvas = (document.getElementById("app") as any).getCanvasElement();
+    const ids: number[] = [];
+    canvas.setPointerCapture = (id: number) => ids.push(id);
+    for (const [pointerId, pointerType] of [
+      [2, "pen"],
+      [3, "touch"],
+    ] as const) {
+      canvas.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          pointerId,
+          pointerType,
+          bubbles: true,
+          composed: true,
+        })
+      );
+    }
+    return ids;
+  });
+  expect(captured).toEqual([2]);
 });
 
 test("a cancelled touch ends the gesture", async ({ page, browserName }) => {
