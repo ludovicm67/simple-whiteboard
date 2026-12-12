@@ -15,7 +15,7 @@
     <a class="skip-link" href="#main">Skip to content</a>
     <main id="main">
       <h1 class="visually-hidden">Simple Whiteboard — live demo</h1>
-      <simple-whiteboard id="app" locale="en" debug>
+      <simple-whiteboard id="app" locale="en">
         <simple-whiteboard--tool-defaults
           slot="tools"
         ></simple-whiteboard--tool-defaults>
@@ -39,6 +39,10 @@
     <script>
       const id = Math.random().toString(36).substr(2, 9);
       const app = document.getElementById("app");
+      // Debug mode logs on every pointer move: keep it opt-in (`?debug`).
+      if (new URLSearchParams(location.search).has("debug")) {
+        app.setAttribute("debug", "");
+      }
       (async () => {
         // Listen for ready event
         app.addEventListener("ready", (e) => {

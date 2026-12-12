@@ -47,12 +47,13 @@ export class MoveTool extends WhiteboardTool<MoveItem> {
 
     const whiteboard = this.getSimpleWhiteboardInstance();
     whiteboard.setCursor("grabbing");
-    const { x: offsetX, y: offsetY } = whiteboard
-      .getCoordsContext()
-      .getOffset();
-    whiteboard
-      .getCoordsContext()
-      .setOffset(offsetX + x - this.originX, offsetY + y - this.originY);
+    // Pan the view itself, like middle-click and wheel panning do. The offset
+    // is only the canvas centre: it is recomputed on resize, so a pan stored
+    // there would be lost (and the view would jump) as soon as the window
+    // changed size.
+    const coords = whiteboard.getCoordsContext();
+    const { x: panX, y: panY } = coords.getCoords();
+    coords.setCoords(panX + x - this.originX, panY + y - this.originY);
 
     this.originX = x;
     this.originY = y;

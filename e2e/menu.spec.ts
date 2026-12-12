@@ -50,8 +50,30 @@ test.describe("menu & i18n (app.html)", () => {
     await expect(menu.locator(".menu-item", { hasText: "Language" })).toHaveCount(1);
   });
 
+  test("removing the board keeps the host's own i18n listeners", async ({
+    page,
+  }) => {
+    const calls = await page.evaluate(async () => {
+      const app = document.getElementById("app") as any;
+      const i18n = app.getI18nContext().getInstance();
+      let calls = 0;
+      i18n.on("languageChanged", () => calls++);
+      app.remove();
+      await i18n.changeLanguage("fr");
+      return calls;
+    });
+    expect(calls).toBe(1);
+  });
+
+  test("debug mode is off by default", async ({ page }) => {
+    await expect(
+      page.locator("simple-whiteboard").locator(".footer-tools pre")
+    ).toHaveCount(0);
+  });
+
   test("debug mode shows the pointer-coordinate readout", async ({ page }) => {
-    // app.html sets the `debug` attribute.
+    // app.html turns on the `debug` attribute when the URL has `?debug`.
+    await openApp(page, "/app.html?debug");
     await expect(
       page.locator("simple-whiteboard").locator(".footer-tools pre")
     ).toBeVisible();

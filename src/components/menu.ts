@@ -200,6 +200,8 @@ export class SimpleWhiteboardMenu extends LitElement {
     }
   };
 
+  private readonly onLanguageChanged = () => this.requestUpdate();
+
   // Close the menu when pressing Escape.
   private readonly onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Escape") {
@@ -222,9 +224,7 @@ export class SimpleWhiteboardMenu extends LitElement {
 
     const i18nContext = this.instance.getI18nContext();
     const i18n = i18nContext.getInstance();
-    i18n.on("languageChanged", (_lang: string) => {
-      this.requestUpdate();
-    });
+    i18n.on("languageChanged", this.onLanguageChanged);
 
     document.addEventListener("pointerdown", this.onDocumentPointerDown);
     document.addEventListener("keydown", this.onKeyDown);
@@ -236,7 +236,8 @@ export class SimpleWhiteboardMenu extends LitElement {
     if (this.instance) {
       const i18nContext = this.instance.getI18nContext();
       const i18n = i18nContext.getInstance();
-      i18n.off("languageChanged");
+      // Only remove our own listener: the instance is shared with the board.
+      i18n.off("languageChanged", this.onLanguageChanged);
     }
     document.removeEventListener("pointerdown", this.onDocumentPointerDown);
     document.removeEventListener("keydown", this.onKeyDown);
