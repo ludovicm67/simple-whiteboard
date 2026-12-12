@@ -9,11 +9,12 @@ Fix several interaction bugs:
   own shortcuts, and several boards on one page stay independent. Starting an
   area export moves focus to the canvas, so Escape still cancels it.
 - Deleting the selected item with Backspace no longer navigates back in Safari.
-- Releasing the mouse over the toolbar, the options panel or outside the board
-  now ends the drag instead of leaving it stuck.
+- Releasing the mouse or a stylus over the toolbar, the options panel or
+  outside the board now ends the drag instead of leaving it stuck.
 - Panning with the move tool is no longer lost when the window is resized.
 - An item that fails to draw no longer stops the rest of the board from being
   drawn (or exported); its error is logged once.
-- A snapshot that fails to restore no longer stops undo history from recording.
+- An undo or redo that fails part-way no longer stops the history from
+  recording.
 - Removing a whiteboard no longer removes other `languageChanged` listeners from
   a shared i18next instance.

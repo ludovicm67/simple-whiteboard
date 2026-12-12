@@ -1,5 +1,5 @@
 ---
-"@ludovicm67/simple-whiteboard": patch
+"@ludovicm67/simple-whiteboard": minor
 ---
 
 Refresh the look of the whiteboard's panels:

@@ -123,27 +123,28 @@ paste, duplicate, turn, arrange or delete it; right-click the empty board to
 paste or select everything. From the keyboard, the context menu key or `Shift`+`F10`
 opens it. Double-clicking a text or a sticky note edits it.
 
-| Shortcut                                  | Action                         |
-| ----------------------------------------- | ------------------------------ |
-| `Ctrl`/`Cmd`+`C`, `X`, `V`                | Copy, cut, paste               |
-| `Ctrl`/`Cmd`+`D`                          | Duplicate                      |
-| `Ctrl`/`Cmd`+`]`, `Ctrl`/`Cmd`+`[`        | Bring forward, send backward   |
-| `Ctrl`/`Cmd`+`Shift`+`]`, `[`             | Bring to front, send to back   |
-| `Ctrl`/`Cmd`+`A`                          | Select everything              |
-| `Backspace`/`Delete`                      | Delete the selection           |
-| `Enter`, `Shift`+`Enter`                  | Select the next, previous item |
-| Arrow keys (`Shift` for bigger steps)     | Move the selection, or pan     |
-| `Escape`                                  | Deselect                       |
-| `Shift`+`F10`, context menu key           | Open the context menu          |
-| `Ctrl`/`Cmd`+wheel                        | Zoom around the pointer        |
+| Shortcut                                  | Action                                               |
+| ----------------------------------------- | ---------------------------------------------------- |
+| `Ctrl`/`Cmd`+`C`, `X`, `V`                | Copy, cut, paste                                     |
+| `Ctrl`/`Cmd`+`D`                          | Duplicate                                            |
+| `Ctrl`/`Cmd`+`]`, `Ctrl`/`Cmd`+`[`        | Bring forward, send backward                         |
+| `Ctrl`/`Cmd`+`Shift`+`]`, `[`             | Bring to front, send to back                         |
+| `Ctrl`/`Cmd`+`A`                          | Select everything                                    |
+| `Backspace`/`Delete`                      | Delete the selection                                 |
+| `Enter` or `Space` (`Shift` for previous) | Select the next, previous item                       |
+| Arrow keys (`Shift` for bigger steps)     | Move the selection, or pan                           |
+| `Escape`                                  | Deselect, stop editing a text, cancel an area export |
+| `Shift`+`F10`, context menu key           | Open the context menu                                |
+| `Ctrl`/`Cmd`+wheel                        | Zoom around the pointer                              |
 
 Copied items go to the system clipboard too, so they can be pasted into
 another board, in the same page or another tab. Pasting a picture copied
 elsewhere adds it to the board, and pasting text adds a text. Text fields keep
 their own copy and paste. The context menu's Paste reads the system clipboard
-too; the browser may ask for permission first. In a page served over plain
-HTTP, browsers block the system clipboard, so items can only be pasted on the
-same page.
+too; the browser may ask for permission first. That menu entry is the only
+part that needs a secure context (HTTPS or `localhost`): in a page served over
+plain HTTP it pastes what was copied on the page, while copying, cutting and
+`Ctrl`/`Cmd`+`V` still go through the system clipboard.
 
 ### Undo / redo
 
@@ -165,6 +166,15 @@ Undo is per user: it only reverts the changes made on this board, item by
 item, never the ones applied from peers (with `sendEvent = false`, `importItem`,
 `updateItem` or `clear()`). `importItems()` starts a fresh history; pass
 `{ resetHistory: false }` when syncing with peers to keep it.
+
+### Items from elsewhere
+
+Items imported or received from a peer are checked before use: one whose data
+does not fit its tool (a coordinate that is not a number, a shape beyond
+±1,000,000 units, …) is skipped with a console error. Pictures are only loaded
+from image `data:` URLs and `blob:` URLs, which is what the picture tool
+stores; any other `src` is shown as a placeholder, so a shared board cannot
+make its viewers' browsers fetch other addresses.
 
 ### Theming
 

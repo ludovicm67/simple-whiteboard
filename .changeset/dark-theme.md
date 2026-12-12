@@ -11,8 +11,7 @@ Add a dark theme, and make the panels a little glassier.
   their hue (black ink turns light grey). Pictures and sticky notes are shown
   as they are. The items keep their own colours: exports, including "current
   view", stay light, and each viewer of a shared board sees their own theme.
-- The panels are slightly more transparent and blur more of the board behind
-  them, with a light top edge.
+- The panels blur more of the board behind them, with a light top edge.
 - New tokens: `--sw-text-disabled`, `--sw-danger-contrast`, `--sw-tooltip`,
   `--sw-tooltip-text`, `--sw-swatch-outline`, `--sw-checker`, `--sw-dots`,
   `--sw-backdrop`, `--sw-glass` and `--sw-highlight`.

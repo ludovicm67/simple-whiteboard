@@ -17,4 +17,4 @@ A cleaner selection, with handles on every side.
   handle on each end, instead of a mostly empty box.
 - For custom items: `resizesAsBox()`, `resizeToBox(box)`,
   `keepsAspectRatio()` and `getSelectionPath()` opt into the same behaviour.
-  Items that don't keep their own handles.
+  Items that don't opt in keep their own handles.

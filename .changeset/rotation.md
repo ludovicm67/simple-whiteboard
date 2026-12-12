@@ -11,7 +11,8 @@ Turn items, alone or together.
 - Rectangles, circles, freehand strokes, texts, sticky notes and pictures keep
   their angle, in degrees clockwise, as `rotation` in their data (left out
   when they are not turned, so existing boards are unchanged). Lines and
-  arrows turn by moving their ends.
+  arrows turn by moving their ends, so a line or an arrow with a `rotation`
+  of its own is refused.
 - Turned items are drawn, hovered, picked, erased, selected with the
   rectangle and exported by their turned shape. Their selection box turns
   with them, and resizing them keeps the opposite side in place. The text and

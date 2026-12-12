@@ -10,9 +10,12 @@ Fix pictures:
   them, and return a promise.
 - A picture that cannot be loaded is shown as a placeholder (so it can still be
   selected and deleted) and is requested once, instead of on every frame.
-- Picture sources are limited to images: anything else, such as
-  `javascript:` or `data:text/html`, is never loaded (see the picture sources
-  entry for which URLs are accepted).
+- Pictures only load image `data:` URLs and `blob:` URLs, which is what the
+  picture tool itself stores. Anything else is shown as a placeholder instead:
+  a remote `https:` picture (which 0.7.1 loaded), a relative URL,
+  `javascript:` or `data:text/html`. Otherwise any shared item could make
+  every viewer's browser send requests to a server of its choosing, leaking
+  who views the board, or reach the host site with the viewer's cookies.
 - Inserting a picture adds it in one undo step, once the file has been decoded:
   cancelling, or picking a file that is not an image, no longer leaves an empty
   item behind. Pictures are centred in the visible part of the board whatever

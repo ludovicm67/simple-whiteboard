@@ -30,4 +30,3 @@ Also:
   skipped instead of breaking the board, importing an id that already exists
   replaces that item instead of duplicating it, and replaced items are cleaned
   up (removing their text editor, for instance).
-- A remote `addItem(item, false)` is no longer recorded as a local undo step.

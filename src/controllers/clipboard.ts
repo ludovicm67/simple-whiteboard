@@ -493,8 +493,9 @@ export class ClipboardController implements ReactiveController {
   }
 
   /**
-   * Put the page's clipboard in the system clipboard too. The browser only
-   * allows it in a secure context, during a user action.
+   * Put the page's clipboard in the system clipboard too, through the
+   * Clipboard API: used when the copy command did not, and only allowed in a
+   * secure context, during a user action.
    */
   private writeSystem(): void {
     const entry = clipboard;
