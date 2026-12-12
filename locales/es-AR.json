@@ -57,7 +57,7 @@
   "whiteboard-cut": "Cortado",
   "whiteboard-duplicated": "Duplicado",
   "whiteboard-empty": "La pizarra está vacía",
-  "whiteboard-hint": "Pulsa Intro para recorrer los elementos, las flechas para mover el elemento seleccionado o la pizarra, Retroceso para eliminarlo y Escape para deseleccionar.",
+  "whiteboard-hint": "Pulsa Intro para recorrer los elementos, {{selectAll}} para seleccionarlos todos, las flechas para mover la selección o la pizarra, Retroceso para eliminarla, Escape para deseleccionar y Mayús+F10 para más acciones.",
   "whiteboard-label": "Área de dibujo de la pizarra",
   "whiteboard-pasted": "Pegado",
   "whiteboard-removed": "{{name}} eliminado",

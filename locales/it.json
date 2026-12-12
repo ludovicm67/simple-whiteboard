@@ -57,7 +57,7 @@
   "whiteboard-cut": "Tagliato",
   "whiteboard-duplicated": "Duplicato",
   "whiteboard-empty": "La lavagna è vuota",
-  "whiteboard-hint": "Premi Invio per scorrere gli elementi, le frecce per spostare l'elemento selezionato o la lavagna, Backspace per eliminarlo, Esc per deselezionare.",
+  "whiteboard-hint": "Premi Invio per scorrere gli elementi, {{selectAll}} per selezionarli tutti, le frecce per spostare la selezione o la lavagna, Backspace per eliminarla, Esc per deselezionare, Maiusc+F10 per altre azioni.",
   "whiteboard-label": "Area di disegno della lavagna",
   "whiteboard-pasted": "Incollato",
   "whiteboard-removed": "{{name}} eliminato",

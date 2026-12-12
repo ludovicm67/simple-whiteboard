@@ -33,6 +33,7 @@ import { groupBox } from "./lib/group";
 import { ClipboardController } from "./controllers/clipboard";
 import { ContextMenuController } from "./controllers/contextMenu";
 import { HIT_TOLERANCE } from "./lib/canvas";
+import { isApple } from "./lib/dom";
 import { styles } from "./styles";
 
 import "./components/menu";
@@ -696,7 +697,9 @@ export class SimpleWhiteboard extends LitElement {
         ></canvas>
 
         <p id="whiteboard-hint" class="visually-hidden">
-          ${this.i18nContext.t("whiteboard-hint")}
+          ${this.i18nContext.t("whiteboard-hint", {
+            selectAll: isApple() ? "Cmd+A" : "Ctrl+A",
+          })}
         </p>
         <p class="visually-hidden" role="status" aria-live="polite">
           ${this.keyboard.status}

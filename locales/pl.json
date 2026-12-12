@@ -57,7 +57,7 @@
   "whiteboard-cut": "Wycięto",
   "whiteboard-duplicated": "Zduplikowano",
   "whiteboard-empty": "Tablica jest pusta",
-  "whiteboard-hint": "Naciśnij Enter, aby przechodzić między elementami, strzałki, aby przesunąć wybrany element lub tablicę, Backspace, aby go usunąć, Escape, aby anulować zaznaczenie.",
+  "whiteboard-hint": "Naciśnij Enter, aby przechodzić między elementami, {{selectAll}}, aby zaznaczyć wszystkie, strzałki, aby przesunąć zaznaczenie lub tablicę, Backspace, aby je usunąć, Escape, aby anulować zaznaczenie, Shift+F10, aby wyświetlić więcej działań.",
   "whiteboard-label": "Obszar rysowania tablicy",
   "whiteboard-pasted": "Wklejono",
   "whiteboard-removed": "{{name}} usunięto",

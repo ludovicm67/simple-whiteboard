@@ -57,7 +57,7 @@
   "whiteboard-cut": "Kesildi",
   "whiteboard-duplicated": "Çoğaltıldı",
   "whiteboard-empty": "Tahta boş",
-  "whiteboard-hint": "Ögeler arasında geçmek için Enter, seçili ögeyi veya tahtayı taşımak için ok tuşlarına, silmek için Geri Al tuşuna, seçimi kaldırmak için Escape tuşuna basın.",
+  "whiteboard-hint": "Ögeler arasında geçmek için Enter'a, tümünü seçmek için {{selectAll}} tuşlarına, seçimi veya tahtayı taşımak için ok tuşlarına, silmek için Geri tuşuna, seçimi kaldırmak için Escape tuşuna, daha fazla işlem için Shift+F10 tuşlarına basın.",
   "whiteboard-label": "Beyaz tahta çizim alanı",
   "whiteboard-pasted": "Yapıştırıldı",
   "whiteboard-removed": "{{name}} silindi",

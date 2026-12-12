@@ -57,7 +57,7 @@
   "whiteboard-cut": "Ausgeschnitten",
   "whiteboard-duplicated": "Dupliziert",
   "whiteboard-empty": "Die Tafel ist leer",
-  "whiteboard-hint": "Drücken Sie die Eingabetaste, um die Elemente zu durchlaufen, die Pfeiltasten, um das ausgewählte Element oder die Tafel zu verschieben, die Rücktaste zum Löschen und Escape zum Aufheben der Auswahl.",
+  "whiteboard-hint": "Drücken Sie die Eingabetaste, um die Elemente zu durchlaufen, {{selectAll}}, um alle auszuwählen, die Pfeiltasten, um die Auswahl oder die Tafel zu verschieben, die Rücktaste zum Löschen, Escape zum Aufheben der Auswahl und Umschalt+F10 für weitere Aktionen.",
   "whiteboard-label": "Zeichenfläche des Whiteboards",
   "whiteboard-pasted": "Eingefügt",
   "whiteboard-removed": "{{name}} gelöscht",

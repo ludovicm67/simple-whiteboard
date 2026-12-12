@@ -5,6 +5,7 @@ import { getIconSvg } from "../lib/icons";
 import { arrangeOrder, type Placement } from "../lib/arrange";
 import { groupBox } from "../lib/group";
 import { boxContains } from "../lib/hitTest";
+import { isApple } from "../lib/dom";
 import { BOX_PADDING } from "../lib/canvas";
 import type { Point } from "../lib/types";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
@@ -33,10 +34,6 @@ type Entry = {
 
 /** The menu's distance from the edges of the board, in pixels. */
 const EDGE_MARGIN = 8;
-
-const isApple = (): boolean =>
-  typeof navigator !== "undefined" &&
-  /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
 
 /** A shortcut as shown to the user: "⇧⌘]" on Apple devices, "Ctrl+Shift+]". */
 export const formatShortcut = (shortcut: Shortcut, apple: boolean): string => {

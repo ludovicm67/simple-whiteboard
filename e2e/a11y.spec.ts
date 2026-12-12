@@ -261,4 +261,19 @@ test.describe("accessibility", () => {
       true
     );
   });
+  test("the board's hint names the keyboard shortcuts", async ({ page }) => {
+    await openApp(page);
+    const hint = await page.evaluate(() => {
+      const root = (document.getElementById("app") as HTMLElement).shadowRoot!;
+      const canvas = root.querySelector("canvas")!;
+      const id = canvas.getAttribute("aria-describedby")!;
+      return root.getElementById(id)!.textContent!.trim();
+    });
+    const apple = await page.evaluate(() =>
+      /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
+    );
+    expect(hint).toContain(apple ? "Cmd+A" : "Ctrl+A");
+    expect(hint).toContain("Shift+F10");
+    expect(hint).not.toContain("{{");
+  });
 });
