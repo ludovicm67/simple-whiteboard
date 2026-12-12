@@ -14,36 +14,20 @@ import {
   downloadCanvasAsPng,
   CanvasPngExportOptions,
 } from "./lib/canvasExport";
-import { ToolbarTooltip } from "./lib/toolbarTooltip";
 import { HistoryController } from "./controllers/history";
 import { ExportController } from "./controllers/export";
 import { CanvasRenderer } from "./controllers/renderer";
 import { PointerInputController } from "./controllers/input";
+import { ViewportController } from "./controllers/viewport";
+import { ConfirmController, type ConfirmOptions } from "./controllers/confirm";
+import { KeyboardController } from "./controllers/keyboard";
+import { ToolbarController } from "./controllers/toolbar";
 import { renderFooterTools } from "./render/footer";
 import { renderToolsOptions } from "./render/toolOptions";
 import { ItemStore, type ItemInput } from "./controllers/items";
 import { styles } from "./styles";
 
 import "./components/menu";
-
-/**
- * How the built-in tools are grouped in the toolbar (a divider separates the
- * groups). Other tools go in a group of their own, after these.
- */
-const TOOL_GROUPS: Record<string, string> = {
-  move: "navigate",
-  pointer: "navigate",
-  rect: "shapes",
-  circle: "shapes",
-  line: "shapes",
-  arrow: "shapes",
-  pen: "content",
-  text: "content",
-  sticky: "content",
-  picture: "content",
-  eraser: "erase",
-  clear: "erase",
-};
 
 @customElement("simple-whiteboard")
 export class SimpleWhiteboard extends LitElement {
@@ -108,22 +92,6 @@ export class SimpleWhiteboard extends LitElement {
   @state()
   private cursor: string = "default";
 
-  // Text announced to assistive technology after a keyboard action (selecting,
-  // deleting, …). The canvas itself is opaque to screen readers, so what
-  // happens on it has to be said out loud.
-  @state()
-  private status: string = "";
-
-  // The confirmation currently being asked, if any. See `confirm()`.
-  @state()
-  private pendingConfirm: {
-    title: string;
-    message: string;
-    confirmLabel: string;
-    cancelLabel: string;
-    resolve: (confirmed: boolean) => void;
-  } | null = null;
-
   private i18nContext: I18nContext = new I18nContext();
   private coordsContext: CoordsContext = new CoordsContext();
 
@@ -132,24 +100,7 @@ export class SimpleWhiteboard extends LitElement {
   // Resize handle currently under the pointer, highlighted by the renderer.
   private hoveredResizeHandle: string | null = null;
 
-  // Whether the press that may become a click started on the dialog backdrop.
-  // Releasing outside only dismisses when the press started outside too, so
-  // dragging a text selection out of the dialog does not cancel it.
-  private confirmPressedBackdrop = false;
-
   private canvas?: HTMLCanvasElement;
-
-  // Size of the drawing surface in CSS pixels, and how many device pixels each
-  // CSS pixel has. Everything is drawn in CSS pixels; the canvas backing store
-  // holds `viewWidth * pixelRatio` device pixels so it stays sharp on HiDPI.
-  private viewWidth = 0;
-  private viewHeight = 0;
-  private pixelRatio = 1;
-
-  // Follows the canvas size (window resizes, but also a container that grows
-  // or shrinks, or a board that starts hidden), and the screen's pixel ratio.
-  private resizeObserver?: ResizeObserver;
-  private pixelRatioQuery?: MediaQueryList;
 
   // Pointer input: mouse/touch/wheel/pan/pinch. See `controllers/input.ts`.
   private readonly input = new PointerInputController(this);
@@ -181,21 +132,44 @@ export class SimpleWhiteboard extends LitElement {
   // The data model: items, selection and hover. See `controllers/items.ts`.
   private readonly store = new ItemStore(this);
 
+  // Canvas size and pixel ratio. See `controllers/viewport.ts`.
+  private readonly viewport = new ViewportController(this, {
+    getCanvas: () => this.canvas,
+    getCoordsContext: () => this.coordsContext,
+    resized: (cleared) => {
+      this.toolbar.updateOverflow();
+      // A cleared canvas is redrawn right away: resize observers run after
+      // this frame's animation callbacks, so a scheduled redraw would leave it
+      // blank for a frame.
+      if (cleared) {
+        this.flushDraw();
+      } else {
+        this.draw();
+      }
+    },
+  });
+
+  // The confirmation dialog. See `confirm()` and `controllers/confirm.ts`.
+  private readonly confirmation = new ConfirmController(this);
+
+  // Keyboard shortcuts and the live region. See `controllers/keyboard.ts`.
+  private readonly keyboard = new KeyboardController(this, {
+    isConfirmOpen: () => this.confirmation.isOpen,
+    isSelectingArea: () => this.exporter.isSelectingArea,
+    cancelAreaExport: () => this.exporter.cancelAreaExport(),
+  });
+
+  // The toolbar of tool buttons. See `controllers/toolbar.ts`.
+  private readonly toolbar = new ToolbarController(this, {
+    getTools: () => this.registeredTools,
+  });
+
   // `true` between a drawing start and end (a pointer interaction). Item changes
   // during an interaction are committed once, at the end, as a single step.
   private interacting = false;
 
-  // Manages the little tooltip shown under the toolbar buttons.
-  private toolbarTooltip = new ToolbarTooltip(() => this.shadowRoot);
-
   // Bound event handlers, kept as stable references so they can actually be
   // removed again on disconnect.
-  private readonly onKeyDown = (e: KeyboardEvent) => this.handleKeyDown(e);
-  private readonly onResize = () => this.handleResize();
-  private readonly onPixelRatioChange = () => {
-    this.handleResize();
-    this.watchPixelRatio();
-  };
   private readonly onVisibilityChange = () => this.handleVisibilityChange();
   private readonly onLanguageChanged = (lang: string) => {
     this.locale = lang;
@@ -225,7 +199,7 @@ export class SimpleWhiteboard extends LitElement {
       throw new Error("Canvas context not found");
     }
     this.handleResize();
-    this.observeSize();
+    this.viewport.observe();
 
     // Establish the initial history baseline (usually an empty board).
     this.history.reset();
@@ -239,22 +213,7 @@ export class SimpleWhiteboard extends LitElement {
     this.dispatchEvent(readyEvent);
   }
 
-  /**
-   * Mark the toolbar while some of its tools are out of view (a narrow board),
-   * so its edge fades to show that it scrolls.
-   */
-  private updateToolbarOverflow(): void {
-    const toolbar = this.shadowRoot?.querySelector<HTMLElement>(".tools");
-    if (!toolbar) {
-      return;
-    }
-    const hidden =
-      toolbar.scrollLeft + toolbar.clientWidth < toolbar.scrollWidth - 1;
-    toolbar.classList.toggle("tools--more", hidden);
-  }
-
   protected updated(changedProperties: PropertyValues): void {
-    this.updateToolbarOverflow();
     // The dotted background is drawn on the canvas, not via the Lit template, so
     // we need to trigger a redraw ourselves when the property changes.
     if (changedProperties.has("dottedBackground")) {
@@ -267,73 +226,7 @@ export class SimpleWhiteboard extends LitElement {
    * pixel ratio, and keep the view centred.
    */
   handleResize() {
-    if (!this.canvas) {
-      return;
-    }
-
-    const width = this.canvas.clientWidth;
-    const height = this.canvas.clientHeight;
-    const ratio = window.devicePixelRatio || 1;
-    const pixelWidth = Math.max(1, Math.round(width * ratio));
-    const pixelHeight = Math.max(1, Math.round(height * ratio));
-    // Assigning a size clears the canvas, so only do it when it changes.
-    const resized =
-      this.canvas.width !== pixelWidth || this.canvas.height !== pixelHeight;
-    if (resized) {
-      this.canvas.width = pixelWidth;
-      this.canvas.height = pixelHeight;
-    }
-    this.viewWidth = width;
-    this.viewHeight = height;
-    this.pixelRatio = ratio;
-
-    this.coordsContext.setOffset(width / 2, height / 2);
-    this.updateToolbarOverflow();
-
-    // A cleared canvas is redrawn right away: resize observers run after this
-    // frame's animation callbacks, so a scheduled redraw would leave it blank
-    // for a frame.
-    if (resized) {
-      this.flushDraw();
-    } else {
-      this.draw();
-    }
-  }
-
-  /**
-   * Start following the canvas size and the screen's pixel ratio.
-   */
-  private observeSize(): void {
-    if (!this.canvas) {
-      return;
-    }
-    if (!this.resizeObserver && typeof ResizeObserver !== "undefined") {
-      this.resizeObserver = new ResizeObserver(this.onResize);
-    }
-    this.resizeObserver?.observe(this.canvas);
-    this.watchPixelRatio();
-  }
-
-  /**
-   * Stop following the canvas size and the screen's pixel ratio.
-   */
-  private unobserveSize(): void {
-    this.resizeObserver?.disconnect();
-    this.pixelRatioQuery?.removeEventListener("change", this.onPixelRatioChange);
-    this.pixelRatioQuery = undefined;
-  }
-
-  /**
-   * Listen for the next change of the screen's pixel ratio (e.g. the window
-   * moved to another screen, or the page was zoomed). A media query only
-   * matches one ratio, so it is renewed after each change.
-   */
-  private watchPixelRatio(): void {
-    this.pixelRatioQuery?.removeEventListener("change", this.onPixelRatioChange);
-    this.pixelRatioQuery = window.matchMedia?.(
-      `(resolution: ${window.devicePixelRatio || 1}dppx)`
-    );
-    this.pixelRatioQuery?.addEventListener("change", this.onPixelRatioChange);
+    this.viewport.resize();
   }
 
   /**
@@ -341,14 +234,14 @@ export class SimpleWhiteboard extends LitElement {
    * the canvas is drawn in (`getCanvasElement().width` is in device pixels).
    */
   public getViewSize(): { width: number; height: number } {
-    return { width: this.viewWidth, height: this.viewHeight };
+    return { width: this.viewport.width, height: this.viewport.height };
   }
 
   /**
    * How many device pixels the canvas has per CSS pixel.
    */
   public getPixelRatio(): number {
-    return this.pixelRatio;
+    return this.viewport.ratio;
   }
 
   handleVisibilityChange() {
@@ -415,20 +308,6 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
-   * Whether the event originates from a text input, so we can let the browser
-   * handle shortcuts (like undo) natively instead of hijacking them.
-   */
-  private isEditableTarget(e: Event): boolean {
-    const path = (e.composedPath && e.composedPath()) || [];
-    const el = (path[0] as HTMLElement) || (e.target as HTMLElement);
-    if (!el || !el.tagName) {
-      return false;
-    }
-    const tag = el.tagName;
-    return tag === "TEXTAREA" || tag === "INPUT" || el.isContentEditable;
-  }
-
-  /**
    * Ask the user to confirm an action, in a modal dialog rendered inside the
    * whiteboard. Tools use it before doing something destructive.
    *
@@ -436,252 +315,21 @@ export class SimpleWhiteboard extends LitElement {
    * @returns A promise resolving to `true` when confirmed, `false` when the
    * user cancelled (including with Escape or by dismissing the dialog).
    */
-  public confirm(options: {
-    title: string;
-    message: string;
-    confirmLabel: string;
-    cancelLabel: string;
-  }): Promise<boolean> {
-    // A second request would strand the first promise: settle it as cancelled.
-    this.pendingConfirm?.resolve(false);
-
-    return new Promise<boolean>((resolve) => {
-      this.pendingConfirm = { ...options, resolve };
-      // The dialog only exists once Lit has rendered it.
-      this.updateComplete.then(() => {
-        this.shadowRoot?.querySelector("dialog")?.showModal();
-      });
-    });
-  }
-
-  /**
-   * Dismiss the confirmation when the click landed on the backdrop rather than
-   * on the dialog itself.
-   *
-   * A modal dialog's backdrop is part of the dialog element, so a click on it
-   * arrives here with the dialog as its target; the dialog's own box (padding
-   * included) is what counts as inside.
-   */
-  private handleConfirmClick(e: MouseEvent): void {
-    const dialog = e.currentTarget as HTMLDialogElement;
-    const startedOutside = this.confirmPressedBackdrop;
-    this.confirmPressedBackdrop = false;
-
-    if (!startedOutside || e.target !== dialog) {
-      return;
-    }
-
-    const { left, right, top, bottom } = dialog.getBoundingClientRect();
-    const inside =
-      e.clientX >= left &&
-      e.clientX <= right &&
-      e.clientY >= top &&
-      e.clientY <= bottom;
-    if (!inside) {
-      this.settleConfirm(false);
-    }
-  }
-
-  /**
-   * Settle the pending confirmation and close its dialog. Called by the
-   * dialog's buttons and by its native `close` event, so dismissing it with
-   * Escape resolves too.
-   */
-  private settleConfirm(confirmed: boolean): void {
-    const pending = this.pendingConfirm;
-    if (!pending) {
-      return;
-    }
-    this.pendingConfirm = null;
-    const dialog = this.shadowRoot?.querySelector("dialog");
-    if (dialog?.open) {
-      dialog.close();
-    }
-    pending.resolve(confirmed);
-  }
-
-  /**
-   * Announce something in the live region. The text is re-set even when it does
-   * not change (with a zero-width space) so repeated actions are still spoken.
-   */
-  private announce(message: string): void {
-    this.status = this.status === message ? `${message}\u200b` : message;
-  }
-
-  /** The localized name of an item's kind, e.g. "Rectangle". */
-  private itemLabel(item: WhiteboardItem<WhiteboardItemType>): string {
-    return this.i18nContext.t(`tool-tooltip-${item.getType()}`);
-  }
-
-  /** Whether the keyboard event happened while the canvas had focus. */
-  private isCanvasFocused(e: Event): boolean {
-    const path = (e.composedPath && e.composedPath()) || [];
-    return !!this.canvas && path.includes(this.canvas);
-  }
-
-  /**
-   * Move the selection to the next (or previous) item and announce it.
-   * Clicking is not the only way to reach an item: this makes selecting one
-   * possible from the keyboard alone.
-   */
-  private selectAdjacentItem(direction: number): void {
-    const items = this.getItems();
-    if (items.length === 0) {
-      this.announce(this.i18nContext.t("whiteboard-empty"));
-      return;
-    }
-
-    const currentId = this.getSelectedItemId();
-    const current = items.findIndex((item) => item.getId() === currentId);
-    const next =
-      current < 0
-        ? direction > 0
-          ? 0
-          : items.length - 1
-        : (current + direction + items.length) % items.length;
-
-    const item = items[next];
-    this.setSelectedItemId(item.getId());
-    this.draw();
-    this.announce(
-      this.i18nContext.t("whiteboard-selected", {
-        name: this.itemLabel(item),
-        index: next + 1,
-        total: items.length,
-      })
-    );
-  }
-
-  /** Nudge the selected item with the arrow keys. */
-  private moveSelectedItem(dx: number, dy: number): boolean {
-    const item = this.getSelectedItem();
-    if (!item) {
-      return false;
-    }
-    const update = item.relativeMoveOperation(dx, dy);
-    if (update === null) {
-      return false;
-    }
-    this.partialItemUpdateById(item.getId(), update, true);
-    this.history.commit();
-    return true;
-  }
-
-  /**
-   * Keyboard shortcuts available while the canvas has focus. Drawing itself is
-   * a pointer gesture, but everything around it — picking an item, moving it,
-   * deleting it — has to work from the keyboard too.
-   */
-  private handleCanvasKeyDown(e: KeyboardEvent): boolean {
-    const nudge: Record<string, [number, number]> = {
-      ArrowLeft: [-1, 0],
-      ArrowRight: [1, 0],
-      ArrowUp: [0, -1],
-      ArrowDown: [0, 1],
-    };
-
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      this.selectAdjacentItem(e.shiftKey ? -1 : 1);
-      return true;
-    }
-
-    if (e.key === "Escape" && this.getSelectedItemId()) {
-      e.preventDefault();
-      this.setSelectedItemId(null);
-      this.draw();
-      this.announce(this.i18nContext.t("whiteboard-selection-cleared"));
-      return true;
-    }
-
-    if (e.key in nudge) {
-      const [dx, dy] = nudge[e.key];
-      const step = (e.shiftKey ? 10 : 1) / this.coordsContext.getZoom();
-      if (this.moveSelectedItem(dx * step, dy * step)) {
-        e.preventDefault();
-        return true;
-      }
-      // Nothing selected: pan the view instead, so the board stays explorable.
-      e.preventDefault();
-      const { x, y } = this.coordsContext.getCoords();
-      const panStep = e.shiftKey ? 100 : 20;
-      this.coordsContext.setCoords(x - dx * panStep, y - dy * panStep);
-      this.draw();
-      return true;
-    }
-
-    return false;
+  public confirm(options: ConfirmOptions): Promise<boolean> {
+    return this.confirmation.ask(options);
   }
 
   handleKeyDown(e: KeyboardEvent) {
-    // While a confirmation is open it owns the keyboard: the dialog handles
-    // Escape itself, and the board's own shortcuts have to stay out of it.
-    if (this.pendingConfirm) {
-      return;
-    }
-
-    const isModifier = e.metaKey || e.ctrlKey;
-    const key = e.key.toLowerCase();
-
-    // Escape cancels an in-progress "export selected area" gesture.
-    if (e.key === "Escape" && this.exporter.isSelectingArea) {
-      e.preventDefault();
-      this.exporter.cancelAreaExport();
-      return;
-    }
-
-    // Undo / redo shortcuts (Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z, Ctrl+Y).
-    // Skipped while typing in a text field so the field's own undo keeps working.
-    if (isModifier && (key === "z" || key === "y")) {
-      if (this.isEditableTarget(e)) {
-        return;
-      }
-      e.preventDefault();
-      if (key === "y" || e.shiftKey) {
-        this.redo();
-      } else {
-        this.undo();
-      }
-      return;
-    }
-
-    // If it is the backspace (or delete) key, we remove the selected item
-    if (e.key === "Backspace" || e.key === "Delete") {
-      const selectedItem = this.getSelectedItem();
-      if (
-        selectedItem &&
-        selectedItem.isRemovableWithBackspace() &&
-        !this.isEditableTarget(e)
-      ) {
-        const name = this.itemLabel(selectedItem);
-        // Without this, WebKit treats Backspace as "go back" and leaves the page.
-        e.preventDefault();
-        this.removeItemById(selectedItem.getId(), true);
-        this.announce(
-          this.i18nContext.t("whiteboard-removed", { name })
-        );
-        return;
-      }
-    }
-
-    // Everything else only applies while the drawing surface itself has focus.
-    if (!this.isEditableTarget(e) && this.isCanvasFocused(e)) {
-      this.handleCanvasKeyDown(e);
-    }
+    this.keyboard.handleKeyDown(e);
   }
 
   connectedCallback(): void {
     this.isReady = true;
     const i18n = this.i18nContext.getInstance();
     i18n.on("languageChanged", this.onLanguageChanged);
-    // Shortcuts only apply while focus is inside the board: listening on the
-    // host (keydown is composed, so it crosses the shadow boundary) keeps them
-    // from hijacking the host page's own undo/Delete, and keeps several boards
-    // on one page independent.
-    this.addEventListener("keydown", this.onKeyDown);
     document.addEventListener("visibilitychange", this.onVisibilityChange);
-    // Re-attached after being moved in the page: follow the size again.
-    this.observeSize();
+    // The keyboard and viewport controllers start listening again (keys, size)
+    // in their `hostConnected`.
     super.connectedCallback();
   }
 
@@ -691,11 +339,10 @@ export class SimpleWhiteboard extends LitElement {
     // Only remove our own listener: the i18next instance may be shared.
     i18n.off("languageChanged", this.onLanguageChanged);
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
-    this.unobserveSize();
-    this.removeEventListener("keydown", this.onKeyDown);
 
-    // The input controller (a ReactiveController) ends any in-progress pan and
-    // removes its window listeners via `hostDisconnected`.
+    // The controllers clean up after themselves in `hostDisconnected`: the
+    // input controller ends any in-progress pan, the keyboard and viewport
+    // controllers stop listening.
 
     // A drag cut short by detaching never gets its pointer release: end it now,
     // so what was drawn so far is recorded as one undo step.
@@ -839,17 +486,6 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
-   * Handle the change of the tool.
-   *
-   * @param tool The name of the tool that was selected.
-   * @param event Event that triggered the change of the tool and that needs to stop the propagation.
-   */
-  private handleToolChange(tool: string, event: Event): void {
-    event.stopPropagation();
-    this.setCurrentTool(tool);
-  }
-
-  /**
    * Register a tool.
    *
    * @param tool The tool to register.
@@ -912,114 +548,8 @@ export class SimpleWhiteboard extends LitElement {
     this.commitHistory();
   }
 
-  /**
-   * Resolve the tooltip label for a tool, falling back to a capitalized version
-   * of the tool name when no translation is available.
-   *
-   * @param toolName The internal name of the tool.
-   * @returns The label to show in the tooltip.
-   */
-  private getToolTooltip(toolName: string): string {
-    const key = `tool-tooltip-${toolName}`;
-    const label = this.i18nContext.t(key);
-    if (!label || label === key) {
-      return toolName.charAt(0).toLocaleUpperCase() + toolName.slice(1);
-    }
-    return label;
-  }
-
-  /**
-   * Move focus between the toolbar buttons with the arrow keys, as a toolbar
-   * is expected to behave: the toolbar is a single tab stop, and the arrows
-   * (plus Home/End) walk it. Focus moves without activating, so a keyboard
-   * user can look around before committing to a tool.
-   */
-  private handleToolbarKeyDown(e: KeyboardEvent): void {
-    const steps: Record<string, number> = {
-      ArrowRight: 1,
-      ArrowDown: 1,
-      ArrowLeft: -1,
-      ArrowUp: -1,
-    };
-    const isEdge = e.key === "Home" || e.key === "End";
-    if (!(e.key in steps) && !isEdge) {
-      return;
-    }
-
-    const toolbar = e.currentTarget as HTMLElement;
-    const buttons = Array.from(toolbar.querySelectorAll("button"));
-    if (buttons.length === 0) {
-      return;
-    }
-
-    e.preventDefault();
-    const current = buttons.indexOf(
-      (this.shadowRoot?.activeElement as HTMLButtonElement) ?? buttons[0]
-    );
-    let next: number;
-    if (e.key === "Home") {
-      next = 0;
-    } else if (e.key === "End") {
-      next = buttons.length - 1;
-    } else {
-      const from = current < 0 ? 0 : current;
-      next = (from + steps[e.key] + buttons.length) % buttons.length;
-    }
-    buttons[next].focus();
-  }
-
   renderToolsList() {
-    const i18n = this.i18nContext;
-    const entries = [...this.registeredTools].filter(
-      ([, tool]) => tool.getIcon() !== null
-    );
-
-    if (entries.length === 0) {
-      return null;
-    }
-
-    // Roving tabindex: the toolbar is one tab stop, landing on the active tool.
-    const activeIndex = Math.max(
-      0,
-      entries.findIndex(([toolName]) => toolName === this.currentTool)
-    );
-
-    const tools = entries.map(([toolName, tool], index) => {
-      const label = this.getToolTooltip(toolName);
-      const isActive = this.currentTool === toolName;
-      // A thin divider between groups of related tools.
-      const group = TOOL_GROUPS[toolName] ?? "other";
-      const previous = index > 0 ? entries[index - 1][0] : null;
-      const separator =
-        previous !== null && (TOOL_GROUPS[previous] ?? "other") !== group
-          ? html`<span class="tools-separator" aria-hidden="true"></span>`
-          : null;
-      return html`${separator}<button
-        class=${isActive ? "tools--active" : ""}
-        aria-label=${label}
-        title=${label}
-        aria-pressed=${isActive}
-        tabindex=${index === activeIndex ? 0 : -1}
-        @mouseover=${(e: MouseEvent) =>
-          this.toolbarTooltip.show(e.target, label)}
-        @mouseout=${() => this.toolbarTooltip.hide()}
-        @focus=${(e: FocusEvent) => this.toolbarTooltip.show(e.target, label)}
-        @blur=${() => this.toolbarTooltip.hide()}
-        @click=${(e: Event) => this.handleToolChange(toolName, e)}
-      >
-        ${tool.getIcon()}
-      </button>`;
-    });
-
-    return html`<div
-      class="tools"
-      role="toolbar"
-      @scroll=${() => this.updateToolbarOverflow()}
-      aria-label=${i18n.t("toolbar-label")}
-      @keydown=${(e: KeyboardEvent) => this.handleToolbarKeyDown(e)}
-    >
-      ${tools}
-    </div>`;
+    return this.toolbar.render();
   }
 
   /**
@@ -1030,7 +560,7 @@ export class SimpleWhiteboard extends LitElement {
    */
   setZoom(zoom: number) {
     if (this.canvas) {
-      this.setZoomAtPoint(zoom, this.viewWidth / 2, this.viewHeight / 2);
+      this.setZoomAtPoint(zoom, this.viewport.width / 2, this.viewport.height / 2);
     } else {
       this.coordsContext.setZoom(clamp(zoom, 0.25, 4));
       this.draw();
@@ -1063,49 +593,6 @@ export class SimpleWhiteboard extends LitElement {
    */
   public getMouseCoords(): Point {
     return this.mouseCoords;
-  }
-
-  /**
-   * The confirmation dialog. A native `<dialog>` opened with `showModal()`, so
-   * the focus trap, the Escape key, the backdrop and the dialog semantics come
-   * from the platform rather than being re-implemented here.
-   */
-  private renderConfirmDialog() {
-    const pending = this.pendingConfirm;
-    if (!pending) {
-      return null;
-    }
-
-    return html`<dialog
-      class="confirm"
-      aria-labelledby="confirm-title"
-      aria-describedby="confirm-message"
-      @mousedown=${(e: MouseEvent) => {
-        this.confirmPressedBackdrop = e.target === e.currentTarget;
-      }}
-      @click=${(e: MouseEvent) => this.handleConfirmClick(e)}
-      @close=${() => this.settleConfirm(false)}
-    >
-      <h2 id="confirm-title" class="confirm-title">${pending.title}</h2>
-      <p id="confirm-message" class="confirm-message">${pending.message}</p>
-      <div class="confirm-actions">
-        <button
-          class="button"
-          type="button"
-          autofocus
-          @click=${() => this.settleConfirm(false)}
-        >
-          ${pending.cancelLabel}
-        </button>
-        <button
-          class="button button-danger"
-          type="button"
-          @click=${() => this.settleConfirm(true)}
-        >
-          ${pending.confirmLabel}
-        </button>
-      </div>
-    </dialog>`;
   }
 
   renderMenu() {
@@ -1145,10 +632,10 @@ export class SimpleWhiteboard extends LitElement {
           ${this.i18nContext.t("whiteboard-hint")}
         </p>
         <p class="visually-hidden" role="status" aria-live="polite">
-          ${this.status}
+          ${this.keyboard.status}
         </p>
 
-        ${this.renderConfirmDialog()}
+        ${this.confirmation.render()}
       </div>
     `;
   }

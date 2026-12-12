@@ -1,0 +1,244 @@
+import type { ReactiveController } from "lit";
+import type { WhiteboardItem, WhiteboardItemType } from "../lib/item";
+import type { SimpleWhiteboard } from "../simple-whiteboard";
+
+/**
+ * The private parts of the whiteboard that the keyboard controller needs, on
+ * top of its public API.
+ */
+export interface KeyboardBridge {
+  /** Whether a confirmation dialog is open (it then owns the keyboard). */
+  isConfirmOpen(): boolean;
+  /** Whether an "export selected area" gesture is in progress. */
+  isSelectingArea(): boolean;
+  cancelAreaExport(): void;
+}
+
+/** Arrow keys and the direction they nudge (or pan) in. */
+const NUDGE: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/**
+ * Keyboard shortcuts, and the live region that says what they did.
+ *
+ * Shortcuts only apply while focus is inside the board: listening on the host
+ * (keydown is composed, so it crosses the shadow boundary) keeps them from
+ * hijacking the host page's own undo/Delete, and keeps several boards on one
+ * page independent.
+ */
+export class KeyboardController implements ReactiveController {
+  // Text announced to assistive technology after a keyboard action (selecting,
+  // deleting, …). The canvas itself is opaque to screen readers, so what
+  // happens on it has to be said out loud.
+  private statusText = "";
+
+  private readonly onKeyDown = (e: KeyboardEvent) => this.handleKeyDown(e);
+
+  constructor(
+    private readonly board: SimpleWhiteboard,
+    private readonly bridge: KeyboardBridge,
+  ) {
+    board.addController(this);
+  }
+
+  hostConnected(): void {
+    this.board.addEventListener("keydown", this.onKeyDown);
+  }
+
+  hostDisconnected(): void {
+    this.board.removeEventListener("keydown", this.onKeyDown);
+  }
+
+  /** The text of the live region. */
+  get status(): string {
+    return this.statusText;
+  }
+
+  handleKeyDown(e: KeyboardEvent): void {
+    // While a confirmation is open it owns the keyboard: the dialog handles
+    // Escape itself, and the board's own shortcuts have to stay out of it.
+    if (this.bridge.isConfirmOpen()) {
+      return;
+    }
+
+    const board = this.board;
+    const isModifier = e.metaKey || e.ctrlKey;
+    const key = e.key.toLowerCase();
+
+    // Escape cancels an in-progress "export selected area" gesture.
+    if (e.key === "Escape" && this.bridge.isSelectingArea()) {
+      e.preventDefault();
+      this.bridge.cancelAreaExport();
+      return;
+    }
+
+    // Undo / redo shortcuts (Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z, Ctrl+Y).
+    // Skipped while typing in a text field so the field's own undo keeps working.
+    if (isModifier && (key === "z" || key === "y")) {
+      if (isEditableTarget(e)) {
+        return;
+      }
+      e.preventDefault();
+      if (key === "y" || e.shiftKey) {
+        board.redo();
+      } else {
+        board.undo();
+      }
+      return;
+    }
+
+    // If it is the backspace (or delete) key, we remove the selected item
+    if (e.key === "Backspace" || e.key === "Delete") {
+      const selectedItem = board.getSelectedItem();
+      if (
+        selectedItem &&
+        selectedItem.isRemovableWithBackspace() &&
+        !isEditableTarget(e)
+      ) {
+        const name = this.itemLabel(selectedItem);
+        // Without this, WebKit treats Backspace as "go back" and leaves the page.
+        e.preventDefault();
+        board.removeItemById(selectedItem.getId(), true);
+        this.announce(board.getI18nContext().t("whiteboard-removed", { name }));
+        return;
+      }
+    }
+
+    // Everything else only applies while the drawing surface itself has focus.
+    if (!isEditableTarget(e) && this.isCanvasFocused(e)) {
+      this.handleCanvasKeyDown(e);
+    }
+  }
+
+  /**
+   * Keyboard shortcuts available while the canvas has focus. Drawing itself is
+   * a pointer gesture, but everything around it — picking an item, moving it,
+   * deleting it — has to work from the keyboard too.
+   */
+  private handleCanvasKeyDown(e: KeyboardEvent): boolean {
+    const board = this.board;
+
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      this.selectAdjacentItem(e.shiftKey ? -1 : 1);
+      return true;
+    }
+
+    if (e.key === "Escape" && board.getSelectedItemId()) {
+      e.preventDefault();
+      board.setSelectedItemId(null);
+      board.draw();
+      this.announce(board.getI18nContext().t("whiteboard-selection-cleared"));
+      return true;
+    }
+
+    if (e.key in NUDGE) {
+      const coords = board.getCoordsContext();
+      const [dx, dy] = NUDGE[e.key];
+      const step = (e.shiftKey ? 10 : 1) / coords.getZoom();
+      if (this.moveSelectedItem(dx * step, dy * step)) {
+        e.preventDefault();
+        return true;
+      }
+      // Nothing selected: pan the view instead, so the board stays explorable.
+      e.preventDefault();
+      const { x, y } = coords.getCoords();
+      const panStep = e.shiftKey ? 100 : 20;
+      coords.setCoords(x - dx * panStep, y - dy * panStep);
+      board.draw();
+      return true;
+    }
+
+    return false;
+  }
+
+  /**
+   * Move the selection to the next (or previous) item and announce it.
+   * Clicking is not the only way to reach an item: this makes selecting one
+   * possible from the keyboard alone.
+   */
+  private selectAdjacentItem(direction: number): void {
+    const board = this.board;
+    const i18n = board.getI18nContext();
+    const items = board.getItems();
+    if (items.length === 0) {
+      this.announce(i18n.t("whiteboard-empty"));
+      return;
+    }
+
+    const currentId = board.getSelectedItemId();
+    const current = items.findIndex((item) => item.getId() === currentId);
+    const next =
+      current < 0
+        ? direction > 0
+          ? 0
+          : items.length - 1
+        : (current + direction + items.length) % items.length;
+
+    const item = items[next];
+    board.setSelectedItemId(item.getId());
+    board.draw();
+    this.announce(
+      i18n.t("whiteboard-selected", {
+        name: this.itemLabel(item),
+        index: next + 1,
+        total: items.length,
+      }),
+    );
+  }
+
+  /** Nudge the selected item with the arrow keys. */
+  private moveSelectedItem(dx: number, dy: number): boolean {
+    const item = this.board.getSelectedItem();
+    if (!item) {
+      return false;
+    }
+    const update = item.relativeMoveOperation(dx, dy);
+    if (update === null) {
+      return false;
+    }
+    this.board.partialItemUpdateById(item.getId(), update, true);
+    this.board.commitHistory();
+    return true;
+  }
+
+  /**
+   * Announce something in the live region. The text is re-set even when it does
+   * not change (with a zero-width space) so repeated actions are still spoken.
+   */
+  private announce(message: string): void {
+    this.statusText =
+      this.statusText === message ? `${message}\u200b` : message;
+    this.board.requestUpdate();
+  }
+
+  /** The localized name of an item's kind, e.g. "Rectangle". */
+  private itemLabel(item: WhiteboardItem<WhiteboardItemType>): string {
+    return this.board.getI18nContext().t(`tool-tooltip-${item.getType()}`);
+  }
+
+  /** Whether the keyboard event happened while the canvas had focus. */
+  private isCanvasFocused(e: Event): boolean {
+    const canvas = this.board.getCanvasElement();
+    const path = (e.composedPath && e.composedPath()) || [];
+    return !!canvas && path.includes(canvas);
+  }
+}
+
+/**
+ * Whether the event originates from a text input, so we can let the browser
+ * handle shortcuts (like undo) natively instead of hijacking them.
+ */
+function isEditableTarget(e: Event): boolean {
+  const path = (e.composedPath && e.composedPath()) || [];
+  const el = (path[0] as HTMLElement) || (e.target as HTMLElement);
+  if (!el || !el.tagName) {
+    return false;
+  }
+  const tag = el.tagName;
+  return tag === "TEXTAREA" || tag === "INPUT" || el.isContentEditable;
+}
