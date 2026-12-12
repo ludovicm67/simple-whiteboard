@@ -7,7 +7,7 @@ import {
 import { DrawingContext } from "../../lib/types";
 import { drawInWorld, themeColor } from "../../lib/canvas";
 import { getSvgPathFromStroke } from "../../lib/svg";
-import { pointsBounds } from "../../lib/geometry";
+import { pointsBounds, type Rect } from "../../lib/geometry";
 import {
   arrayOf,
   MAX_POINTS,
@@ -80,6 +80,10 @@ export interface EraserItemType extends WhiteboardItemType {
  */
 export class EraserItem extends WhiteboardItem<EraserItemType> {
   private path: { x: number; y: number }[];
+  private pathBounds: {
+    path: { x: number; y: number }[];
+    box: Rect;
+  } | null = null;
   private options: EraserItemOptions;
 
   /**
@@ -202,7 +206,12 @@ export class EraserItem extends WhiteboardItem<EraserItemType> {
     const strokeWidth = this.options.size ?? 1;
     const halfStrokeWidth = strokeWidth / 2;
 
-    const bounds = pointsBounds(this.path);
+    // The path is replaced (never changed in place) on every change: its box
+    // is kept until then, as it is asked for on every frame and pointer move.
+    if (this.pathBounds?.path !== this.path) {
+      this.pathBounds = { path: this.path, box: pointsBounds(this.path) };
+    }
+    const bounds = this.pathBounds.box;
     const minX = bounds.x - halfStrokeWidth;
     const minY = bounds.y - halfStrokeWidth;
     const maxX = bounds.x + bounds.width + halfStrokeWidth;

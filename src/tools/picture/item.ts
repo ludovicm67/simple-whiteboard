@@ -5,7 +5,11 @@ import {
 } from "../../lib/item";
 import { BoundingRect, DrawingContext, ResizeHandle } from "../../lib/types";
 import { fitPointsToBox } from "../../lib/selectionBox";
-import { isAllowedPictureSrc } from "../../lib/pictureSrc";
+import {
+  isAllowedPictureSrc,
+  pictureSizeProblem,
+  pictureSrcProblem,
+} from "../../lib/pictureSrc";
 import {
   optional,
   angle,
@@ -105,6 +109,13 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
       this.ready = Promise.resolve();
       return;
     }
+    const problem = pictureSrcProblem(src);
+    if (problem) {
+      console.warn(`Picture ${this.getId()}: not loaded, as ${problem}.`);
+      this.status = "error";
+      this.ready = Promise.resolve();
+      return;
+    }
 
     this.status = "loading";
     const image = new Image();
@@ -112,8 +123,18 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
     this.ready = new Promise<void>((resolve) => {
       image.onload = () => {
         if (this.src === src) {
-          this.image = image;
-          this.status = "loaded";
+          // Known once loaded, but not drawn (so not fully decoded) yet.
+          const tooLarge = pictureSizeProblem(
+            image.naturalWidth,
+            image.naturalHeight
+          );
+          if (tooLarge) {
+            console.warn(`Picture ${this.getId()}: not drawn, as ${tooLarge}.`);
+            this.status = "error";
+          } else {
+            this.image = image;
+            this.status = "loaded";
+          }
         }
         resolve();
       };

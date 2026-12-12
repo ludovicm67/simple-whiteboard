@@ -200,6 +200,38 @@ test("an option set in the panel is its own undo step", async ({ page }) => {
   expect(await stroke()).toBe("#000000");
 });
 
+test("resizing a text keeps the side that did not move", async ({ page }) => {
+  const sides = await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    app.importItems([
+      { id: "t", type: "text", data: { x: 0, y: 0, content: "Hello", options: { fontSize: 20 } } },
+    ]);
+    const item = () => app.getItemById("t");
+    const resize = (grow: (box: any) => any) => {
+      const before = item().getBoundingBox();
+      app.partialItemUpdateById("t", item().resizeToBox(grow(before)));
+      const after = item().getBoundingBox();
+      return {
+        left: after.x - before.x,
+        right: after.x + after.width - (before.x + before.width),
+      };
+    };
+    return {
+      // Dragged from the right: the left side stays.
+      fromRight: resize((b: any) => ({ ...b, width: b.width * 3, height: b.height * 3 })),
+      // Dragged from the left: the right side stays.
+      fromLeft: resize((b: any) => ({
+        x: b.x - b.width * 2,
+        y: b.y,
+        width: b.width * 3,
+        height: b.height * 3,
+      })),
+    };
+  });
+  expect(Math.abs(sides.fromRight.left)).toBeLessThan(0.01);
+  expect(Math.abs(sides.fromLeft.right)).toBeLessThan(0.01);
+});
+
 test("the Delete button in the options panel removes the item", async ({ page }) => {
   await drawShape(page, "rect", -60, -40, 40, 40);
   await setTool(page, "pointer");
