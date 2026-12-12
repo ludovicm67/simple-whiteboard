@@ -225,7 +225,10 @@ export class PointerInputController implements ReactiveController {
   }
 
   touchCancel(): void {
-    this.host.draw();
+    // A cancelled touch (a system gesture, palm rejection, …) still ends the
+    // gesture: otherwise the board would stay "interacting", and later changes
+    // would be merged into its undo step.
+    this.host.handleDrawingEnd();
   }
 
   // --- Wheel -----------------------------------------------------------------

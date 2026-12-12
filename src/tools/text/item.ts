@@ -16,6 +16,7 @@ import {
   optional,
   string,
   type Validator,
+  pick,
 } from "../../lib/validate";
 
 export const TEXT_ITEM_TYPE = "text";
@@ -57,6 +58,13 @@ export const TEXT_DATA: Validator = object({
 export const itemBuilder = (item: TextItemType, id?: string) =>
   new TextItem(item, id);
 
+/** The options the item keeps (see `pick`). */
+const TEXT_OPTION_KEYS: (keyof TextOptions)[] = [
+  "fontSize",
+  "fontFamily",
+  "color",
+];
+
 /**
  * Type for text options.
  */
@@ -81,6 +89,9 @@ export interface TextItemType extends RotatableItemType {
  */
 export class TextItem extends WhiteboardItem<TextItemType> {
   private editing: boolean = false;
+  // The editor takes the focus once, when editing starts: not at every
+  // redraw, which would pull it back from wherever the user moved it.
+  private focusPending = false;
 
   private x: number;
   private y: number;
@@ -102,7 +113,7 @@ export class TextItem extends WhiteboardItem<TextItemType> {
     this.x = item.x;
     this.y = item.y;
     this.content = item.content;
-    this.options = item.options;
+    this.options = pick(item.options, TEXT_OPTION_KEYS);
   }
 
   /**
@@ -148,7 +159,9 @@ export class TextItem extends WhiteboardItem<TextItemType> {
     this.x = item.x ?? this.x;
     this.y = item.y ?? this.y;
     this.content = item.content ?? this.content;
-    this.options = item.options ?? this.options;
+    this.options = item.options
+      ? pick(item.options, TEXT_OPTION_KEYS)
+      : this.options;
   }
 
   /**
@@ -162,7 +175,7 @@ export class TextItem extends WhiteboardItem<TextItemType> {
     this.x = item.x;
     this.y = item.y;
     this.content = item.content;
-    this.options = item.options;
+    this.options = pick(item.options, TEXT_OPTION_KEYS);
   }
 
   /**
@@ -253,6 +266,18 @@ export class TextItem extends WhiteboardItem<TextItemType> {
         };
         textareaElement.addEventListener("input", inputAction);
         textareaElement.addEventListener("focus", inputAction);
+        // Escape ends editing, and gives the focus back to the board with
+        // the text still selected.
+        textareaElement.addEventListener("keydown", (event) => {
+          if (event.key !== "Escape") {
+            return;
+          }
+          event.preventDefault();
+          event.stopPropagation();
+          this.setEditing(false);
+          whiteboard?.getCanvasElement()?.focus();
+          whiteboard?.draw();
+        });
         resizeTextareaToFitText();
       }
       textareaElement.value = this.getContent();
@@ -284,8 +309,10 @@ export class TextItem extends WhiteboardItem<TextItemType> {
       // We are in editing mode, so we need to show the textarea
       if (this.editing) {
         textareaElement.style.display = "block";
-        // Set focus on the textarea
-        textareaElement.focus({ preventScroll: true });
+        if (this.focusPending) {
+          this.focusPending = false;
+          textareaElement.focus({ preventScroll: true });
+        }
       } else {
         textareaElement.style.display = "none";
       }
@@ -435,14 +462,6 @@ export class TextItem extends WhiteboardItem<TextItemType> {
       y: this.y + dy,
     };
   }
-  /**
-   * Could the item be removed using the backspace key?
-   * Since it is not safe to remove the item with the backspace key, the item should return false.
-   * As the user might want to delete the text content instead of the text item.
-   */
-  public isRemovableWithBackspace(): boolean {
-    return false;
-  }
 
   /**
    * Set the editing state of the item.
@@ -451,9 +470,12 @@ export class TextItem extends WhiteboardItem<TextItemType> {
    */
   public setEditing(editing: boolean): void {
     this.editing = editing;
+    // Focused now if the editor exists, otherwise once it is drawn.
+    this.focusPending = editing;
     if (this.editElement) {
       this.editElement.style.display = editing ? "block" : "none";
       if (editing) {
+        this.focusPending = false;
         this.editElement.focus({ preventScroll: true });
       }
     }

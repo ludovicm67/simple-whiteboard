@@ -7,6 +7,7 @@ import {
 } from "../../lib/twoPointItem";
 import type { BoundingRect } from "../../lib/types";
 import type { Validator } from "../../lib/validate";
+import { fillOptions } from "../../lib/canvas";
 
 export const RECT_ITEM_TYPE = "rect";
 
@@ -44,13 +45,15 @@ export class RectItem extends TwoPointItem<RectItemType> {
     const { x1, y1, x2, y2 } = this;
     // Keep the stroke inside the bounding box.
     const strokeWidth = this.options.strokeWidth || 0;
+    const width = Math.abs(x2 - x1) - strokeWidth;
+    const height = Math.abs(y2 - y1) - strokeWidth;
     return [
       generator.rectangle(
         Math.min(x1, x2) + strokeWidth / 2,
         Math.min(y1, y2) + strokeWidth / 2,
-        Math.abs(x2 - x1) - strokeWidth,
-        Math.abs(y2 - y1) - strokeWidth,
-        { hachureGap: 6, fillWeight: 1, ...this.options }
+        width,
+        height,
+        fillOptions(this.options, width, height)
       ),
     ];
   }

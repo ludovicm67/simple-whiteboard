@@ -94,6 +94,9 @@ const wrapText = (
  */
 export class StickyItem extends WhiteboardItem<StickyItemType> {
   private editing = false;
+  // The editor takes the focus once, when editing starts: not at every
+  // redraw, which would pull it back from wherever the user moved it.
+  private focusPending = false;
 
   private x1: number;
   private y1: number;
@@ -259,6 +262,18 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
         );
       };
       textarea.addEventListener("input", onInput);
+      // Escape ends editing, and gives the focus back to the board with the
+      // note still selected.
+      textarea.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        this.setEditing(false);
+        this.whiteboard?.getCanvasElement()?.focus();
+        this.whiteboard?.draw();
+      });
     }
 
     const padding = PADDING * zoom;
@@ -288,7 +303,10 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
 
     if (this.editing) {
       textarea.style.display = "block";
-      textarea.focus({ preventScroll: true });
+      if (this.focusPending) {
+        this.focusPending = false;
+        textarea.focus({ preventScroll: true });
+      }
     } else {
       textarea.style.display = "none";
     }
@@ -376,21 +394,16 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
   }
 
   /**
-   * A sticky note is not removed with Backspace: that key is used to edit its
-   * text. Use the delete button in the tool options instead.
-   */
-  public override isRemovableWithBackspace(): boolean {
-    return false;
-  }
-
-  /**
    * Toggle the editing state (shows/hides and focuses the text-area overlay).
    */
   public setEditing(editing: boolean): void {
     this.editing = editing;
+    // Focused now if the editor exists, otherwise once it is drawn.
+    this.focusPending = editing;
     if (this.editElement) {
       this.editElement.style.display = editing ? "block" : "none";
       if (editing) {
+        this.focusPending = false;
         this.editElement.focus({ preventScroll: true });
       }
     }

@@ -1,7 +1,7 @@
 import type { Drawable } from "roughjs/bin/core";
 import type { RoughGenerator } from "roughjs/bin/generator";
 import {
-  TWO_POINT_DATA,
+  SEGMENT_DATA,
   TwoPointItem,
   type TwoPointItemType,
 } from "../../lib/twoPointItem";
@@ -14,7 +14,7 @@ export const ARROW_ITEM_TYPE = "arrow";
  * The shape of an arrow item's data, checked when an item comes from outside
  * the board (an import, a peer's change) before it is built.
  */
-export const ARROW_DATA: Validator = TWO_POINT_DATA;
+export const ARROW_DATA: Validator = SEGMENT_DATA;
 
 /** Base length of the arrowhead barbs, in world units. */
 const HEAD_BASE_LENGTH = 12;

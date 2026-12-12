@@ -1,7 +1,7 @@
 import type { Drawable } from "roughjs/bin/core";
 import type { RoughGenerator } from "roughjs/bin/generator";
 import {
-  TWO_POINT_DATA,
+  SEGMENT_DATA,
   TwoPointItem,
   type TwoPointItemType,
 } from "../../lib/twoPointItem";
@@ -14,7 +14,7 @@ export const LINE_ITEM_TYPE = "line";
  * The shape of a line item's data, checked when an item comes from outside the
  * board (an import, a peer's change) before it is built.
  */
-export const LINE_DATA: Validator = TWO_POINT_DATA;
+export const LINE_DATA: Validator = SEGMENT_DATA;
 
 export const itemBuilder = (item: LineItemType, id?: string) =>
   new LineItem(item, id);

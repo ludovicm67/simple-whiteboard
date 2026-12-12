@@ -141,3 +141,39 @@ export const drawRough = (context: DrawingContext, drawable: Drawable): void => 
     },
   });
 };
+
+/**
+ * The most hachure lines a filled shape is drawn with. Rough.js draws one line
+ * every `hachureGap` units across the shape, so a huge shape with a small gap
+ * would take millions of operations to draw: the gap grows instead.
+ */
+export const MAX_FILL_LINES = 2000;
+
+/** The fill styles whose drawing cost only grows with the number of lines. */
+const FILL_STYLES = new Set(["hachure", "solid", "cross-hatch"]);
+
+/**
+ * Rough.js options for a filled shape of `width` × `height`: the defaults
+ * (a 6-unit hachure gap, 1-unit lines), then the item's own options, with
+ * the gap widened so that at most `MAX_FILL_LINES` lines are drawn, and an
+ * unknown fill style drawn as hachure.
+ */
+export const fillOptions = <
+  T extends { hachureGap?: number; fillStyle?: string }
+>(
+  options: T,
+  width: number,
+  height: number
+): T & { hachureGap: number; fillWeight: number } => {
+  const merged = { hachureGap: 6, fillWeight: 1, ...options };
+  const extent = Math.max(Math.abs(width), Math.abs(height));
+  // A negative gap means "derived from the stroke width" to Rough.js: the
+  // default is used instead, which does not depend on it.
+  const gap = merged.hachureGap > 0 ? merged.hachureGap : 6;
+  merged.hachureGap = Math.max(gap, extent / MAX_FILL_LINES);
+  if (merged.fillStyle !== undefined && !FILL_STYLES.has(merged.fillStyle)) {
+    merged.fillStyle = "hachure";
+  }
+  return merged;
+};
+

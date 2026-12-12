@@ -19,6 +19,7 @@ import {
   point,
   string,
   type Validator,
+  pick,
 } from "../../lib/validate";
 
 export const PEN_ITEM_TYPE = "pen";
@@ -41,6 +42,15 @@ export const PEN_DATA: Validator = object({
 
 export const itemBuilder = (item: PenItemType, id?: string) =>
   new PenItem(item, id);
+
+/** The options the item keeps (see `pick`). */
+const PEN_OPTION_KEYS: (keyof PenItemOptions)[] = [
+  "color",
+  "size",
+  "smoothing",
+  "thinning",
+  "streamline",
+];
 
 export interface PenItemOptions {
   color: string;
@@ -100,7 +110,7 @@ export class PenItem extends WhiteboardItem<PenItemType> {
     super(item, id);
 
     this.path = item.path;
-    this.options = item.options;
+    this.options = pick(item.options, PEN_OPTION_KEYS);
   }
 
   /**
@@ -143,7 +153,9 @@ export class PenItem extends WhiteboardItem<PenItemType> {
     this.applyRotation(item, false);
     this.outline = null;
     this.path = item.path ?? this.path;
-    this.options = item.options ?? this.options;
+    this.options = item.options
+      ? pick(item.options, PEN_OPTION_KEYS)
+      : this.options;
   }
 
   /**
@@ -156,7 +168,7 @@ export class PenItem extends WhiteboardItem<PenItemType> {
     this.applyRotation(item, true);
     this.outline = null;
     this.path = item.path;
-    this.options = item.options;
+    this.options = pick(item.options, PEN_OPTION_KEYS);
   }
 
   /**

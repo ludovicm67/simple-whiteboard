@@ -1,31 +1,19 @@
 /**
  * Whether a picture item may load `src`.
  *
- * Accepted: image data URLs (`data:image/…`, which is what the picture tool
- * itself stores), `blob:` URLs, and `http(s)` URLs, relative ones included.
- * Everything else (`javascript:`, `data:text/html`, `file:`, …) is refused, so
- * a picture item coming from an import or a remote peer can only ever point at
- * an image.
+ * Only image data URLs (`data:image/…`, which is what the picture tool itself
+ * stores) and `blob:` URLs are accepted. Anything else is refused: remote
+ * URLs, so that an item coming from an import, a paste or a remote peer
+ * cannot make every viewer's browser send requests (leaking who views the
+ * board, or reaching the host site with the viewer's cookies), and
+ * `javascript:`, `data:text/html`, `file:`, … so it can only ever be an image.
  *
  * @param src The picture source.
- * @param base The URL relative sources resolve against (the page by default).
  * @returns `true` when the source may be loaded.
  */
-export const isAllowedPictureSrc = (src: string, base?: string): boolean => {
-  let url: URL;
-  try {
-    url = new URL(src.trim(), base ?? globalThis.document?.baseURI);
-  } catch {
-    return false;
-  }
-  switch (url.protocol) {
-    case "http:":
-    case "https:":
-    case "blob:":
-      return true;
-    case "data:":
-      return /^image\/[a-z0-9.+-]+[;,]/i.test(url.pathname);
-    default:
-      return false;
-  }
+export const isAllowedPictureSrc = (src: string): boolean => {
+  const trimmed = src.trim();
+  return (
+    /^data:image\/[a-z0-9.+-]+[;,]/i.test(trimmed) || /^blob:/i.test(trimmed)
+  );
 };

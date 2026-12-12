@@ -5,6 +5,7 @@ import { getIconSvg } from "../../lib/icons";
 import { PictureItem, PICTURE_DATA } from "./item";
 import { validate } from "../../lib/validate";
 import type { Point } from "../../lib/types";
+import { whenIdle } from "../../lib/dom";
 
 export const PICTURE_TOOL_NAME = "picture";
 
@@ -104,6 +105,11 @@ export class PictureTool extends WhiteboardTool<PictureItem> {
       resized = resizeImage(image, this.maxWidth, this.maxHeight, file.type);
     } catch (error) {
       console.error(error);
+      return;
+    }
+    // Decoding takes a while: not in the middle of a gesture, and not on a
+    // board that is gone.
+    if (!(await whenIdle(whiteboard))) {
       return;
     }
 

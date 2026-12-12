@@ -116,6 +116,9 @@ test("malformed items from a peer are refused, and the board keeps working", asy
       { id: "content-not-string", type: "text", data: { x: 0, y: 0, content: 42, options: { fontSize: 16 } } },
       { id: "no-font-size", type: "sticky", data: { x1: 0, y1: 0, x2: 9, y2: 9, content: "" } },
       { id: "src-not-string", type: "picture", data: { x1: 0, y1: 0, x2: 9, y2: 9, src: 42 } },
+      // Lines and arrows turn by moving their ends: never with a rotation.
+      { id: "turned-line", type: "line", data: { ...rect({}), rotation: 90 } },
+      { id: "turned-arrow", type: "arrow", data: { ...rect({}), rotation: 45 } },
     ];
     return items.map((item) => [item.id, app.importItem(item) !== null]);
   });
@@ -130,6 +133,53 @@ test("malformed items from a peer are refused, and the board keeps working", asy
   await drawShape(page, "rect", -100, -50, 0, 50);
   expect(await itemCount(page)).toBe(1);
   expect(errors).toEqual([]);
+});
+
+test("a fill that would take millions of operations is drawn cheaply", async ({
+  page,
+}) => {
+  const errors = pageErrors(page);
+  const took = await page.evaluate(async () => {
+    const app = document.getElementById("app") as any;
+    const start = performance.now();
+    for (const [id, fillStyle] of [
+      ["dots", "dots"],
+      ["zigzag", "zigzag"],
+      ["tiny-gap", "cross-hatch"],
+    ]) {
+      app.importItem({
+        id,
+        type: "rect",
+        data: {
+          x1: -1500,
+          y1: -1500,
+          x2: 1500,
+          y2: 1500,
+          options: { fill: "#000", fillStyle, hachureGap: 0.01 },
+        },
+      });
+    }
+    app.draw();
+    await new Promise((r) => requestAnimationFrame(r));
+    return performance.now() - start;
+  });
+  // Kept, and drawn in well under a second (it used to take gigabytes).
+  expect(await itemCount(page)).toBe(3);
+  expect(took).toBeLessThan(2000);
+  expect(errors).toEqual([]);
+});
+
+test("unknown option keys are not kept", async ({ page }) => {
+  const options = await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    const extra = { nested: { deeper: [1, 2, 3] } };
+    app.importItems([
+      { id: "p", type: "pen", data: { path: [{ x: 0, y: 0 }, { x: 9, y: 9 }], options: { size: 4, color: "#000", extra } } },
+      { id: "t", type: "text", data: { x: 0, y: 0, content: "hi", options: { fontSize: 16, extra } } },
+    ]);
+    return ["p", "t"].map((id) => app.getItemById(id).export().data.options);
+  });
+  expect(options).toEqual([{ size: 4, color: "#000" }, { fontSize: 16 }]);
 });
 
 test("a peer's partial update is refused when it would break the item", async ({

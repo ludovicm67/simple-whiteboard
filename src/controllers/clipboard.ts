@@ -9,6 +9,7 @@ import type { WhiteboardTool } from "../lib/tool";
 import type { Point } from "../lib/types";
 import { groupBox } from "../lib/group";
 import { parseClipboard, serializeClipboard } from "../lib/clipboardData";
+import { whenIdle } from "../lib/dom";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
 
 type Item = WhiteboardItem<WhiteboardItemType>;
@@ -31,15 +32,27 @@ const LATE_EVENT_DELAY = 1000;
  * What was copied last, shared by every board on the page so items can be
  * copied from one board to another even when the system clipboard cannot be
  * used: the copied items, how many offsets the next paste is shifted by, and
- * whether the system clipboard holds them too.
+ * whether they are the newest copy as far as the page knows: the system
+ * clipboard did not get them, and nothing could have been copied elsewhere
+ * since (the window has not lost the focus).
  */
 let clipboard: {
   id: string;
   items: Exported[];
   cut: boolean;
   pastes: number;
-  written: boolean;
+  newest: boolean;
 } | null = null;
+
+/**
+ * Copying anything elsewhere takes the focus away from the window: from then
+ * on, the system clipboard may hold something newer than the page's copy.
+ */
+const onWindowBlur = () => {
+  if (clipboard) {
+    clipboard.newest = false;
+  }
+};
 
 /** What the board gives the controller, beyond its public methods. */
 export interface ClipboardBridge {
@@ -108,6 +121,8 @@ export class ClipboardController implements ReactiveController {
     timer: ReturnType<typeof setTimeout>;
   } | null = null;
   private fellBack: { kind: Kind; at: number } | null = null;
+  private command: { kind: "copy" | "cut"; count: number | null } | null =
+    null;
 
   private readonly onCopy = (e: ClipboardEvent) => this.handleCopy(e, "copy");
   private readonly onCut = (e: ClipboardEvent) => this.handleCopy(e, "cut");
@@ -127,12 +142,14 @@ export class ClipboardController implements ReactiveController {
     document.addEventListener("copy", this.onCopy);
     document.addEventListener("cut", this.onCut);
     document.addEventListener("paste", this.onPaste);
+    window.addEventListener("blur", onWindowBlur);
   }
 
   hostDisconnected(): void {
     document.removeEventListener("copy", this.onCopy);
     document.removeEventListener("cut", this.onCut);
     document.removeEventListener("paste", this.onPaste);
+    window.removeEventListener("blur", onWindowBlur);
     this.settle();
   }
 
@@ -161,8 +178,8 @@ export class ClipboardController implements ReactiveController {
    * @returns How many items were copied.
    */
   copy(): number {
-    const count = this.copyToPage();
-    if (count > 0) {
+    const count = this.runCommand("copy") ?? this.copyToPage();
+    if (count > 0 && clipboard?.newest) {
       this.writeSystem();
     }
     return count;
@@ -174,8 +191,8 @@ export class ClipboardController implements ReactiveController {
    * @returns How many items were cut.
    */
   cut(): number {
-    const count = this.cutToPage();
-    if (count > 0) {
+    const count = this.runCommand("cut") ?? this.cutToPage();
+    if (count > 0 && clipboard?.newest) {
       this.writeSystem();
     }
     return count;
@@ -241,13 +258,17 @@ export class ClipboardController implements ReactiveController {
             }
           }
         }
-        this.pasteContent(content, at);
+        // The permission prompt may have taken a while: not in the middle of
+        // a gesture, and not on a board that is gone.
+        if (await whenIdle(this.board)) {
+          this.announcePaste(this.pasteContent(content, at));
+        }
         return;
       } catch {
         // Not allowed, or nothing readable: the page's clipboard it is.
       }
     }
-    this.paste(at);
+    this.announcePaste(this.paste(at).length > 0);
   }
 
   /**
@@ -287,6 +308,31 @@ export class ClipboardController implements ReactiveController {
     this.expected = { kind, timer };
   }
 
+  /**
+   * Copy or cut through the browser's copy command, which fires a copy event
+   * (handled like the shortcut's) that can fill the system clipboard right
+   * away, even where `navigator.clipboard` is missing. Browsers only run it
+   * during a user action, while the board has focus.
+   *
+   * @returns How many items were copied, or `null` when the event did not
+   * come.
+   */
+  private runCommand(kind: "copy" | "cut"): number | null {
+    if (typeof document.execCommand !== "function" || !this.owns()) {
+      return null;
+    }
+    const command = { kind, count: null as number | null };
+    this.command = command;
+    try {
+      document.execCommand("copy");
+    } catch {
+      // Not supported: the page's clipboard it is.
+    } finally {
+      this.command = null;
+    }
+    return command.count;
+  }
+
   /** Forget a pending shortcut. */
   private settle(): void {
     if (this.expected) {
@@ -314,13 +360,19 @@ export class ClipboardController implements ReactiveController {
     );
   }
 
-  private handleCopy(e: ClipboardEvent, kind: "copy" | "cut"): void {
+  private handleCopy(e: ClipboardEvent, eventKind: "copy" | "cut"): void {
     if (!this.owns() || !e.clipboardData) {
       return;
     }
+    // A cut asked for by `runCommand` comes as a copy event.
+    const command = this.command;
+    const kind = command?.kind ?? eventKind;
     this.settle();
-    if (!this.isLate(kind)) {
+    if (command || !this.isLate(kind)) {
       const count = kind === "copy" ? this.copyToPage() : this.cutToPage();
+      if (command) {
+        command.count = count;
+      }
       if (count === 0) {
         // Nothing selected: the page keeps its own copy.
         return;
@@ -329,7 +381,7 @@ export class ClipboardController implements ReactiveController {
     }
     if (clipboard) {
       e.clipboardData.setData("text/plain", serializeClipboard(clipboard));
-      clipboard.written = true;
+      clipboard.newest = false;
       e.preventDefault();
     }
   }
@@ -370,13 +422,14 @@ export class ClipboardController implements ReactiveController {
           cut,
           // Cut items are put back in place first, as on the page they left.
           pastes: cut ? 0 : 1,
-          written: true,
+          newest: false,
         };
       }
       return this.paste(at).length > 0;
     }
-    // The system clipboard never got the page's last copy: it is older.
-    if (clipboard && !clipboard.written) {
+    // The system clipboard never got the page's last copy, and nothing was
+    // copied elsewhere since: it is older.
+    if (clipboard?.newest) {
       return this.paste(at).length > 0;
     }
     const tools = [...this.bridge.getTools().values()];
@@ -407,7 +460,7 @@ export class ClipboardController implements ReactiveController {
       items: items.map((item) => structuredClone(item.export())),
       cut: false,
       pastes: 1,
-      written: false,
+      newest: true,
     };
     return items.length;
   }
@@ -436,7 +489,7 @@ export class ClipboardController implements ReactiveController {
     }
     navigator.clipboard.writeText(serializeClipboard(entry)).then(
       () => {
-        entry.written = true;
+        entry.newest = false;
       },
       () => {
         // Not allowed: pasting on this page still works.

@@ -522,17 +522,20 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       this.clickedItemId &&
       this.resizeHandleName
     ) {
-      const deltaX = whiteboardX - this.coords.x;
-      const deltaY = whiteboardY - this.coords.y;
-      this.coords = { x: whiteboardX, y: whiteboardY };
-
       const item = whiteboard.getItemById(this.clickedItemId);
       if (!item) {
         return;
       }
+      // The handles of a turned item are in its own frame: so is the move.
+      const delta = rotatePoint(
+        { x: whiteboardX - this.coords.x, y: whiteboardY - this.coords.y },
+        { x: 0, y: 0 },
+        -item.getRotation()
+      );
+      this.coords = { x: whiteboardX, y: whiteboardY };
       const partialUpdate = item.relativeResizeOperation(
-        deltaX,
-        deltaY,
+        delta.x,
+        delta.y,
         this.resizeHandleName
       );
       if (partialUpdate === null) {

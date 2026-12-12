@@ -268,3 +268,74 @@ test("the context menu pastes from the system clipboard", async ({
   expect(Math.abs((x1 + x2) / 2 - 200)).toBeLessThanOrEqual(1);
   expect(Math.abs((y1 + y2) / 2 - 200)).toBeLessThanOrEqual(1);
 });
+
+test("the context menu's Copy reaches another tab, even over plain HTTP", async ({
+  browser,
+}) => {
+  // As on a page served over plain HTTP: no `navigator.clipboard` at all.
+  const from = await (await browser.newContext()).newPage();
+  await from.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "clipboard", {
+      get: () => undefined,
+    });
+  });
+  await openApp(from);
+  expect(await from.evaluate(() => navigator.clipboard)).toBeUndefined();
+  await load(from, [rect("a", -200, -50, -100, 50)]);
+  const a = await worldToClient(from, -150, 0);
+  await from.mouse.click(a.x, a.y, { button: "right" });
+  await from
+    .locator("simple-whiteboard .context-menu")
+    .getByRole("menuitem", { name: "Copy", exact: true })
+    .click();
+  await expect.poll(() => status(from)).toMatch(/Copied/);
+
+  const to = await openTab(browser);
+  await focusCanvas(to);
+  await to.keyboard.press("ControlOrMeta+v");
+  await expect.poll(() => items(to)).toHaveLength(1);
+  expect((await items(to))[0].type).toBe("rect");
+});
+
+test("a picture decoded in the middle of a drag waits for it to end", async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.evaluate(() =>
+    (document.getElementById("app") as any).setCurrentTool("pen")
+  );
+  const start = await worldToClient(page, -100, 0);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 40, start.y + 20);
+
+  // A picture arrives while the stroke is being drawn.
+  await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 10;
+    canvas.height = 10;
+    const blob = await new Promise<Blob>((resolve) =>
+      canvas.toBlob((b) => resolve(b!), "image/png")
+    );
+    const app = document.getElementById("app") as any;
+    void app
+      .getToolInstance("picture")
+      .insertPicture(new File([blob], "late.png", { type: "image/png" }));
+  });
+  await page.waitForTimeout(300);
+  expect((await items(page)).map((item: any) => item.type)).toEqual(["pen"]);
+  expect(
+    await page.evaluate(() =>
+      (document.getElementById("app") as any).getCurrentTool()
+    )
+  ).toBe("pen");
+
+  await page.mouse.move(start.x + 80, start.y + 40);
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await items(page)).map((item: any) => item.type))
+    .toEqual(["pen", "picture"]);
+  // The stroke and the picture are two undo steps.
+  await page.evaluate(() => (document.getElementById("app") as any).undo());
+  expect((await items(page)).map((item: any) => item.type)).toEqual(["pen"]);
+});
