@@ -595,6 +595,103 @@ export const styles = css`
 
   /* ------------------------------------------------- confirmation dialog */
 
+  /* The right-click menu, placed where the board was clicked. */
+  .context-menu {
+    position: absolute;
+    z-index: 20;
+    min-width: 220px;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--sw-surface-translucent);
+    -webkit-backdrop-filter: var(--sw-glass);
+    backdrop-filter: var(--sw-glass);
+    box-shadow: var(--sw-highlight), var(--sw-shadow);
+    border: 1px solid var(--sw-border);
+    border-radius: var(--sw-radius);
+    color: var(--sw-text);
+    user-select: none;
+    animation: context-menu-pop 0.12s ease;
+  }
+  .context-menu:focus {
+    outline: none;
+  }
+
+  .context-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 10px;
+    border: none;
+    border-radius: var(--sw-radius-sm);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 13.5px;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .context-menu-item:hover:not(:disabled),
+  .context-menu-item:focus-visible {
+    background-color: var(--sw-hover);
+  }
+  .context-menu-item:focus-visible {
+    outline: 2px solid var(--sw-accent);
+    outline-offset: -2px;
+  }
+  .context-menu-item:disabled {
+    color: var(--sw-text-disabled);
+    cursor: default;
+  }
+  .context-menu-item.danger:not(:disabled) {
+    color: var(--sw-danger);
+  }
+
+  .context-menu-icon {
+    display: inline-flex;
+    flex: none;
+    color: var(--sw-text-muted);
+  }
+  .context-menu-item.danger:not(:disabled) .context-menu-icon {
+    color: inherit;
+  }
+  .context-menu-item:disabled .context-menu-icon {
+    color: inherit;
+  }
+
+  .context-menu-label {
+    flex: 1;
+  }
+
+  .context-menu-shortcut {
+    margin-left: 16px;
+    font: inherit;
+    font-size: 12px;
+    color: var(--sw-text-muted);
+  }
+  .context-menu-item:disabled .context-menu-shortcut {
+    color: inherit;
+  }
+
+  .context-menu-separator {
+    height: 1px;
+    margin: 4px 6px;
+    background-color: var(--sw-border);
+  }
+
+  @keyframes context-menu-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
   .confirm {
     margin: auto;
     max-width: min(380px, calc(100% - 32px));

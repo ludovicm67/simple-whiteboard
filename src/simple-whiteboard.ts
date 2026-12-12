@@ -28,6 +28,10 @@ import { renderFooterTools } from "./render/footer";
 import { renderToolsOptions } from "./render/toolOptions";
 import { ItemStore, type ItemInput } from "./controllers/items";
 import { arrangeOrder, type Placement } from "./lib/arrange";
+import { topmostItemAt } from "./lib/hitTest";
+import { ClipboardController } from "./controllers/clipboard";
+import { ContextMenuController } from "./controllers/contextMenu";
+import { HIT_TOLERANCE } from "./lib/canvas";
 import { styles } from "./styles";
 
 import "./components/menu";
@@ -152,6 +156,7 @@ export class SimpleWhiteboard extends LitElement {
     getCanvas: () => this.canvas,
     getCoordsContext: () => this.coordsContext,
     resized: (cleared) => {
+      this.contextMenu.close(false);
       this.toolbar.updateOverflow();
       // A cleared canvas is redrawn right away: resize observers run after
       // this frame's animation callbacks, so a scheduled redraw would leave it
@@ -172,7 +177,14 @@ export class SimpleWhiteboard extends LitElement {
     isConfirmOpen: () => this.confirmation.isOpen,
     isSelectingArea: () => this.exporter.isSelectingArea,
     cancelAreaExport: () => this.exporter.cancelAreaExport(),
+    openContextMenu: () => this.contextMenu.openFromKeyboard(),
   });
+
+  // Copy, cut, paste and duplicate. See `controllers/clipboard.ts`.
+  private readonly clipboard = new ClipboardController(this);
+
+  // The right-click menu. See `controllers/contextMenu.ts`.
+  private readonly contextMenu = new ContextMenuController(this);
 
   // Which theme is in use, for the canvas. See `controllers/theme.ts`.
   private readonly themeState = new ThemeController(this);
@@ -487,7 +499,37 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   handleWheel(e: WheelEvent) {
+    this.contextMenu.close(false);
     this.input.wheel(e);
+  }
+
+  /**
+   * A right-click (or a long press) on the canvas opens the context menu
+   * instead of the browser's own.
+   */
+  handleContextMenu(e: MouseEvent) {
+    e.preventDefault();
+    if (this.exporter.isSelectingArea) {
+      return;
+    }
+    this.contextMenu.openAtPointer(e.offsetX, e.offsetY);
+  }
+
+  /**
+   * Double-clicking a text or a sticky note with the selection tool edits it.
+   */
+  handleDoubleClick(e: MouseEvent) {
+    if (
+      this.exporter.isSelectingArea ||
+      this.currentTool !== this.getDefaultToolName()
+    ) {
+      return;
+    }
+    const { x, y } = this.coordsContext.convertFromCanvas(e.offsetX, e.offsetY);
+    const item = this.getItemAt(x, y);
+    if (item) {
+      this.editItem(item.getId());
+    }
   }
 
   /**
@@ -648,6 +690,8 @@ export class SimpleWhiteboard extends LitElement {
           @touchmove="${this.handleTouchMove}"
           @touchend="${this.handleTouchEnd}"
           @touchcancel="${this.handleTouchCancel}"
+          @contextmenu="${this.handleContextMenu}"
+          @dblclick="${this.handleDoubleClick}"
         ></canvas>
 
         <p id="whiteboard-hint" class="visually-hidden">
@@ -657,7 +701,7 @@ export class SimpleWhiteboard extends LitElement {
           ${this.keyboard.status}
         </p>
 
-        ${this.confirmation.render()}
+        ${this.contextMenu.render()} ${this.confirmation.render()}
       </div>
     `;
   }
@@ -750,6 +794,22 @@ export class SimpleWhiteboard extends LitElement {
     itemId: string,
   ): WhiteboardItem<WhiteboardItemType> | null {
     return this.store.getItemById(itemId);
+  }
+
+  /**
+   * The topmost item at a point in world coordinates: the one a click there
+   * would pick, judged by the item's own shape (near a line's stroke, not
+   * anywhere in its box), with a few pixels of tolerance.
+   *
+   * @param x The x coordinate, in world units.
+   * @param y The y coordinate, in world units.
+   */
+  public getItemAt(
+    x: number,
+    y: number,
+  ): WhiteboardItem<WhiteboardItemType> | null {
+    const tolerance = HIT_TOLERANCE / this.coordsContext.getZoom();
+    return topmostItemAt(this.getItems(), x, y, tolerance);
   }
 
   /**
@@ -974,6 +1034,86 @@ export class SimpleWhiteboard extends LitElement {
     this.batch(() => {
       itemIds.forEach((id) => this.removeItemById(id, sendEvent));
     });
+  }
+
+  // --- Clipboard ---------------------------------------------------------------
+
+  /**
+   * Copy the selected items, to paste them later on this board or another
+   * one on the page.
+   *
+   * @returns How many items were copied.
+   */
+  public copySelection(): number {
+    return this.clipboard.copy();
+  }
+
+  /**
+   * Copy the selected items, then remove them (as one undo step).
+   *
+   * @returns How many items were cut.
+   */
+  public cutSelection(): number {
+    return this.clipboard.cut();
+  }
+
+  /**
+   * Whether there is something to paste.
+   */
+  public canPaste(): boolean {
+    return this.clipboard.canPaste();
+  }
+
+  /**
+   * Add a copy of what was copied or cut last, and select it. Centred on
+   * `at` (world coordinates) when given, otherwise placed a little away from
+   * the copied items, further at each paste.
+   *
+   * @param at Where to put the pasted items.
+   * @returns The ids of the new items.
+   */
+  public paste(at?: Point): string[] {
+    return this.clipboard.paste(at);
+  }
+
+  /**
+   * Add a copy of the selected items next to them, and select it. Leaves the
+   * clipboard alone.
+   *
+   * @returns The ids of the new items.
+   */
+  public duplicateSelection(): string[] {
+    return this.clipboard.duplicate();
+  }
+
+  // --- Editing ---------------------------------------------------------------
+
+  /**
+   * Whether the content of an item can be edited (the words of a text or a
+   * sticky note), with `editItem()`.
+   *
+   * @param itemId The ID of the item.
+   */
+  public canEditItem(itemId: string): boolean {
+    const item = this.getItemById(itemId);
+    const tool = item && this.getToolInstance(item.getType());
+    return !!item && !!tool && tool.canEditItem(item);
+  }
+
+  /**
+   * Select an item and start editing its content, when it can be edited.
+   *
+   * @param itemId The ID of the item.
+   * @returns Whether editing started.
+   */
+  public editItem(itemId: string): boolean {
+    const item = this.getItemById(itemId);
+    const tool = item && this.getToolInstance(item.getType());
+    if (!item || !tool || !tool.canEditItem(item)) {
+      return false;
+    }
+    tool.editItem(item);
+    return true;
   }
 
   /**

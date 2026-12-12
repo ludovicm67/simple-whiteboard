@@ -95,6 +95,24 @@ whiteboard.getSelectedItems(); // the items, in stacking order
 `getSelectedItemId()` and `getSelectedItem()` only return something when
 exactly one item is selected.
 
+### Context menu and shortcuts
+
+Right-click an item (or the selection) for a menu to edit its text, cut, copy,
+paste, duplicate, arrange or delete it; right-click the empty board to paste or
+select everything. From the keyboard, the context menu key or `Shift`+`F10`
+opens it. Double-clicking a text or a sticky note edits it.
+
+| Shortcut                                  | Action                         |
+| ----------------------------------------- | ------------------------------ |
+| `Ctrl`/`Cmd`+`C`, `X`, `V`                | Copy, cut, paste               |
+| `Ctrl`/`Cmd`+`D`                          | Duplicate                      |
+| `Ctrl`/`Cmd`+`]`, `Ctrl`/`Cmd`+`[`        | Bring forward, send backward   |
+| `Ctrl`/`Cmd`+`Shift`+`]`, `[`             | Bring to front, send to back   |
+| `Ctrl`/`Cmd`+`A`                          | Select everything              |
+| `Backspace`/`Delete`                      | Delete the selection           |
+
+Copied items can be pasted into another board on the same page.
+
 ### Undo / redo
 
 Every drawing, edit, move, resize, deletion and clear can be undone and redone,

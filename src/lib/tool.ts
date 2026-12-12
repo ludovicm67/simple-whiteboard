@@ -218,6 +218,26 @@ export abstract class WhiteboardTool<
   }
 
   /**
+   * Whether the tool can edit the content of one of its items (e.g. the
+   * words of a text), with `editItem()`. False by default.
+   *
+   * @param _item The item to edit.
+   */
+  public canEditItem(_item: ItemType): boolean {
+    return false;
+  }
+
+  /**
+   * Start editing the content of one of the tool's items: what the context
+   * menu's "Edit text" entry and a double-click do. Does nothing by default.
+   *
+   * @param _item The item to edit.
+   */
+  public editItem(_item: ItemType): void {
+    // Implement this method in the tool class if needed.
+  }
+
+  /**
    * Called when a mouse button is pressed on the canvas, just before
    * `handleDrawingStart`: gives access to the event itself (e.g. to know
    * whether a modifier key is held). Does nothing by default.
