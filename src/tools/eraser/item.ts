@@ -7,6 +7,7 @@ import {
 import { DrawingContext } from "../../lib/types";
 import { drawInWorld, themeColor } from "../../lib/canvas";
 import { getSvgPathFromStroke } from "../../lib/svg";
+import { pointsBounds } from "../../lib/geometry";
 import {
   arrayOf,
   MAX_POINTS,
@@ -27,7 +28,7 @@ export const ERASER_ITEM_TYPE = "eraser";
  * board (an import, a peer's change) before it is built.
  */
 export const ERASER_DATA: Validator = object({
-  path: arrayOf(point, MAX_POINTS),
+  path: arrayOf(point, MAX_POINTS, 1),
   options: object({
     color: optional(string()),
     size: optional(number(0, 500)),
@@ -201,13 +202,11 @@ export class EraserItem extends WhiteboardItem<EraserItemType> {
     const strokeWidth = this.options.size ?? 1;
     const halfStrokeWidth = strokeWidth / 2;
 
-    const xValues = this.path.map(({ x }) => x);
-    const yValues = this.path.map(({ y }) => y);
-
-    const minX = Math.min(...xValues) - halfStrokeWidth;
-    const minY = Math.min(...yValues) - halfStrokeWidth;
-    const maxX = Math.max(...xValues) + halfStrokeWidth;
-    const maxY = Math.max(...yValues) + halfStrokeWidth;
+    const bounds = pointsBounds(this.path);
+    const minX = bounds.x - halfStrokeWidth;
+    const minY = bounds.y - halfStrokeWidth;
+    const maxX = bounds.x + bounds.width + halfStrokeWidth;
+    const maxY = bounds.y + bounds.height + halfStrokeWidth;
 
     return {
       x: minX,

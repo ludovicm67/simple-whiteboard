@@ -284,3 +284,103 @@ test("a peer's partial update is refused when it would break the item", async ({
   expect(x2.afterBad).toBe(x2.before);
   expect(x2.afterGood).toBe(80);
 });
+
+test("a sticky note with a huge paragraph is drawn quickly", async ({
+  page,
+}) => {
+  const errors = pageErrors(page);
+  const elapsed = await page.evaluate(async () => {
+    const app = document.getElementById("app") as any;
+    app.importItems([
+      {
+        id: "s",
+        type: "sticky",
+        data: { x1: -1e6, y1: -1e6, x2: 1e6, y2: 1e6, content: "a ".repeat(50000), fontSize: 20 },
+      },
+    ]);
+    const start = performance.now();
+    for (let i = 0; i < 3; i++) {
+      app.draw();
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+    }
+    return performance.now() - start;
+  });
+  // Measuring the growing line took minutes; now it is a fraction of a second.
+  expect(elapsed).toBeLessThan(3000);
+  expect(errors).toEqual([]);
+});
+
+test("a stroke without points is refused, so boxes stay finite", async ({
+  page,
+}) => {
+  const result = await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    const error = console.error;
+    console.error = () => {};
+    try {
+      app.importItems([
+        { id: "p", type: "pen", data: { path: [], options: { size: 4 } } },
+        { id: "e", type: "eraser", data: { path: [], options: { size: 4 } } },
+        { id: "r", type: "rect", data: { x1: 0, y1: 0, x2: 10, y2: 10, options: {} } },
+      ]);
+    } finally {
+      console.error = error;
+    }
+    return app.getItems().map((item: any) => item.getId());
+  });
+  expect(result).toEqual(["r"]);
+});
+
+test("a stroke with very many points has a box", async ({ page }) => {
+  const box = await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    const path = Array.from({ length: 90_000 }, (_, i) => ({
+      x: i % 300,
+      y: Math.floor(i / 300),
+    }));
+    app.importItems([{ id: "p", type: "pen", data: { path, options: { size: 2 } } }]);
+    return app.getItemById("p").getBounds();
+  });
+  expect(box).toEqual({ x: -1, y: -1, width: 301, height: 301 });
+});
+
+test("an update carrying another item's id is refused", async ({ page }) => {
+  const ids = await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    const rect = (id: string) => ({
+      id,
+      type: "rect",
+      data: { x1: 0, y1: 0, x2: 10, y2: 10, options: {} },
+    });
+    app.importItems([rect("a"), rect("b")]);
+    const error = console.error;
+    console.error = () => {};
+    try {
+      app.updateItem("a", rect("b"));
+    } finally {
+      console.error = error;
+    }
+    return app.getItems().map((item: any) => item.getId());
+  });
+  expect(ids).toEqual(["a", "b"]);
+});
+
+test("the text editors hold no more than an item may", async ({ page }) => {
+  const lengths = await page.evaluate(async () => {
+    const app = document.getElementById("app") as any;
+    app.importItems([
+      { id: "t", type: "text", data: { x: 0, y: 0, content: "hi", options: { fontSize: 16 } } },
+      { id: "s", type: "sticky", data: { x1: 100, y1: 0, x2: 200, y2: 100, content: "", fontSize: 16 } },
+    ]);
+    const result: number[] = [];
+    for (const id of ["t", "s"]) {
+      app.editItem(id);
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      const editor = (document.activeElement?.shadowRoot?.activeElement ??
+        document.activeElement) as HTMLTextAreaElement;
+      result.push(editor.maxLength);
+    }
+    return result;
+  });
+  expect(lengths).toEqual([100_000, 100_000]);
+});

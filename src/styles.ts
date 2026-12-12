@@ -509,13 +509,13 @@ export const styles = css`
       box-shadow 0.15s ease;
   }
 
-  .layer-button:hover:not(:disabled) {
+  .layer-button:hover:not([aria-disabled="true"]) {
     background-color: var(--sw-surface);
     color: var(--sw-accent);
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
   }
 
-  .layer-button:disabled {
+  .layer-button[aria-disabled="true"] {
     color: var(--sw-text-disabled);
     cursor: default;
   }
@@ -560,15 +560,15 @@ export const styles = css`
     transition: background-color 0.15s ease;
   }
 
-  .history-button:hover:not(:disabled) {
+  .history-button:hover:not([aria-disabled="true"]) {
     background-color: var(--sw-hover);
   }
 
-  .history-button:active:not(:disabled) {
+  .history-button:active:not([aria-disabled="true"]) {
     background-color: var(--sw-pressed);
   }
 
-  .history-button:disabled {
+  .history-button[aria-disabled="true"] {
     color: var(--sw-text-disabled);
     cursor: default;
   }

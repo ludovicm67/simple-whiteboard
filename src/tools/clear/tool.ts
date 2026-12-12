@@ -29,6 +29,11 @@ export class ClearTool extends WhiteboardTool<ClearItem> {
     return CLEAR_TOOL_NAME;
   }
 
+  /** Clearing is a one-off action, not a mode. */
+  public override isAction(): boolean {
+    return true;
+  }
+
   /**
    * Called when the tool is selected.
    *
@@ -56,6 +61,7 @@ export class ClearTool extends WhiteboardTool<ClearItem> {
 
     if (confirmed) {
       simpleWhiteboard.clearWhiteboard();
+      simpleWhiteboard.announce(i18n.t("whiteboard-cleared"));
     }
 
     // Clearing is a one-off action, not a mode: go back to the previous tool

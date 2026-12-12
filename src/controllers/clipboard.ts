@@ -66,6 +66,11 @@ export interface ClipboardBridge {
   getTools(): Map<string, WhiteboardTool<Item>>;
   /** Say something to assistive technology. */
   announce(message: string): void;
+  /**
+   * Whether a dialog or the context menu is open: the shortcuts would act on
+   * the board behind it.
+   */
+  isBlocked(): boolean;
 }
 
 /** What a paste brings: files (e.g. a picture), and text. */
@@ -375,11 +380,16 @@ export class ClipboardController implements ReactiveController {
   }
 
   private handleCopy(e: ClipboardEvent, eventKind: "copy" | "cut"): void {
+    // A cut asked for by `runCommand` comes as a copy event.
+    const command = this.command;
     if (!this.owns() || !e.clipboardData) {
       return;
     }
-    // A cut asked for by `runCommand` comes as a copy event.
-    const command = this.command;
+    // The menu's own Copy and Cut go on; the shortcuts behind it do not.
+    if (!command && this.bridge.isBlocked()) {
+      this.settle();
+      return;
+    }
     const kind = command?.kind ?? eventKind;
     this.settle();
     if (command || !this.isLate(kind)) {
@@ -402,6 +412,10 @@ export class ClipboardController implements ReactiveController {
 
   private handlePaste(e: ClipboardEvent): void {
     if (!this.owns()) {
+      return;
+    }
+    if (this.bridge.isBlocked()) {
+      this.settle();
       return;
     }
     this.settle();
@@ -555,7 +569,8 @@ export class ClipboardController implements ReactiveController {
   private build(exported: Exported[]): Item[] {
     return exported.flatMap((item) => {
       const tool = this.board.getToolInstance(item.type);
-      if (!tool || tool.validateData(item.data)) {
+      // A tool that does not extend `WhiteboardTool` may not check data.
+      if (!tool || tool.validateData?.(item.data)) {
         return [];
       }
       return [tool.import({ ...structuredClone(item), id: uuidv4() })];

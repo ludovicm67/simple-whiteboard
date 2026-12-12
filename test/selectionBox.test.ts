@@ -183,6 +183,19 @@ test("unionBox spans every box and skips missing ones", () => {
   );
 });
 
+test("unionBox leaves out boxes that are not finite", () => {
+  const box = { x: 1, y: 2, width: 3, height: 4 };
+  assert.deepEqual(
+    unionBox([
+      { x: Infinity, y: Infinity, width: -Infinity, height: -Infinity },
+      box,
+      { x: NaN, y: 0, width: 1, height: 1 },
+    ]),
+    box
+  );
+  assert.equal(unionBox([{ x: NaN, y: 0, width: 1, height: 1 }]), null);
+});
+
 test("containsBox and boxFromPoints", () => {
   const area = boxFromPoints({ x: 50, y: 40 }, { x: 0, y: 0 });
   assert.deepEqual(area, { x: 0, y: 0, width: 50, height: 40 });

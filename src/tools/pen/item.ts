@@ -8,7 +8,11 @@ import { BoundingRect, DrawingContext, ResizeHandle } from "../../lib/types";
 import { mapPoint, padBox } from "../../lib/selectionBox";
 import { drawInWorld, themeColor } from "../../lib/canvas";
 import { getSvgPathFromStroke } from "../../lib/svg";
-import { distance, distanceToSegment } from "../../lib/geometry";
+import {
+  distance,
+  distanceToSegment,
+  pointsBounds,
+} from "../../lib/geometry";
 import {
   angle,
   arrayOf,
@@ -31,7 +35,7 @@ export const PEN_ITEM_TYPE = "pen";
  */
 export const PEN_DATA: Validator = object({
   rotation: optional(angle),
-  path: arrayOf(point, MAX_POINTS),
+  path: arrayOf(point, MAX_POINTS, 1),
   options: object({
     color: optional(string()),
     size: optional(number(0, 500)),
@@ -238,13 +242,11 @@ export class PenItem extends WhiteboardItem<PenItemType> {
     const strokeWidth = this.options.size ?? 1;
     const halfStrokeWidth = strokeWidth / 2;
 
-    const xValues = this.path.map(({ x }) => x);
-    const yValues = this.path.map(({ y }) => y);
-
-    const minX = Math.min(...xValues) - halfStrokeWidth;
-    const minY = Math.min(...yValues) - halfStrokeWidth;
-    const maxX = Math.max(...xValues) + halfStrokeWidth;
-    const maxY = Math.max(...yValues) + halfStrokeWidth;
+    const bounds = pointsBounds(this.path);
+    const minX = bounds.x - halfStrokeWidth;
+    const minY = bounds.y - halfStrokeWidth;
+    const maxX = bounds.x + bounds.width + halfStrokeWidth;
+    const maxY = bounds.y + bounds.height + halfStrokeWidth;
 
     return {
       x: minX,

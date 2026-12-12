@@ -240,6 +240,8 @@ export class TextItem extends WhiteboardItem<TextItemType> {
       if (!textareaElement) {
         textareaElement = document.createElement("textarea");
         textareaElement.id = TEXTAREA_EDIT_ID;
+        // No more than an item may hold (peers and undo would refuse it).
+        textareaElement.maxLength = MAX_TEXT_LENGTH;
         textareaElement.setAttribute(
           "aria-label",
           whiteboard?.getI18nContext().t("tool-text-edit") ?? "Edit your text"

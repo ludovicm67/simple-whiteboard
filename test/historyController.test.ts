@@ -27,6 +27,7 @@ const makeHost = () => ({
       this.items.splice(k, 0, next);
       this.events.push({ type: "add", item: next });
     }
+    return true;
   },
   removeItemById(id: string, sendEvent: boolean) {
     const at = this.items.findIndex((i) => i.id === id);
@@ -184,6 +185,67 @@ test("undoing a removal puts the item back between its old neighbours", () => {
 
   history.undo();
   assert.deepEqual(ids(host), ["a", "b", "c", "x"]);
+});
+
+test("undoing a removal below other items tells peers where it goes", () => {
+  const { host, history } = setup(item("a"), item("b"), item("c"));
+  local(history, () => host.items.splice(1, 1));
+  host.events.length = 0;
+  history.undo();
+  assert.deepEqual(ids(host), ["a", "b", "c"]);
+  // An `add` carries no position: peers put it on top, then the order.
+  assert.deepEqual(
+    itemEvents(host).map((e) => e.type),
+    ["add", "reorder"]
+  );
+  assert.deepEqual(itemEvents(host)[1].order, ["a", "b", "c"]);
+});
+
+test("undoing a removal of the top item sends no order", () => {
+  const { host, history } = setup(item("a"), item("b"));
+  local(history, () => host.items.splice(1, 1));
+  host.events.length = 0;
+  history.undo();
+  assert.deepEqual(
+    itemEvents(host).map((e) => e.type),
+    ["add"]
+  );
+});
+
+test("an item the board refuses to put back is not taken as restored", () => {
+  const { host, history } = setup(item("a", 1));
+  local(history, () => (host.items[0] = item("a", 2)));
+  // The board now refuses the old version (say it no longer validates).
+  host.putItem = () => false;
+  history.undo();
+  assert.equal(host.items[0].data.v, 2);
+  // A step that changes nothing is dropped, rather than counted as undone.
+  assert.equal(history.canRedo(), false);
+  // And the board as it is stays the known state: nothing new to record.
+  history.commit();
+  assert.equal(history.canUndo(), false);
+});
+
+test("a local change not yet committed can already be undone", () => {
+  const { host, history } = setup(item("a", 1));
+  assert.equal(history.canUndo(), false);
+  host.items[0] = item("a", 2);
+  history.noteChange();
+  assert.equal(history.canUndo(), true);
+  const changed = host.events.filter((e) => "canUndo" in e);
+  assert.deepEqual(changed.at(-1), { canUndo: true, canRedo: false });
+
+  history.undo();
+  assert.equal(host.items[0].data.v, 1);
+  assert.equal(history.canRedo(), true);
+});
+
+test("a noted change that changed nothing leaves nothing to undo", () => {
+  const { history } = setup(item("a", 1));
+  history.noteChange();
+  assert.equal(history.canUndo(), true);
+  history.commit();
+  assert.equal(history.canUndo(), false);
 });
 
 test("undoing a reorder only moves that item back", () => {

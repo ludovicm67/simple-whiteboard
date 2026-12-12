@@ -244,7 +244,19 @@ export class ItemStore {
 
   // --- Create / update / delete ----------------------------------------------
 
+  /**
+   * Before a local change that is its own undo step: record what was still
+   * pending (text being typed, an option set in the panel) as a step of its
+   * own, so it is not undone along with this change.
+   */
+  private commitPending(sendEvent: boolean): void {
+    if (sendEvent && !this.host.isInteracting()) {
+      this.host.commitHistory();
+    }
+  }
+
   addItem(item: WhiteboardItem<WhiteboardItemType>, sendEvent = true): void {
+    this.commitPending(sendEvent);
     this.items.push(item);
     this.host.draw();
 
@@ -285,6 +297,16 @@ export class ItemStore {
   updateItemById(itemId: string, item: ItemInput, sendEvent = false): void {
     const index = this.getItemIndexById(itemId);
     if (index === null) {
+      return;
+    }
+    // Replacing an item by another one would leave two items with that id
+    // (or lose this one): an update keeps the item's id.
+    const newId = isLiveItem(item) ? item.getId() : item?.id;
+    if (newId !== itemId) {
+      console.error(
+        `Invalid update of item "${itemId}": it carries the id ` +
+          `"${String(newId)}" ; skipping it`
+      );
       return;
     }
     const newItem = this.toLiveItem(item);
@@ -354,6 +376,7 @@ export class ItemStore {
       return;
     }
 
+    this.commitPending(sendEvent);
     // Remove the item from the list and run its cleanup callback.
     this.items.splice(index, 1).forEach((item) => item.onRemove());
     this.pruneSelection();
@@ -495,6 +518,7 @@ export class ItemStore {
       return;
     }
 
+    this.commitPending(sendEvent);
     const [item] = this.items.splice(fromIndex, 1);
     this.items.splice(target, 0, item);
     this.host.draw();
@@ -546,6 +570,7 @@ export class ItemStore {
    * apply a stacking-order change coming from another client.
    */
   applyItemsOrder(orderIds: string[], sendEvent = false): void {
+    this.commitPending(sendEvent);
     const byId = new Map(this.items.map((item) => [item.getId(), item]));
     const reordered: WhiteboardItem<WhiteboardItemType>[] = [];
 

@@ -8,6 +8,7 @@ import {
   distanceToSegment,
   circleIntersectsRect,
   dotGridPositions,
+  pointsBounds,
 } from "../src/lib/geometry.ts";
 
 test("clamp keeps values within the range", () => {
@@ -161,4 +162,23 @@ test("dotGridPositions returns nothing for degenerate input", () => {
     ),
     []
   );
+});
+
+test("pointsBounds spans every point, even very many of them", () => {
+  assert.deepEqual(pointsBounds([]), { x: 0, y: 0, width: 0, height: 0 });
+  assert.deepEqual(
+    pointsBounds([
+      { x: 3, y: -1 },
+      { x: -2, y: 4 },
+    ]),
+    { x: -2, y: -1, width: 5, height: 5 }
+  );
+  // More points than some browsers take as arguments to `Math.min(...)`.
+  const many = Array.from({ length: 200_000 }, (_, i) => ({ x: i, y: -i }));
+  assert.deepEqual(pointsBounds(many), {
+    x: 0,
+    y: -199_999,
+    width: 199_999,
+    height: 199_999,
+  });
 });

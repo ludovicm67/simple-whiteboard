@@ -9,6 +9,7 @@ import { SimpleWhiteboard } from "../../simple-whiteboard";
 import { findParentWhiteboard } from "../../lib/dom";
 import { roundedRectPath } from "../../lib/canvas";
 import { NOTE_COLORS } from "../../lib/palette";
+import { wrapText } from "../../lib/wrapText";
 import {
   angle,
   coordinate,
@@ -67,35 +68,6 @@ export interface StickyItemType extends RotatableItemType {
   fontSize: number;
 }
 
-/**
- * Split text into lines that fit within `maxWidth`, honoring explicit line
- * breaks and wrapping long words when needed.
- */
-const wrapText = (
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number
-): string[] => {
-  const lines: string[] = [];
-  for (const paragraph of text.split("\n")) {
-    if (paragraph === "") {
-      lines.push("");
-      continue;
-    }
-    let line = "";
-    for (const word of paragraph.split(" ")) {
-      const candidate = line ? `${line} ${word}` : word;
-      if (ctx.measureText(candidate).width <= maxWidth || !line) {
-        line = candidate;
-      } else {
-        lines.push(line);
-        line = word;
-      }
-    }
-    lines.push(line);
-  }
-  return lines;
-};
 
 /**
  * Class for a sticky-note item: a colored, resizable box with editable text.
@@ -117,6 +89,15 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
 
   private whiteboard: SimpleWhiteboard | null = null;
   private editElement: HTMLTextAreaElement | null = null;
+
+  /** The lines last wrapped, and what they were wrapped for. */
+  private wrapped: {
+    content: string;
+    fontSize: number;
+    width: number;
+    height: number;
+    lines: string[];
+  } | null = null;
 
   constructor(item: StickyItemType, id?: string) {
     super(item, id);
@@ -223,9 +204,9 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
       roundedRectPath(ctx, x, y, width, height, CORNER_RADIUS * zoom);
       ctx.clip();
       ctx.fillStyle = this.color;
-      ctx.font = `${fontSize}px sans-serif`;
       ctx.textBaseline = "top";
-      const lines = wrapText(ctx, this.content, width - 2 * padding);
+      const lines = this.wrappedLines(ctx);
+      ctx.font = `${fontSize}px sans-serif`;
       lines.forEach((line, i) => {
         ctx.fillText(line, x + padding, y + padding + i * lineHeight);
       });
@@ -233,6 +214,40 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
     }
 
     this.renderEditor(parent, x, y, width, height, zoom);
+  }
+
+  /**
+   * The note's text, wrapped to its width in world units (so zooming does not
+   * wrap it again), and kept until the text, font size or size change.
+   */
+  private wrappedLines(ctx: CanvasRenderingContext2D): string[] {
+    const { width, height } = this.getBoundingBox();
+    const cached = this.wrapped;
+    if (
+      cached &&
+      cached.content === this.content &&
+      cached.fontSize === this.fontSize &&
+      cached.width === width &&
+      cached.height === height
+    ) {
+      return cached.lines;
+    }
+    ctx.font = `${this.fontSize}px sans-serif`;
+    const lineHeight = this.fontSize * LINE_HEIGHT_FACTOR;
+    const lines = wrapText(
+      (text) => ctx.measureText(text).width,
+      this.content,
+      width - 2 * PADDING,
+      Math.ceil(Math.max(0, height - 2 * PADDING) / lineHeight) + 1
+    );
+    this.wrapped = {
+      content: this.content,
+      fontSize: this.fontSize,
+      width,
+      height,
+      lines,
+    };
+    return lines;
   }
 
   /**
@@ -253,6 +268,8 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
     let textarea = this.editElement;
     if (!textarea) {
       textarea = document.createElement("textarea");
+      // No more than an item may hold (peers and undo would refuse it).
+      textarea.maxLength = MAX_TEXT_LENGTH;
       textarea.setAttribute(
         "aria-label",
         this.whiteboard?.getI18nContext().t("tool-sticky-edit") ?? "Edit note"

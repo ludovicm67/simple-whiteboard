@@ -19,6 +19,7 @@ export interface ContextMenuBridge {
   selectAll(): void;
   duplicateSelection(): void;
   removeItems(items: WhiteboardItem<WhiteboardItemType>[]): void;
+  announce(message: string): void;
 }
 
 /** A keyboard shortcut, shown next to a menu entry. */
@@ -295,7 +296,10 @@ export class ContextMenuController implements ReactiveController {
       disabled: arrangeOrder(order, ids, placement).every(
         (id, index) => id === order[index]
       ),
-      run: () => board.arrangeItems(ids, placement, true),
+      run: () => {
+        board.arrangeItems(ids, placement, true);
+        this.bridge.announce(i18n.t("whiteboard-arranged"));
+      },
     });
 
     const editable = ids.length === 1 && board.canEditItem(ids[0]);

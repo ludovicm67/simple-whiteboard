@@ -53,6 +53,12 @@ test("arrays check their length and every entry, naming the bad one", () => {
   assert.notEqual(validate({ length: 1 }, arrayOf(number(), 2)), null);
 });
 
+test("arrays can require a minimum length", () => {
+  const path = arrayOf(point, 10, 1);
+  assert.match(validate([], path)!, /^data must have at least 1 entries/);
+  assert.equal(validate([{ x: 0, y: 0 }], path), null);
+});
+
 test("objects check their listed fields and keep the others", () => {
   const shape = object({ x: coordinate });
   assert.equal(validate({ x: 1, extra: "kept" }, shape), null);

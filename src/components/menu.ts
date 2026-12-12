@@ -206,9 +206,24 @@ export class SimpleWhiteboardMenu extends LitElement {
       return;
     }
     if (this.isMenuOpen) {
-      this.isMenuOpen = false;
+      this.closeMenu();
     }
   };
+
+  /**
+   * Close the menu. Focus inside it (on an entry about to be hidden) goes back
+   * to the menu button, rather than being dropped to the page.
+   */
+  private closeMenu(): void {
+    const focused = this.shadowRoot?.activeElement;
+    this.isMenuOpen = false;
+    this.setSubmenu(null);
+    if (focused?.closest(".dropdown")) {
+      this.shadowRoot
+        ?.querySelector<HTMLButtonElement>(".menu-button")
+        ?.focus();
+    }
+  }
 
   connectedCallback(): void {
     if (!this.instance) {
@@ -317,14 +332,15 @@ export class SimpleWhiteboardMenu extends LitElement {
                 aria-checked=${isActive}
                 @click=${() => {
                   i18nContext.setLocale(locale.value);
-                  this.isMenuOpen = false;
-                  this.setSubmenu(null);
+                  this.closeMenu();
                 }}
               >
                 <span class="submenu-check"
                   >${isActive ? this.icon("Check", 15) : null}</span
                 >
-                <span class="menu-item-label">${locale.label}</span>
+                <span class="menu-item-label" lang=${locale.value}
+                  >${locale.label}</span
+                >
               </button>
             </li>`;
           })}
@@ -344,7 +360,7 @@ export class SimpleWhiteboardMenu extends LitElement {
         fileName: this.exportFileName(),
       });
     }
-    this.isMenuOpen = false;
+    this.closeMenu();
   }
 
   exportFullViewAsPng() {
@@ -353,7 +369,7 @@ export class SimpleWhiteboardMenu extends LitElement {
         fileName: this.exportFileName("-full"),
       });
     }
-    this.isMenuOpen = false;
+    this.closeMenu();
   }
 
   exportSelectedAreaAsPng() {
@@ -379,7 +395,7 @@ export class SimpleWhiteboardMenu extends LitElement {
         <div class="btn-container">
           <button
             class="menu-button ${this.isMenuOpen ? "active" : ""}"
-            aria-label="Menu"
+            aria-label=${i18nContext.t("menu-label")}
             aria-haspopup="true"
             aria-expanded=${this.isMenuOpen}
             @click=${() => (this.isMenuOpen = !this.isMenuOpen)}

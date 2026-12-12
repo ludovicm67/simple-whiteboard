@@ -168,9 +168,23 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
   // Close the dropdown when pressing Escape.
   private readonly onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && this.isOpen) {
-      this.isOpen = false;
+      this.close();
     }
   };
+
+  /**
+   * Close the dropdown. Focus inside it (on a level about to be hidden) goes
+   * back to the button, rather than being dropped to the page.
+   */
+  private close(): void {
+    const focused = this.shadowRoot?.activeElement;
+    this.isOpen = false;
+    if (focused?.closest(".dropdown")) {
+      this.shadowRoot
+        ?.querySelector<HTMLButtonElement>(".zoom-button")
+        ?.focus();
+    }
+  }
 
   connectedCallback(): void {
     document.addEventListener("pointerdown", this.onDocumentPointerDown);
@@ -186,7 +200,7 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
 
   private select(level: number): void {
     this.instance?.setZoom(level);
-    this.isOpen = false;
+    this.close();
   }
 
   private label(level: number): string {
@@ -200,7 +214,7 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
       <button
         class="zoom-button ${this.isOpen ? "open" : ""}"
         title=${title}
-        aria-label=${title}
+        aria-label=${`${title} ${this.label(this.zoom)}`}
         aria-haspopup="true"
         aria-expanded=${this.isOpen}
         @click=${() => (this.isOpen = !this.isOpen)}

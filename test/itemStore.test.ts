@@ -75,7 +75,8 @@ test("addItem appends, draws, emits an add event and commits when idle", () => {
     ["a"]
   );
   assert.equal(host.draws, 1);
-  assert.equal(host.commits, 1);
+  // Once before (what was pending is a step of its own), once after.
+  assert.equal(host.commits, 2);
   assert.equal(host.events.length, 1);
   assert.equal(host.events[0].type, "add");
 });
@@ -111,7 +112,8 @@ test("removeItemById removes, runs onRemove, emits and commits", () => {
   );
   assert.equal(b.removed, true);
   assert.equal(host.events.at(-1).type, "remove");
-  assert.equal(host.commits, 1);
+  // Once before (what was pending is a step of its own), once after.
+  assert.equal(host.commits, 2);
 });
 
 test("removeItemById is a no-op for an unknown id", () => {
@@ -324,6 +326,45 @@ test("update events carry the exported item, and updates accept it", () => {
     itemId: "a",
     item: { id: "a", type: "mock", data: {} },
   });
+});
+
+test("an update that carries another item's id is refused", () => {
+  const { host, store, ids0 } = storeWith("a", "b");
+  host.tools.set("mock", { import: (e: any) => makeItem(e.id) });
+  host.events.length = 0;
+  const error = console.error;
+  console.error = () => {};
+  try {
+    store.updateItem("a", { id: "b", type: "mock", data: {} } as any);
+    store.updateItemById("a", makeItem("b") as any, true);
+  } finally {
+    console.error = error;
+  }
+  assert.deepEqual(ids0(), ["a", "b"]);
+  assert.equal(host.events.length, 0);
+});
+
+test("a local step first records what was pending, as a step of its own", () => {
+  const { host, store } = storeWith("a", "b", "c");
+  // What each commit sees: the board before and after the change.
+  const seen: string[][] = [];
+  host.commitHistory = () => {
+    seen.push(store.getItems().map((i) => i.getId()));
+  };
+  store.removeItemById("b", true);
+  store.moveItemToIndex("c", 0);
+  store.applyItemsOrder(["a", "c"], true);
+  store.addItem(makeItem("d") as any);
+  assert.deepEqual(seen, [
+    ["a", "b", "c"],
+    ["a", "c"],
+    ["a", "c"],
+    ["c", "a"],
+    ["c", "a"],
+    ["a", "c"],
+    ["a", "c"],
+    ["a", "c", "d"],
+  ]);
 });
 
 test("importItem throws for an unknown tool when shouldThrow is set", () => {

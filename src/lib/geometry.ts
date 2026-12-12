@@ -46,6 +46,28 @@ export const clamp = (value: number, min: number, max: number): number =>
  * @param b The second point.
  * @returns The distance between the two points.
  */
+/**
+ * The box around a list of points (empty when there are none). A loop rather
+ * than `Math.min(...xs)`: some browsers refuse calls with more than 65,536
+ * arguments, which a long stroke has.
+ */
+export const pointsBounds = (points: readonly Point[]): Rect => {
+  if (points.length === 0) {
+    return { x: 0, y: 0, width: 0, height: 0 };
+  }
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const { x, y } of points) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+};
+
 export const distance = (a: Point, b: Point): number => {
   const dx = a.x - b.x;
   const dy = a.y - b.y;

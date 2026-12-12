@@ -18,7 +18,10 @@ export interface HistoryHost {
    * Replace the item with the same id, or insert it at `index` when there is
    * none, emitting an `update` or `add` event.
    */
-  putItem(item: ExportedWhiteboardItem<WhiteboardItemType>, index?: number): void;
+  putItem(
+    item: ExportedWhiteboardItem<WhiteboardItemType>,
+    index?: number
+  ): boolean;
   /** Remove an item, emitting a `remove` event when `sendEvent` is set. */
   removeItemById(itemId: string, sendEvent: boolean): void;
   /** Apply a stacking order, emitting a `reorder` event when `sendEvent` is set. */
@@ -58,6 +61,11 @@ export class HistoryController {
   // themselves recorded as new steps.
   private applying = false;
 
+  // `true` once the board changed locally since the last commit: such a
+  // change (typing, an option set in the panel) is only recorded at the next
+  // commit, but can already be undone.
+  private pending = false;
+
   private readonly host: HistoryHost;
 
   // Note: an explicit field + assignment (rather than a TypeScript "parameter
@@ -96,6 +104,7 @@ export class HistoryController {
     // they were enabled (not on start-up, where it would be a wasted update).
     const hadSteps = this.canUndo() || this.canRedo();
     this.baseline = this.snapshot();
+    this.pending = false;
     this.undoStack = [];
     this.redoStack = [];
     if (hadSteps) {
@@ -112,10 +121,17 @@ export class HistoryController {
     if (this.applying) {
       return;
     }
+    const wasPending = this.pending;
+    this.pending = false;
     const current = this.snapshot();
     const change = diffSnapshots(this.baseline, current);
     this.baseline = current;
     if (!change) {
+      if (wasPending && this.undoStack.length === 0) {
+        // The change turned out to be no change: nothing to undo after all.
+        this.host.requestUpdate();
+        this.dispatchChanged();
+      }
       return;
     }
 
@@ -167,7 +183,23 @@ export class HistoryController {
    * Whether there is a change that can be undone.
    */
   canUndo(): boolean {
-    return this.undoStack.length > 0;
+    return this.undoStack.length > 0 || this.pending;
+  }
+
+  /**
+   * The board changed locally (it emitted an `items-updated` event): the
+   * change is recorded at the next commit, and can be undone from now on.
+   */
+  noteChange(): void {
+    if (this.applying || this.pending) {
+      return;
+    }
+    const couldUndo = this.canUndo();
+    this.pending = true;
+    if (!couldUndo) {
+      this.host.requestUpdate();
+      this.dispatchChanged();
+    }
   }
 
   /**
@@ -242,8 +274,11 @@ export class HistoryController {
             touched.push(item.id);
           }
         } else if (present.has(item.id)) {
-          this.host.putItem(JSON.parse(target));
-          touched.push(item.id);
+          // Only what was put back counts: an item the board now refuses
+          // (data that no longer validates) leaves the step as it was.
+          if (this.host.putItem(JSON.parse(target))) {
+            touched.push(item.id);
+          }
         } else if (item.before === null || item.after === null) {
           inserts.set(item.id, JSON.parse(target));
         }
@@ -255,8 +290,7 @@ export class HistoryController {
         // In final order, so every item before an insertion is already there.
         order.forEach((id, index) => {
           const item = inserts.get(id);
-          if (item) {
-            this.host.putItem(item, index);
+          if (item && this.host.putItem(item, index)) {
             touched.push(id);
           }
         });
@@ -265,12 +299,20 @@ export class HistoryController {
       const current = this.host.exportItems().map((item) => item.id);
       const stillThere = new Set(current);
       const moved = change.moved.filter((id) => stillThere.has(id));
+      let reordered = false;
       if (moved.length > 0) {
         const order = placeAfterPredecessors(current, moved, reference);
         if (order.some((id, index) => id !== current[index])) {
           this.host.applyItemsOrder(order, true);
           touched.push(...moved);
+          reordered = true;
         }
+      }
+      // An `add` event carries no position: peers put the item on top. When
+      // an item came back below others, the order follows, so they match.
+      const onTop = current.slice(current.length - inserts.size);
+      if (!reordered && !onTop.every((id) => inserts.has(id))) {
+        this.host.applyItemsOrder(current, true);
       }
     } finally {
       // Always cleared: left set, every later commit would be ignored and the

@@ -67,10 +67,13 @@ export const nullable =
 
 /** An array of at most `maxLength` values, each checked by `item`. */
 export const arrayOf =
-  (item: Validator, maxLength: number): Validator =>
+  (item: Validator, maxLength: number, minLength = 0): Validator =>
   (value, path) => {
     if (!Array.isArray(value)) {
       return `${path} must be an array`;
+    }
+    if (value.length < minLength) {
+      return `${path} must have at least ${minLength} entries`;
     }
     if (value.length > maxLength) {
       return `${path} must have at most ${maxLength} entries`;
