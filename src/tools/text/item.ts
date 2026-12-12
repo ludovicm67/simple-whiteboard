@@ -3,7 +3,7 @@ import {
   WhiteboardItem,
   WhiteboardItemType,
 } from "../../lib/item";
-import { DrawingContext } from "../../lib/types";
+import { BoundingRect, DrawingContext } from "../../lib/types";
 import { themeColor } from "../../lib/canvas";
 import { SimpleWhiteboard } from "../../simple-whiteboard";
 import { findParentWhiteboard } from "../../lib/dom";
@@ -360,6 +360,41 @@ export class TextItem extends WhiteboardItem<TextItemType> {
       y: top,
       width: textWidth + PADDING_X * 2,
       height: bottom - top,
+    };
+  }
+
+  public override isResizable(): boolean {
+    return true;
+  }
+
+  public override resizesAsBox(): boolean {
+    return true;
+  }
+
+  public override keepsAspectRatio(): boolean {
+    return true;
+  }
+
+  /**
+   * Scale the text to the new box: its font size follows the height of the
+   * box (without the fixed padding around the glyphs), and it moves with the
+   * box.
+   */
+  public override resizeToBox(box: BoundingRect): Partial<TextItemType> | null {
+    const current = this.getBoundingBox();
+    if (!current) {
+      return null;
+    }
+    const contentHeight = current.height - 2 * PADDING_Y;
+    if (contentHeight <= 0) {
+      return null;
+    }
+    const scale = Math.max(0, box.height - 2 * PADDING_Y) / contentHeight;
+    const fontSize = Math.min(1000, Math.max(1, this.options.fontSize * scale));
+    return {
+      x: box.x + PADDING_X,
+      y: box.y + PADDING_Y + (this.y - (current.y + PADDING_Y)) * scale,
+      options: { ...this.options, fontSize },
     };
   }
 

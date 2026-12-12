@@ -4,6 +4,7 @@ import {
   WhiteboardItemType,
 } from "../../lib/item";
 import {
+  BoundingRect,
   DrawingContext,
   ResizeHandle,
   RoughCanvasOptions,
@@ -259,6 +260,22 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
       default:
         return null;
     }
+  }
+
+  public override resizesAsBox(): boolean {
+    return true;
+  }
+
+  public override keepsAspectRatio(): boolean {
+    return true;
+  }
+
+  public override resizeToBox(box: BoundingRect): Partial<CircleItemType> {
+    return {
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+      diameter: Math.min(box.width, box.height),
+    };
   }
 
   public override getResizeHandles(): ResizeHandle[] {

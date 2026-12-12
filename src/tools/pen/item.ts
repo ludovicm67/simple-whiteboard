@@ -4,7 +4,8 @@ import {
   WhiteboardItem,
   WhiteboardItemType,
 } from "../../lib/item";
-import { DrawingContext, ResizeHandle } from "../../lib/types";
+import { BoundingRect, DrawingContext, ResizeHandle } from "../../lib/types";
+import { mapPoint, padBox } from "../../lib/selectionBox";
 import { drawInWorld, themeColor } from "../../lib/canvas";
 import { getSvgPathFromStroke } from "../../lib/svg";
 import { distance, distanceToSegment } from "../../lib/geometry";
@@ -291,6 +292,33 @@ export class PenItem extends WhiteboardItem<PenItemType> {
       default:
         return null;
     }
+  }
+
+  public override resizesAsBox(): boolean {
+    return true;
+  }
+
+  /**
+   * Scale the path to the new box. The box includes half of the stroke on
+   * every side, which keeps its width: only the path inside is scaled.
+   */
+  public override resizeToBox(box: BoundingRect): Partial<PenItemType> | null {
+    const current = this.getBoundingBox();
+    if (!current) {
+      return null;
+    }
+    const half = (this.options.size ?? 1) / 2;
+    const from = padBox(current, -half);
+    const to = padBox(box, -half);
+    return {
+      path: this.path.map((point) =>
+        mapPoint(point, from, {
+          ...to,
+          width: Math.max(0, to.width),
+          height: Math.max(0, to.height),
+        })
+      ),
+    };
   }
 
   public override getResizeHandles(): ResizeHandle[] {

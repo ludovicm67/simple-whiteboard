@@ -41,6 +41,10 @@ export class ArrowItem extends TwoPointItem<ArrowItemType> {
     return ARROW_ITEM_TYPE;
   }
 
+  public override getSelectionPath(): Point[] {
+    return this.segment();
+  }
+
   /**
    * The two arrowhead barb tips, in world coordinates.
    *

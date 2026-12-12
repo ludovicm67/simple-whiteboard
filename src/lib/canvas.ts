@@ -23,7 +23,16 @@ export const BOX_PADDING = 4;
 export const HIT_TOLERANCE = 6;
 
 /** Size, in canvas pixels, of the square resize handles. */
-export const RESIZE_HANDLE_SIZE = 9;
+export const RESIZE_HANDLE_SIZE = 8;
+
+/**
+ * How far from a side of the selection box (in canvas pixels) the pointer
+ * grabs that side to resize the item along one axis.
+ */
+export const EDGE_HIT_TOLERANCE = 5;
+
+/** The smallest size (in canvas pixels) a resized item can get. */
+export const MIN_RESIZE_SIZE = 4;
 
 /**
  * Size, in canvas pixels, of the area that grabs a resize handle. It is a bit
