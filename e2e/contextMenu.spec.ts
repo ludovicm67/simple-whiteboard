@@ -83,6 +83,12 @@ const focusedAction = (page: Page) =>
   );
 
 test.beforeEach(async ({ page }) => {
+  // These tests are about the page's own clipboard: without a readable system
+  // clipboard, Paste only depends on what was copied here (see
+  // clipboard.spec.ts for the system clipboard).
+  await page.addInitScript(() => {
+    delete (Clipboard.prototype as { read?: unknown }).read;
+  });
   await openApp(page);
 });
 

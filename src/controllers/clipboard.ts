@@ -1,15 +1,19 @@
+import type { ReactiveController } from "lit";
 import { v4 as uuidv4 } from "uuid";
 import type {
   ExportedWhiteboardItem,
   WhiteboardItem,
   WhiteboardItemType,
 } from "../lib/item";
+import type { WhiteboardTool } from "../lib/tool";
 import type { Point } from "../lib/types";
 import { groupBox } from "../lib/group";
+import { parseClipboard, serializeClipboard } from "../lib/clipboardData";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
 
 type Item = WhiteboardItem<WhiteboardItemType>;
 type Exported = ExportedWhiteboardItem<WhiteboardItemType>;
+type Kind = "copy" | "cut" | "paste";
 
 /**
  * How far (in canvas pixels) a duplicate is placed from what it copies, and
@@ -18,42 +22,150 @@ type Exported = ExportedWhiteboardItem<WhiteboardItemType>;
 export const COPY_OFFSET = 16;
 
 /**
- * What was copied last, shared by every board on the page so items can be
- * copied from one board to another: the copied items, and how many offsets
- * the next paste is shifted by.
+ * How long after a shortcut its clipboard event still counts as late (in
+ * milliseconds): the shortcut was then already handled without it.
  */
-let clipboard: { items: Exported[]; pastes: number } | null = null;
+const LATE_EVENT_DELAY = 1000;
+
+/**
+ * What was copied last, shared by every board on the page so items can be
+ * copied from one board to another even when the system clipboard cannot be
+ * used: the copied items, how many offsets the next paste is shifted by, and
+ * whether the system clipboard holds them too.
+ */
+let clipboard: {
+  id: string;
+  items: Exported[];
+  cut: boolean;
+  pastes: number;
+  written: boolean;
+} | null = null;
+
+/** What the board gives the controller, beyond its public methods. */
+export interface ClipboardBridge {
+  /** The board's tools, asked in turn to take pasted files or text. */
+  getTools(): Map<string, WhiteboardTool<Item>>;
+  /** Say something to assistive technology. */
+  announce(message: string): void;
+}
+
+/** What a paste brings: files (e.g. a picture), and text. */
+type Content = { files: File[]; text: string };
+
+/**
+ * The files in pasted data. Some browsers only list them in `items`, others
+ * only in `files`.
+ */
+const pastedFiles = (data: DataTransfer): File[] => {
+  const files = Array.from(data.files);
+  if (files.length > 0) {
+    return files;
+  }
+  return Array.from(data.items ?? []).flatMap((item) => {
+    const file = item.kind === "file" ? item.getAsFile() : null;
+    return file ? [file] : [];
+  });
+};
+
+/** The element that has focus, looked up through shadow roots. */
+const deepActiveElement = (): Element | null => {
+  let active: Element | null = document.activeElement;
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  return active;
+};
+
+/** Whether the element takes text input, with its own copy and paste. */
+const isEditable = (element: Element | null): boolean =>
+  !!element &&
+  (element instanceof HTMLInputElement ||
+    element instanceof HTMLTextAreaElement ||
+    element instanceof HTMLSelectElement ||
+    (element instanceof HTMLElement && element.isContentEditable));
 
 /**
  * Copy, cut, paste and duplicate the selected items.
  *
+ * Copied items also go to the system clipboard, as JSON text, so they can be
+ * pasted into a board in another tab. A paste takes, in that order, items
+ * copied from a board, then a picture (to the tools that take files), then
+ * plain text (to the tools that take text). When the system clipboard cannot
+ * be read, the items copied last on the page are pasted.
+ *
+ * The keyboard shortcuts go through the browser's own `copy`, `cut` and
+ * `paste` events, the only way to reach the system clipboard without asking
+ * for a permission. The keyboard controller announces a shortcut with
+ * `expect()`; should its event not come, the shortcut is handled on the
+ * page's clipboard alone.
+ *
  * Copies are made from exported items under new ids, so they are independent
  * of what they copy (and of the board they came from).
  */
-export class ClipboardController {
-  constructor(private readonly board: SimpleWhiteboard) {}
+export class ClipboardController implements ReactiveController {
+  private expected: {
+    kind: Kind;
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
+  private fellBack: { kind: Kind; at: number } | null = null;
 
-  /** Whether there is something to paste. */
+  private readonly onCopy = (e: ClipboardEvent) => this.handleCopy(e, "copy");
+  private readonly onCut = (e: ClipboardEvent) => this.handleCopy(e, "cut");
+  private readonly onPaste = (e: ClipboardEvent) => this.handlePaste(e);
+
+  constructor(
+    private readonly board: SimpleWhiteboard,
+    private readonly bridge: ClipboardBridge,
+  ) {
+    board.addController(this);
+  }
+
+  hostConnected(): void {
+    // With nothing editable focused, the events go to the page's body rather
+    // than to the board: they are listened to on the whole document, and
+    // only handled while the board has focus.
+    document.addEventListener("copy", this.onCopy);
+    document.addEventListener("cut", this.onCut);
+    document.addEventListener("paste", this.onPaste);
+  }
+
+  hostDisconnected(): void {
+    document.removeEventListener("copy", this.onCopy);
+    document.removeEventListener("cut", this.onCut);
+    document.removeEventListener("paste", this.onPaste);
+    this.settle();
+  }
+
+  /** Whether there is something to paste from the page's clipboard. */
   canPaste(): boolean {
     return clipboard !== null && clipboard.items.length > 0;
   }
 
   /**
-   * Copy the selected items.
+   * Whether `pasteFromClipboard()` may find something: the page's clipboard
+   * has items, or the browser lets the system clipboard be read.
+   */
+  canPasteFromClipboard(): boolean {
+    return (
+      this.canPaste() ||
+      (typeof navigator !== "undefined" &&
+        typeof navigator.clipboard?.read === "function" &&
+        window.isSecureContext)
+    );
+  }
+
+  /**
+   * Copy the selected items, to the page's clipboard and, when the browser
+   * allows it, to the system clipboard.
    *
    * @returns How many items were copied.
    */
   copy(): number {
-    const items = this.board.getSelectedItems();
-    if (items.length === 0) {
-      return 0;
+    const count = this.copyToPage();
+    if (count > 0) {
+      this.writeSystem();
     }
-    // The first paste lands a little away from the copied items.
-    clipboard = {
-      items: items.map((item) => structuredClone(item.export())),
-      pastes: 1,
-    };
-    return items.length;
+    return count;
   }
 
   /**
@@ -62,20 +174,18 @@ export class ClipboardController {
    * @returns How many items were cut.
    */
   cut(): number {
-    const count = this.copy();
-    if (count === 0 || !clipboard) {
-      return 0;
+    const count = this.cutToPage();
+    if (count > 0) {
+      this.writeSystem();
     }
-    // They are gone: the first paste puts them back where they were.
-    clipboard.pastes = 0;
-    this.board.removeItemsByIds(this.board.getSelectedItemIds(), true);
     return count;
   }
 
   /**
-   * Add a copy of the clipboard to the board, and select it. Centred on
-   * `at` when given (e.g. where the context menu was opened), otherwise a
-   * little further away from the copied items at each paste.
+   * Add a copy of the page's clipboard to the board, and select it. Centred
+   * on `at` when given (e.g. where the context menu was opened), otherwise a
+   * little further away from the copied items at each paste, or in the
+   * middle of the view when that would be out of sight.
    *
    * @returns The ids of the new items.
    */
@@ -88,16 +198,56 @@ export class ClipboardController {
     if (!box) {
       return [];
     }
+    const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     if (at) {
-      return this.place(
-        items,
-        at.x - (box.x + box.width / 2),
-        at.y - (box.y + box.height / 2)
-      );
+      return this.place(items, at.x - center.x, at.y - center.y);
     }
     const offset = this.offset() * clipboard.pastes;
     clipboard.pastes++;
+    const view = this.view();
+    const visible =
+      box.x + offset < view.x + view.width &&
+      box.x + box.width + offset > view.x &&
+      box.y + offset < view.y + view.height &&
+      box.y + box.height + offset > view.y;
+    if (!visible) {
+      return this.place(
+        items,
+        view.x + view.width / 2 - center.x,
+        view.y + view.height / 2 - center.y,
+      );
+    }
     return this.place(items, offset, offset);
+  }
+
+  /**
+   * Paste what the system clipboard holds (see the class), centred on `at`
+   * when given. The browser may ask for permission first; when it refuses,
+   * or cannot read the clipboard, the page's clipboard is pasted.
+   */
+  async pasteFromClipboard(at?: Point): Promise<void> {
+    if (typeof navigator.clipboard?.read === "function") {
+      try {
+        // Called right away: some browsers only allow it during the click.
+        const entries = await navigator.clipboard.read();
+        const content: Content = { files: [], text: "" };
+        for (const entry of entries) {
+          for (const type of entry.types) {
+            if (type.startsWith("image/")) {
+              const blob = await entry.getType(type);
+              content.files.push(new File([blob], "pasted", { type }));
+            } else if (type === "text/plain" && !content.text) {
+              content.text = await (await entry.getType(type)).text();
+            }
+          }
+        }
+        this.pasteContent(content, at);
+        return;
+      } catch {
+        // Not allowed, or nothing readable: the page's clipboard it is.
+      }
+    }
+    this.paste(at);
   }
 
   /**
@@ -112,6 +262,211 @@ export class ClipboardController {
       .map((item) => structuredClone(item.export()));
     const offset = this.offset();
     return this.place(this.build(exported), offset, offset);
+  }
+
+  /**
+   * A copy, cut or paste shortcut was pressed: its browser event should
+   * follow. If it does not come, the shortcut is handled on the page's
+   * clipboard alone once the key press is over.
+   */
+  expect(kind: Kind): void {
+    this.settle();
+    const timer = setTimeout(() => {
+      if (this.expected?.timer !== timer) {
+        return;
+      }
+      this.expected = null;
+      this.fellBack = { kind, at: Date.now() };
+      if (kind === "paste") {
+        this.announcePaste(this.paste().length > 0);
+      } else {
+        const count = kind === "copy" ? this.copy() : this.cut();
+        this.announceCopy(kind, count);
+      }
+    }, 0);
+    this.expected = { kind, timer };
+  }
+
+  /** Forget a pending shortcut. */
+  private settle(): void {
+    if (this.expected) {
+      clearTimeout(this.expected.timer);
+      this.expected = null;
+    }
+  }
+
+  /**
+   * Whether the event comes after its shortcut was already handled without
+   * it.
+   */
+  private isLate(kind: Kind): boolean {
+    const late =
+      this.fellBack?.kind === kind &&
+      Date.now() - this.fellBack.at < LATE_EVENT_DELAY;
+    this.fellBack = null;
+    return late;
+  }
+
+  /** Whether a clipboard event is for this board, rather than for a field. */
+  private owns(): boolean {
+    return (
+      this.board.matches(":focus-within") && !isEditable(deepActiveElement())
+    );
+  }
+
+  private handleCopy(e: ClipboardEvent, kind: "copy" | "cut"): void {
+    if (!this.owns() || !e.clipboardData) {
+      return;
+    }
+    this.settle();
+    if (!this.isLate(kind)) {
+      const count = kind === "copy" ? this.copyToPage() : this.cutToPage();
+      if (count === 0) {
+        // Nothing selected: the page keeps its own copy.
+        return;
+      }
+      this.announceCopy(kind, count);
+    }
+    if (clipboard) {
+      e.clipboardData.setData("text/plain", serializeClipboard(clipboard));
+      clipboard.written = true;
+      e.preventDefault();
+    }
+  }
+
+  private handlePaste(e: ClipboardEvent): void {
+    if (!this.owns()) {
+      return;
+    }
+    this.settle();
+    e.preventDefault();
+    if (this.isLate("paste")) {
+      return;
+    }
+    const data = e.clipboardData;
+    this.announcePaste(
+      this.pasteContent({
+        files: data ? pastedFiles(data) : [],
+        text: data?.getData("text/plain") ?? "",
+      }),
+    );
+  }
+
+  /**
+   * Paste what came from the system clipboard (see the class).
+   *
+   * @returns Whether something was pasted.
+   */
+  private pasteContent(content: Content, at?: Point): boolean {
+    const entry = parseClipboard(content.text);
+    if (entry) {
+      // A copy from another tab becomes the page's clipboard; pasting the
+      // page's own copy again goes on shifting it.
+      if (clipboard?.id !== entry.id) {
+        const cut = entry.cut === true;
+        clipboard = {
+          id: entry.id,
+          items: entry.items,
+          cut,
+          // Cut items are put back in place first, as on the page they left.
+          pastes: cut ? 0 : 1,
+          written: true,
+        };
+      }
+      return this.paste(at).length > 0;
+    }
+    // The system clipboard never got the page's last copy: it is older.
+    if (clipboard && !clipboard.written) {
+      return this.paste(at).length > 0;
+    }
+    const tools = [...this.bridge.getTools().values()];
+    if (
+      content.files.length > 0 &&
+      tools.some((tool) => tool.pasteFiles(content.files, at))
+    ) {
+      return true;
+    }
+    if (
+      content.text.trim() !== "" &&
+      tools.some((tool) => tool.pasteText(content.text, at))
+    ) {
+      return true;
+    }
+    return this.paste(at).length > 0;
+  }
+
+  /** Copy the selected items to the page's clipboard only. */
+  private copyToPage(): number {
+    const items = this.board.getSelectedItems();
+    if (items.length === 0) {
+      return 0;
+    }
+    // The first paste lands a little away from the copied items.
+    clipboard = {
+      id: uuidv4(),
+      items: items.map((item) => structuredClone(item.export())),
+      cut: false,
+      pastes: 1,
+      written: false,
+    };
+    return items.length;
+  }
+
+  /** Cut the selected items to the page's clipboard only. */
+  private cutToPage(): number {
+    const count = this.copyToPage();
+    if (count === 0 || !clipboard) {
+      return 0;
+    }
+    // They are gone: the first paste puts them back where they were.
+    clipboard.cut = true;
+    clipboard.pastes = 0;
+    this.board.removeItemsByIds(this.board.getSelectedItemIds(), true);
+    return count;
+  }
+
+  /**
+   * Put the page's clipboard in the system clipboard too. The browser only
+   * allows it in a secure context, during a user action.
+   */
+  private writeSystem(): void {
+    const entry = clipboard;
+    if (!entry || typeof navigator.clipboard?.writeText !== "function") {
+      return;
+    }
+    navigator.clipboard.writeText(serializeClipboard(entry)).then(
+      () => {
+        entry.written = true;
+      },
+      () => {
+        // Not allowed: pasting on this page still works.
+      },
+    );
+  }
+
+  private announceCopy(kind: "copy" | "cut", count: number): void {
+    if (count > 0) {
+      const i18n = this.board.getI18nContext();
+      this.bridge.announce(
+        i18n.t(kind === "copy" ? "whiteboard-copied" : "whiteboard-cut", {
+          count,
+        }),
+      );
+    }
+  }
+
+  private announcePaste(pasted: boolean): void {
+    if (pasted) {
+      this.bridge.announce(this.board.getI18nContext().t("whiteboard-pasted"));
+    }
+  }
+
+  /** The visible part of the board, in world coordinates. */
+  private view() {
+    const size = this.board.getViewSize();
+    return this.board
+      .getCoordsContext()
+      .getVisibleWorldRect(size.width, size.height);
   }
 
   /** The offset between copies, in world units at the current zoom. */

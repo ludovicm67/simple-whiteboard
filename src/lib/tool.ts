@@ -9,7 +9,7 @@ import {
   WhiteboardItem,
   WhiteboardItemType,
 } from "./item";
-import { DrawingContext } from "./types";
+import { DrawingContext, Point } from "./types";
 
 export type WhiteboardToolBuilder<
   ToolType extends WhiteboardTool<WhiteboardItem<WhiteboardItemType>>
@@ -235,6 +235,34 @@ export abstract class WhiteboardTool<
    */
   public editItem(_item: ItemType): void {
     // Implement this method in the tool class if needed.
+  }
+
+  /**
+   * Add files pasted from outside the board (e.g. a picture copied in
+   * another app). The board asks its tools in turn, and stops at the first
+   * one that takes them. Takes nothing by default.
+   *
+   * @param _files The pasted files.
+   * @param _at Where to centre what is added, in world coordinates; the
+   * middle of the visible part of the board when not given.
+   * @returns Whether the tool took the files.
+   */
+  public pasteFiles(_files: File[], _at?: Point): boolean {
+    return false;
+  }
+
+  /**
+   * Add text pasted from outside the board. The board asks its tools in
+   * turn, and stops at the first one that takes it. Takes nothing by
+   * default.
+   *
+   * @param _text The pasted text.
+   * @param _at Where to centre what is added, in world coordinates; the
+   * middle of the visible part of the board when not given.
+   * @returns Whether the tool took the text.
+   */
+  public pasteText(_text: string, _at?: Point): boolean {
+    return false;
   }
 
   /**

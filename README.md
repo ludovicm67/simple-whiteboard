@@ -25,7 +25,8 @@ This allows the whiteboard to be easily embedded in any web application regardle
 - Select several items with a selection rectangle or `Shift`+click, then move,
   resize, turn, duplicate or delete them together
 - Turn items with the handle above the selection (`Shift` snaps to 15°)
-- Right-click menu, copy / cut / paste and duplicate
+- Right-click menu, copy / cut / paste (between tabs too, and pictures or text
+  from other apps) and duplicate
 - Reorder items in the stacking order (bring forward / send backward / to front / to back)
 - Erase items by dragging the Eraser over them
 - Clear the canvas
@@ -131,7 +132,13 @@ opens it. Double-clicking a text or a sticky note edits it.
 | `Ctrl`/`Cmd`+`A`                          | Select everything              |
 | `Backspace`/`Delete`                      | Delete the selection           |
 
-Copied items can be pasted into another board on the same page.
+Copied items go to the system clipboard too, so they can be pasted into
+another board, in the same page or another tab. Pasting a picture copied
+elsewhere adds it to the board, and pasting text adds a text. Text fields keep
+their own copy and paste. The context menu's Paste reads the system clipboard
+too; the browser may ask for permission first. In a page served over plain
+HTTP, browsers block the system clipboard, so items can only be pasted on the
+same page.
 
 ### Undo / redo
 

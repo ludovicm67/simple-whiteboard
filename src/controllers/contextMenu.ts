@@ -249,8 +249,8 @@ export class ContextMenuController implements ReactiveController {
       label: i18n.t("context-menu-paste"),
       icon: "ClipboardPaste",
       shortcut: { key: "V", mod: true },
-      disabled: !board.canPaste(),
-      run: () => board.paste(world),
+      disabled: !board.canPasteFromClipboard(),
+      run: () => void board.pasteFromClipboard(world),
     };
 
     if (selected.length === 0) {
