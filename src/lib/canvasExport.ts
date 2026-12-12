@@ -42,14 +42,27 @@ export const downloadCanvasAsPng = (
   tempContext.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
   tempContext.drawImage(canvas, 0, 0);
 
+  let dataUrl: string;
+  try {
+    dataUrl = tempCanvas.toDataURL("image/png");
+  } catch (error) {
+    // A picture from another origin that sends no CORS headers "taints" the
+    // canvas, and the browser then refuses to export it.
+    console.error(
+      "The whiteboard could not be exported: it shows a picture from another origin that does not allow it (no CORS headers).",
+      error
+    );
+    tempCanvas.remove();
+    return;
+  }
+
   // Create a link and trigger the download.
   const link = document.createElement("a");
   link.download = fileName;
-  link.href = tempCanvas.toDataURL("image/png");
+  link.href = dataUrl;
   link.click();
 
   // Clean up.
-  URL.revokeObjectURL(link.href);
   tempCanvas.remove();
   link.remove();
 };

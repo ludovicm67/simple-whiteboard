@@ -217,6 +217,15 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
   }
 
   /**
+   * Resolves once the item can be drawn completely, e.g. when its picture has
+   * loaded (or failed to). Exports wait for it so nothing is missing from the
+   * image. Items without asynchronous resources are always ready.
+   */
+  public whenReady(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /**
    * This is called when the item is removed from the whiteboard.
    * It can be used to perform any cleanup that is needed.
    */

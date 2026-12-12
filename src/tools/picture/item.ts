@@ -4,6 +4,7 @@ import {
   WhiteboardItemType,
 } from "../../lib/item";
 import { DrawingContext, ResizeHandle } from "../../lib/types";
+import { isAllowedPictureSrc } from "../../lib/pictureSrc";
 
 export const PICTURE_ITEM_TYPE = "picture";
 
@@ -21,11 +22,22 @@ export interface PictureItemType extends WhiteboardItemType {
   src: string | null;
 }
 
+/** Where the picture's image is at. */
+type PictureStatus = "empty" | "loading" | "loaded" | "error";
+
 /**
  * Class for a picture item.
+ *
+ * The image starts loading as soon as the item gets a source (not when it is
+ * first drawn), so pictures outside the viewport are ready too, and exports can
+ * wait for them through `whenReady()`.
  */
 export class PictureItem extends WhiteboardItem<PictureItemType> {
-  private cachedPicture: HTMLImageElement | null = null;
+  private image: HTMLImageElement | null = null;
+  private status: PictureStatus = "empty";
+  private ready: Promise<void> = Promise.resolve();
+  /** Whether a redraw is already queued for when the current load ends. */
+  private redrawQueued = false;
 
   private x1: number;
   private x2: number;
@@ -36,13 +48,63 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
   constructor(item: PictureItemType, id?: string) {
     super(item, id);
 
-    this.cachedPicture = null;
-
     this.x1 = item.x1;
     this.x2 = item.x2;
     this.y1 = item.y1;
     this.y2 = item.y2;
     this.src = item.src;
+    this.load();
+  }
+
+  /**
+   * Start loading the current source. A load that ends after the source has
+   * changed again is ignored.
+   */
+  private load(): void {
+    const src = this.src;
+    this.image = null;
+    this.redrawQueued = false;
+
+    if (!src) {
+      this.status = "empty";
+      this.ready = Promise.resolve();
+      return;
+    }
+    if (!isAllowedPictureSrc(src)) {
+      console.warn(
+        `Picture ${this.getId()}: refusing to load a source that is not an image URL.`
+      );
+      this.status = "error";
+      this.ready = Promise.resolve();
+      return;
+    }
+
+    this.status = "loading";
+    const image = new Image();
+    // Remote pictures must not tell their server which board shows them.
+    image.referrerPolicy = "no-referrer";
+    image.decoding = "async";
+    this.ready = new Promise<void>((resolve) => {
+      image.onload = () => {
+        if (this.src === src) {
+          this.image = image;
+          this.status = "loaded";
+        }
+        resolve();
+      };
+      image.onerror = () => {
+        if (this.src === src) {
+          console.warn(`Picture ${this.getId()}: the image could not be loaded.`);
+          this.status = "error";
+        }
+        resolve();
+      };
+    });
+    image.src = src;
+  }
+
+  public override whenReady(): Promise<void> {
+    return this.ready;
   }
 
   /**
@@ -80,16 +142,17 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
    * @param item item with the properties to update.
    */
   public override partialUpdate(item: Partial<PictureItemType>): void {
-    // Reset cached picture if the source changes
-    if (item.src) {
-      this.cachedPicture = null;
-    }
+    const previousSrc = this.src;
 
     this.x1 = item.x1 ?? this.x1;
     this.x2 = item.x2 ?? this.x2;
     this.y1 = item.y1 ?? this.y1;
     this.y2 = item.y2 ?? this.y2;
     this.src = item.src ?? this.src;
+
+    if (this.src !== previousSrc) {
+      this.load();
+    }
   }
 
   /**
@@ -99,14 +162,17 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
    * @param item item with all the properties.
    */
   public override update(item: PictureItemType): void {
-    // Reset cached picture
-    this.cachedPicture = null;
+    const previousSrc = this.src;
 
     this.x1 = item.x1;
     this.x2 = item.x2;
     this.y1 = item.y1;
     this.y2 = item.y2;
     this.src = item.src;
+
+    if (this.src !== previousSrc) {
+      this.load();
+    }
   }
 
   /**
@@ -115,8 +181,7 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
    * @param context The context to draw on.
    */
   public override draw(context: DrawingContext): void {
-    // If there is no source, don't draw anything
-    if (!this.src) {
+    if (this.status === "empty") {
       return;
     }
 
@@ -130,21 +195,44 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
     const { x, y } = context.coords.convertToCanvas(minX, minY);
     const zoom = context.coords.getZoom();
 
-    if (this.cachedPicture) {
-      context.canvas.drawImage(
-        this.cachedPicture,
-        x,
-        y,
-        width * zoom,
-        height * zoom
-      );
-    } else {
-      const img = new Image();
-      img.onload = () => {
-        this.cachedPicture = img;
-        context.canvas.drawImage(img, x, y, width * zoom, height * zoom);
-      };
-      img.src = this.src;
+    if (this.status === "loaded" && this.image) {
+      context.canvas.drawImage(this.image, x, y, width * zoom, height * zoom);
+      return;
+    }
+
+    // Loading, or broken: a placeholder keeps the picture visible, selectable
+    // and deletable.
+    this.drawPlaceholder(context.canvas, x, y, width * zoom, height * zoom);
+    if (this.status === "loading" && !this.redrawQueued && context.requestRedraw) {
+      this.redrawQueued = true;
+      const requestRedraw = context.requestRedraw;
+      this.ready.then(() => requestRedraw());
+    }
+  }
+
+  /**
+   * Draw the stand-in shown while the picture loads, or when it cannot be.
+   */
+  private drawPlaceholder(
+    canvas: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    width: number,
+    height: number
+  ): void {
+    canvas.fillStyle = "rgba(148, 163, 184, 0.18)";
+    canvas.fillRect(x, y, width, height);
+    if (this.status === "error") {
+      canvas.strokeStyle = "#94a3b8";
+      canvas.lineWidth = 1;
+      canvas.setLineDash([6, 4]);
+      canvas.strokeRect(x + 0.5, y + 0.5, width - 1, height - 1);
+      canvas.beginPath();
+      canvas.moveTo(x, y);
+      canvas.lineTo(x + width, y + height);
+      canvas.moveTo(x + width, y);
+      canvas.lineTo(x, y + height);
+      canvas.stroke();
     }
   }
 

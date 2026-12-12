@@ -137,6 +137,7 @@ export class CanvasRenderer {
       canvas: context,
       roughCanvas,
       coords: this.host.getCoordsContext(),
+      requestRedraw: () => this.draw(),
     };
   }
 

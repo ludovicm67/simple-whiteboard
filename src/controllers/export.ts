@@ -63,12 +63,14 @@ export class ExportController {
    * regardless of the current pan/zoom. Falls back to the current view when the
    * board is empty.
    */
-  downloadFullView(options?: CanvasPngExportOptions): void {
+  async downloadFullView(options?: CanvasPngExportOptions): Promise<void> {
     const bbox = this.getItemsBoundingBox();
     if (!bbox) {
       this.host.downloadCurrentCanvasAsPng(options);
       return;
     }
+
+    await this.whenItemsReady();
 
     const canvas = this.renderRegionToCanvas(bbox, {
       scale: this.scaleFor(bbox),
@@ -86,10 +88,15 @@ export class ExportController {
   /**
    * Export an arbitrary world-space region as a PNG.
    */
-  downloadRegion(worldRect: BoundingRect, options?: CanvasPngExportOptions): void {
+  async downloadRegion(
+    worldRect: BoundingRect,
+    options?: CanvasPngExportOptions
+  ): Promise<void> {
     if (worldRect.width <= 0 || worldRect.height <= 0) {
       return;
     }
+
+    await this.whenItemsReady();
     const canvas = this.renderRegionToCanvas(worldRect, {
       scale: this.scaleFor(worldRect),
       padding: 0,
@@ -169,7 +176,7 @@ export class ExportController {
     const coords = this.host.getCoordsContext();
     const topLeft = coords.convertFromCanvas(x1, y1);
     const bottomRight = coords.convertFromCanvas(x2, y2);
-    this.downloadRegion(
+    void this.downloadRegion(
       {
         x: topLeft.x,
         y: topLeft.y,
@@ -226,6 +233,14 @@ export class ExportController {
   }
 
   // --- Internals -------------------------------------------------------------
+
+  /**
+   * Wait until every item can be drawn completely (pictures loaded or failed),
+   * so an off-screen render never misses anything.
+   */
+  private async whenItemsReady(): Promise<void> {
+    await Promise.all(this.host.getItems().map((item) => item.whenReady()));
+  }
 
   /**
    * Leave "export selected area" mode and reset its state.
