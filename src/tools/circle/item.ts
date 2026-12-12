@@ -9,7 +9,7 @@ import {
   RoughCanvasOptions,
 } from "../../lib/types";
 import type { Drawable } from "roughjs/bin/core";
-import { drawInWorld } from "../../lib/canvas";
+import { drawInWorld, drawRough } from "../../lib/canvas";
 import {
   coordinate,
   MAX_COORDINATE,
@@ -142,7 +142,7 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
       );
     }
     const drawable = this.drawable;
-    drawInWorld(context, () => context.roughCanvas.draw(drawable));
+    drawInWorld(context, () => drawRough(context, drawable));
   }
 
   /**

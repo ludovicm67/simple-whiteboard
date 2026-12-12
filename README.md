@@ -75,6 +75,7 @@ its `tools` slot:
 | `hide-locale-picker` | `boolean` | `false` | Hide the language picker from the menu.                          |
 | `hide-tool-options`  | `boolean` | `false` | Hide the floating tool-options panel (useful for a compact/embedded board). |
 | `skip-clear-confirmation` | `boolean` | `false` | Clear the board without asking for a confirmation first. |
+| `theme`              | `string`  | `light` | `light`, `dark`, or `auto` to follow the system preference.      |
 | `debug`              | `boolean` | `false` | Log debug information and show the pointer coordinates.          |
 
 ### Undo / redo
@@ -107,6 +108,14 @@ simple-whiteboard {
   --sw-accent: #7c3aed;
 }
 ```
+
+A dark theme is built in: set `theme="dark"`, or `theme="auto"` to follow the
+system preference. On it, the drawings are shown with their lightness inverted
+(black ink turns light, colours keep their hue); the items keep their own
+colours, so exports stay light and each viewer sees their own theme. Pictures
+and sticky notes are shown as they are. To retheme the dark variant, set the
+tokens on `simple-whiteboard[theme="dark"]` (and in a
+`prefers-color-scheme: dark` media query for `theme="auto"`).
 
 ## Performance
 

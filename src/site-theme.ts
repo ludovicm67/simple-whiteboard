@@ -1,11 +1,12 @@
 /**
- * Theme switch for the marketing site (index.html, api.html, 404.html).
+ * Theme switch for the site (index.html, api.html, 404.html, app.html).
  *
- * The pages follow the visitor's OS preference on their own — the palette in
- * `site.css` is built on `light-dark()`, which reads `color-scheme`. This
- * module only handles the explicit choice: clicking the nav toggle pins a
- * theme by setting `data-theme` on `<html>`, which narrows that scheme, and
- * remembers it. The whiteboard component itself stays light for now.
+ * The pages follow the visitor's OS preference on their own — the palettes in
+ * `site.css` and `index.css` are built on `light-dark()`, which reads
+ * `color-scheme`. This module only handles the explicit choice: clicking the
+ * nav toggle pins a theme by setting `data-theme` on `<html>`, which narrows
+ * that scheme, and remembers it. The whiteboards on the page follow along
+ * through their `theme` attribute.
  *
  * A tiny copy of the "read the stored theme" step is inlined in each page's
  * `<head>`, because this module runs too late to prevent a flash of the wrong
@@ -28,8 +29,21 @@ const activeTheme = (): Theme => {
   return darkQuery.matches ? "dark" : "light";
 };
 
+/**
+ * Give the page's whiteboards the site's theme: the pinned one, or the OS
+ * preference (`auto`) while none is pinned.
+ */
+const syncBoards = (): void => {
+  const pinned = document.documentElement.dataset.theme;
+  const theme = pinned === "light" || pinned === "dark" ? pinned : "auto";
+  document
+    .querySelectorAll("simple-whiteboard")
+    .forEach((board) => board.setAttribute("theme", theme));
+};
+
 const applyTheme = (theme: Theme): void => {
   document.documentElement.dataset.theme = theme;
+  syncBoards();
   try {
     localStorage.setItem(STORAGE_KEY, theme);
   } catch {
@@ -48,6 +62,8 @@ const labelToggle = (button: HTMLElement): void => {
   button.setAttribute("aria-label", label);
   button.setAttribute("title", label);
 };
+
+syncBoards();
 
 const button = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
 if (button) {

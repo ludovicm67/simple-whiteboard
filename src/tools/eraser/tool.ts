@@ -5,6 +5,7 @@ import { getIconSvg } from "../../lib/icons";
 import { EraserItem, ERASER_DATA } from "./item";
 import { DrawingContext, Point } from "../../lib/types";
 import { validate } from "../../lib/validate";
+import { themeColor } from "../../lib/canvas";
 
 export const ERASER_TOOL_NAME = "eraser";
 
@@ -159,10 +160,10 @@ export class EraserTool extends WhiteboardTool<EraserItem> {
     ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(19, 90, 160, 0.08)";
+    ctx.fillStyle = themeColor(context, "rgba(19, 90, 160, 0.08)");
     ctx.fill();
     ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "rgba(19, 90, 160, 0.9)";
+    ctx.strokeStyle = themeColor(context, "rgba(19, 90, 160, 0.9)");
     ctx.setLineDash([4, 4]);
     ctx.stroke();
     ctx.restore();

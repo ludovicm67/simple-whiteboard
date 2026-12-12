@@ -499,14 +499,11 @@ a:hover {
   margin-left: 4px;
 }
 
-/* Mac-style browser frame around the live embedded whiteboard. */
 /*
- * The whiteboard is light-only for now, so its mock window opts back into the
- * light palette: on the dark theme it reads as a light app window sitting on
- * a dark page, instead of a half-dark frame around a white board.
+ * Mac-style browser frame around the live embedded whiteboard. It follows the
+ * page's theme, like the whiteboard inside it (see src/site-theme.ts).
  */
 .board-frame {
-  color-scheme: light;
   border-radius: var(--radius-lg);
   overflow: hidden;
   background-color: var(--surface);
@@ -589,8 +586,8 @@ a:hover {
   cursor: pointer;
   background: linear-gradient(
     to bottom,
-    rgba(252, 252, 255, 0.15),
-    rgba(252, 252, 255, 0.45)
+    light-dark(rgba(252, 252, 255, 0.15), rgba(20, 20, 23, 0.15)),
+    light-dark(rgba(252, 252, 255, 0.45), rgba(20, 20, 23, 0.45))
   );
   /* `visibility` is delayed by the fade so the gate still fades out. */
   transition: opacity 0.25s ease, visibility 0s linear 0.25s;

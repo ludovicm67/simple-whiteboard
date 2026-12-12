@@ -4,6 +4,7 @@ import {
   WhiteboardItemType,
 } from "../../lib/item";
 import { DrawingContext } from "../../lib/types";
+import { themeColor } from "../../lib/canvas";
 import { SimpleWhiteboard } from "../../simple-whiteboard";
 import { findParentWhiteboard } from "../../lib/dom";
 import {
@@ -189,7 +190,10 @@ export class TextItem extends WhiteboardItem<TextItemType> {
       context.canvas.font = `${this.options.fontSize * zoom}px ${
         this.options.fontFamily
       }`;
-      context.canvas.fillStyle = this.options.color || "#000000";
+      context.canvas.fillStyle = themeColor(
+        context,
+        this.options.color || "#000000"
+      );
       this.content.split("\n").forEach((line, i) => {
         context.canvas.fillText(
           line,
@@ -253,7 +257,7 @@ export class TextItem extends WhiteboardItem<TextItemType> {
       textareaElement.style.lineHeight = "1";
       textareaElement.style.fontSize = `${this.options.fontSize * zoom}px`;
       textareaElement.style.fontFamily = this.options.fontFamily;
-      textareaElement.style.color = this.options.color;
+      textareaElement.style.color = themeColor(context, this.options.color);
       textareaElement.style.background = "transparent";
       textareaElement.style.border = "none";
       textareaElement.style.overflow = "hidden";

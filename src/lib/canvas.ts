@@ -4,6 +4,7 @@
  * (which lets you grab it) need to agree on.
  */
 
+import type { Drawable } from "roughjs/bin/core";
 import type { DrawingContext } from "./types";
 
 /** Size, in canvas pixels, of the square resize handles. */
@@ -73,4 +74,32 @@ export const drawInWorld = (
   } finally {
     canvas.restore();
   }
+};
+
+/**
+ * The colour to draw for an item's colour: the colour itself, or its dark
+ * theme counterpart while the board is dark.
+ */
+export const themeColor = (context: DrawingContext, color: string): string =>
+  context.color ? context.color(color) : color;
+
+/**
+ * Draw a Rough.js drawable in the board's theme. The drawable (often cached by
+ * the item) is left untouched: only the colours of this one draw change.
+ */
+export const drawRough = (context: DrawingContext, drawable: Drawable): void => {
+  const { color, roughCanvas } = context;
+  if (!color) {
+    roughCanvas.draw(drawable);
+    return;
+  }
+  const { stroke, fill } = drawable.options;
+  roughCanvas.draw({
+    ...drawable,
+    options: {
+      ...drawable.options,
+      stroke: stroke && color(stroke),
+      fill: fill && color(fill),
+    },
+  });
 };
