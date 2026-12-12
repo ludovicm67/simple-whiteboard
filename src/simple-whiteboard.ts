@@ -143,6 +143,13 @@ export class SimpleWhiteboard extends LitElement {
   private readonly onKeyDown = (e: KeyboardEvent) => this.handleKeyDown(e);
   private readonly onResize = () => this.handleResize();
   private readonly onVisibilityChange = () => this.handleVisibilityChange();
+  private readonly onLanguageChanged = (lang: string) => {
+    this.locale = lang;
+    if (this.debug) {
+      console.log("Language changed event", lang);
+    }
+    this.requestUpdate();
+  };
 
   @state() private registeredTools: Map<
     string,
@@ -501,6 +508,8 @@ export class SimpleWhiteboard extends LitElement {
         !this.isEditableTarget(e)
       ) {
         const name = this.itemLabel(selectedItem);
+        // Without this, WebKit treats Backspace as "go back" and leaves the page.
+        e.preventDefault();
         this.removeItemById(selectedItem.getId(), true);
         this.announce(
           this.i18nContext.t("whiteboard-removed", { name })
@@ -518,14 +527,12 @@ export class SimpleWhiteboard extends LitElement {
   connectedCallback(): void {
     this.isReady = true;
     const i18n = this.i18nContext.getInstance();
-    i18n.on("languageChanged", (lang: string) => {
-      this.locale = lang;
-      if (this.debug) {
-        console.log("Language changed event", lang);
-      }
-      this.requestUpdate();
-    });
-    window.addEventListener("keydown", this.onKeyDown);
+    i18n.on("languageChanged", this.onLanguageChanged);
+    // Shortcuts only apply while focus is inside the board: listening on the
+    // host (keydown is composed, so it crosses the shadow boundary) keeps them
+    // from hijacking the host page's own undo/Delete, and keeps several boards
+    // on one page independent.
+    this.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("resize", this.onResize);
     document.addEventListener("visibilitychange", this.onVisibilityChange);
     super.connectedCallback();
@@ -534,10 +541,11 @@ export class SimpleWhiteboard extends LitElement {
   disconnectedCallback(): void {
     this.isReady = false;
     const i18n = this.i18nContext.getInstance();
-    i18n.off("languageChanged");
+    // Only remove our own listener: the i18next instance may be shared.
+    i18n.off("languageChanged", this.onLanguageChanged);
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
     window.removeEventListener("resize", this.onResize);
-    window.removeEventListener("keydown", this.onKeyDown);
+    this.removeEventListener("keydown", this.onKeyDown);
 
     // The input controller (a ReactiveController) ends any in-progress pan and
     // removes its window listeners via `hostDisconnected`.
@@ -590,6 +598,17 @@ export class SimpleWhiteboard extends LitElement {
   // lives in `PointerInputController`. These handlers are bound in the template;
   // they route the "export selected area" marquee (which owns the exporter) and
   // otherwise delegate to the input controller.
+
+  /**
+   * Capture the mouse for the whole gesture, so its `mousemove`/`mouseup` keep
+   * reaching the canvas when the pointer is released over the toolbar, the
+   * options panel or outside the board, instead of leaving a drag stuck.
+   */
+  handlePointerDown(e: PointerEvent) {
+    if (e.pointerType === "mouse") {
+      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    }
+  }
 
   handleMouseDown(e: MouseEvent) {
     if (this.exporter.isSelectingArea) {
@@ -954,6 +973,7 @@ export class SimpleWhiteboard extends LitElement {
           tabindex="0"
           aria-label=${this.i18nContext.t("whiteboard-label")}
           aria-describedby="whiteboard-hint"
+          @pointerdown="${this.handlePointerDown}"
           @mousedown="${this.handleMouseDown}"
           @mouseup="${this.handleMouseUp}"
           @mousemove="${this.handleMouseMove}"
@@ -1303,6 +1323,10 @@ export class SimpleWhiteboard extends LitElement {
    */
   public startAreaExport(options?: CanvasPngExportOptions): void {
     this.exporter.startAreaExport(options);
+    // The selection happens on the canvas, so focus goes there: Escape (which
+    // only reaches the board while focus is inside it) can then cancel, even
+    // when the menu item that started this did not keep focus (Safari).
+    this.canvas?.focus({ preventScroll: true });
   }
 
   /**

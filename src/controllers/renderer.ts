@@ -1,8 +1,11 @@
 import rough from "roughjs";
 import { CoordsContext } from "../lib/coords";
-import { WhiteboardItem, WhiteboardItemType } from "../lib/item";
+import {
+  WhiteboardItem,
+  WhiteboardItemType,
+  drawItemSafely,
+} from "../lib/item";
 import { DrawingContext } from "../lib/types";
-import { rectsIntersect } from "../lib/geometry";
 import { drawDottedBackground } from "../lib/background";
 import { RESIZE_HANDLE_SIZE, roundedRectPath } from "../lib/canvas";
 
@@ -290,13 +293,11 @@ export class CanvasRenderer {
     const visibleRect = coords.getVisibleWorldRect(width, height);
     const selectedItemId = this.host.getSelectedItemId();
     this.host.getItems().forEach((item) => {
-      if (item.getId() !== selectedItemId) {
-        const box = item.getBoundingBox();
-        if (box && !rectsIntersect(box, visibleRect)) {
-          return;
-        }
-      }
-      item.draw(drawingContext);
+      drawItemSafely(
+        item,
+        drawingContext,
+        item.getId() === selectedItemId ? null : visibleRect
+      );
     });
 
     // Draw the hover and selection boxes on top of the items. The hovered item

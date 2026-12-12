@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 import { DrawingContext, ResizeHandle } from "./types";
-import { circleIntersectsRect } from "./geometry";
+import { circleIntersectsRect, rectsIntersect, type Rect } from "./geometry";
 
 /**
  * Interface for the type of a whiteboard item.
@@ -222,5 +222,53 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
    */
   public onRemove(): void {
     // To be implemented by the subclass
+  }
+}
+
+/** Items whose drawing already failed once, so the error is logged only once. */
+const failedItems = new WeakSet<object>();
+
+/**
+ * Draw one item, unless it lies entirely outside `visibleRect`.
+ *
+ * A single broken item (malformed data from an import or a remote peer, for
+ * instance) must not stop the rest of the frame from drawing: its error is
+ * logged once and the item is skipped. The canvas state is saved and restored
+ * around the item, so a draw that throws half-way leaves no transform, clip or
+ * style behind for the items after it.
+ *
+ * @param item The item to draw.
+ * @param context The drawing context.
+ * @param visibleRect Region to cull against, in world coordinates; `null`
+ * draws the item regardless of where it is.
+ */
+export function drawItemSafely(
+  item: WhiteboardItem<WhiteboardItemType>,
+  context: DrawingContext,
+  visibleRect: Rect | null
+): void {
+  let saved = false;
+  try {
+    if (visibleRect) {
+      const box = item.getBoundingBox();
+      if (box && !rectsIntersect(box, visibleRect)) {
+        return;
+      }
+    }
+    context.canvas.save();
+    saved = true;
+    item.draw(context);
+  } catch (error) {
+    if (!failedItems.has(item)) {
+      failedItems.add(item);
+      console.error(
+        `Could not draw item ${item.getId()} (${item.getType()}); skipping it.`,
+        error
+      );
+    }
+  } finally {
+    if (saved) {
+      context.canvas.restore();
+    }
   }
 }

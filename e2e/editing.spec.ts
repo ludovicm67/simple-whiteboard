@@ -278,3 +278,83 @@ test("the clear dialog is operable with the keyboard alone", async ({
   await expect(confirmDialog(page)).toBeHidden();
   expect(await itemCount(page)).toBe(0);
 });
+
+test("shortcuts are ignored while focus is outside the board", async ({
+  page,
+}) => {
+  await drawShape(page, "rect", -60, -40, 40, 40);
+  await setTool(page, "pointer");
+  const c = await worldToClient(page, -10, 0);
+  await page.mouse.click(c.x, c.y);
+  expect(await selectedId(page)).not.toBeNull();
+
+  // Hand focus to a control of the host page, outside the component.
+  await page.evaluate(() => {
+    const button = document.createElement("button");
+    button.id = "host-button";
+    button.textContent = "Host";
+    document.body.append(button);
+    button.focus();
+  });
+  // Checked after each key: a Delete followed by an undo would cancel out.
+  await page.keyboard.press("Delete");
+  expect(await itemCount(page)).toBe(1);
+  // Undoing would remove the rectangle, the last change on the board.
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await itemCount(page)).toBe(1);
+});
+
+test("releasing a drag over the toolbar still ends it", async ({ page }) => {
+  await setTool(page, "rect");
+  const a = await worldToClient(page, -150, -100);
+  const toolbar = (await page
+    .locator("simple-whiteboard")
+    .locator(".tools")
+    .boundingBox())!;
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(toolbar.x + toolbar.width / 2, toolbar.y + 10, {
+    steps: 6,
+  });
+  await page.mouse.up();
+  const ended = await bbox(page);
+
+  // Moving back over the canvas with the button up must not keep drawing.
+  await page.mouse.move(a.x + 200, a.y + 200, { steps: 6 });
+  expect(await bbox(page)).toEqual(ended);
+  expect(await itemCount(page)).toBe(1);
+  expect(
+    await page.evaluate(() => (document.getElementById("app") as any).canUndo())
+  ).toBe(true);
+});
+
+test("an item that fails to draw does not stop the others", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await drawShape(page, "rect", -200, -100, -120, -20);
+  await drawShape(page, "rect", 20, 20, 100, 100);
+
+  const drawn = await page.evaluate(async () => {
+    const app = document.getElementById("app") as any;
+    const [broken, healthy] = app.getItems();
+    broken.draw = () => {
+      throw new Error("broken item");
+    };
+    let count = 0;
+    const draw = healthy.draw.bind(healthy);
+    healthy.draw = (context: unknown) => {
+      count++;
+      draw(context);
+    };
+    app.draw();
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+    app.draw();
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+    return count;
+  });
+
+  expect(drawn).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});

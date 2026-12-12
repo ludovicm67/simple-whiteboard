@@ -146,3 +146,32 @@ test("a fresh push after an undo discards the redo branch", () => {
   hc.undo();
   assert.deepEqual(host.state, ["a"]);
 });
+
+test("a snapshot that fails to restore does not stop history recording", () => {
+  const host = makeHost();
+  const hc = new HistoryController(host as any);
+  hc.reset();
+
+  host.state = ["broken"];
+  hc.commit();
+  host.state = ["broken", "b"];
+  hc.commit();
+
+  // Restoring the "broken" snapshot throws once (a tool rejecting bad data).
+  const importItems = host.importItems;
+  host.importItems = (items: string[]) => {
+    host.importItems = importItems;
+    if (items.includes("broken")) {
+      throw new Error("bad item");
+    }
+    importItems.call(host, items);
+  };
+  assert.throws(() => hc.undo(), /bad item/);
+
+  // Later changes must still be recorded as undo steps.
+  const before = host.events.length;
+  host.state = ["c"];
+  hc.commit();
+  assert.ok(host.events.length > before, "the commit was ignored");
+  assert.equal(hc.canUndo(), true);
+});

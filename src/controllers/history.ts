@@ -122,14 +122,19 @@ export class HistoryController {
    */
   private restore(snapshot: string): void {
     this.restoring = true;
-    // Dispose the current items first so their DOM overlays (e.g. the text
-    // editor) are cleaned up, then rebuild from the snapshot.
-    this.host.resetWhiteboard();
-    const items = JSON.parse(snapshot) as ExportedWhiteboardItem<
-      WhiteboardItemType
-    >[];
-    this.host.importItems(items);
-    this.restoring = false;
+    try {
+      // Dispose the current items first so their DOM overlays (e.g. the text
+      // editor) are cleaned up, then rebuild from the snapshot.
+      this.host.resetWhiteboard();
+      const items = JSON.parse(snapshot) as ExportedWhiteboardItem<
+        WhiteboardItemType
+      >[];
+      this.host.importItems(items);
+    } finally {
+      // Always clear the flag: left set, every later commit would be ignored
+      // and undo would silently stop recording.
+      this.restoring = false;
+    }
     this.host.draw();
     this.host.requestUpdate();
 

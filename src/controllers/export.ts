@@ -1,8 +1,11 @@
 import rough from "roughjs";
 import { CoordsContext } from "../lib/coords";
-import { WhiteboardItem, WhiteboardItemType } from "../lib/item";
+import {
+  WhiteboardItem,
+  WhiteboardItemType,
+  drawItemSafely,
+} from "../lib/item";
 import { BoundingRect, DrawingContext, Point } from "../lib/types";
-import { rectsIntersect } from "../lib/geometry";
 import { drawDottedBackground } from "../lib/background";
 import {
   downloadCanvasAsPng,
@@ -316,11 +319,7 @@ export class ExportController {
     const roughCanvas = rough.canvas(canvas, { options: { seed: 42 } });
     const drawingContext: DrawingContext = { canvas: ctx, roughCanvas, coords };
     this.host.getItems().forEach((item) => {
-      const box = item.getBoundingBox();
-      if (box && !rectsIntersect(box, region)) {
-        return;
-      }
-      item.draw(drawingContext);
+      drawItemSafely(item, drawingContext, region);
     });
 
     return canvas;

@@ -122,3 +122,25 @@ test("zooming keeps the world point under the cursor stable", async ({ page }) =
   expect(Math.abs(centerWorldAfter.x - centerWorldBefore.x)).toBeLessThan(1);
   expect(Math.abs(centerWorldAfter.y - centerWorldBefore.y)).toBeLessThan(1);
 });
+
+test("panning with the move tool survives a window resize", async ({
+  page,
+}) => {
+  await page.evaluate(() =>
+    (document.getElementById("app") as any).setCurrentTool("move")
+  );
+  const before = await coords(page);
+  const c = await canvasCenter(page);
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.down();
+  await page.mouse.move(c.x + 90, c.y + 50, { steps: 6 });
+  await page.mouse.up();
+
+  const panned = await coords(page);
+  expect(panned.x - before.x).toBeCloseTo(90, 0);
+  expect(panned.y - before.y).toBeCloseTo(50, 0);
+
+  // A resize recentres the canvas, but must keep the pan.
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await expect.poll(() => coords(page)).toEqual(panned);
+});
