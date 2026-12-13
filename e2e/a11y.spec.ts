@@ -2,10 +2,10 @@ import { test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { openApp, pressTab, expect } from "./helpers";
 
-/** WCAG 2.0 A + AA violations on whatever is currently rendered. */
+/** WCAG 2.0, 2.1 and 2.2 A + AA violations on whatever is rendered. */
 const violations = async (page: import("@playwright/test").Page) => {
   const result = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa"])
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
   return result.violations.map(
     (v) => `${v.id}: ${v.help} (${v.nodes.length} node(s))`
@@ -49,6 +49,41 @@ test.describe("accessibility", () => {
     }
   }
 
+  for (const path of ["/index.html", "/api.html", "/404.html"]) {
+    test(`${path} is clean and does not scroll sideways at 320px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.goto(path);
+      await page.waitForTimeout(600);
+      expect(await violations(page)).toEqual([]);
+      // Whatever sticks out past the right edge (and is not clipped).
+      const sticking = await page.evaluate(() =>
+        [...document.querySelectorAll("body *")]
+          .filter((el) => {
+            const box = el.getBoundingClientRect();
+            if (box.width === 0 || box.right <= window.innerWidth + 0.5) {
+              return false;
+            }
+            for (let p = el.parentElement; p; p = p.parentElement) {
+              if (
+                getComputedStyle(p).overflowX !== "visible" &&
+                p.getBoundingClientRect().right <= window.innerWidth + 0.5
+              ) {
+                return false;
+              }
+            }
+            return true;
+          })
+          .map(
+            (el) =>
+              `${el.parentElement?.className} > ${el.tagName.toLowerCase()}.${el.className} "${(el.textContent ?? "").trim().slice(0, 40)}"`
+          )
+      );
+      expect(sticking).toEqual([]);
+    });
+  }
+
   for (const theme of ["light", "dark"] as const) {
     test(`the tool panels and menus stay clean (${theme})`, async ({ page }) => {
       await openApp(page);
@@ -60,6 +95,38 @@ test.describe("accessibility", () => {
         );
         expect(await violations(page), `tool ${tool}`).toEqual([]);
       }
+
+      // The panel of a selected item: size and angle fields, stacking order,
+      // delete; then of several items.
+      await page.evaluate(() => {
+        const app = document.getElementById("app") as any;
+        app.importItems([
+          {
+            id: "a",
+            type: "rect",
+            data: { x1: 0, y1: 0, x2: 100, y2: 60, options: {} },
+          },
+          {
+            id: "b",
+            type: "line",
+            data: { x1: 200, y1: 0, x2: 300, y2: 0, options: {} },
+          },
+        ]);
+        app.setCurrentTool("pointer");
+        app.setSelectedItemIds(["a"]);
+      });
+      expect(await violations(page), "item selected").toEqual([]);
+      await page.evaluate(() =>
+        (document.getElementById("app") as any).setSelectedItemIds(["b"])
+      );
+      expect(await violations(page), "flat line selected").toEqual([]);
+      await page.evaluate(() =>
+        (document.getElementById("app") as any).setSelectedItemIds(["a", "b"])
+      );
+      expect(await violations(page), "items selected").toEqual([]);
+      await page.evaluate(() =>
+        (document.getElementById("app") as any).setSelectedItemIds([])
+      );
 
       await page.locator("simple-whiteboard-menu .menu-button").click();
       await page.locator("simple-whiteboard-menu .menu-item").first().click();

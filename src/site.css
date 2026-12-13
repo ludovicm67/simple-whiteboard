@@ -179,6 +179,15 @@ a:hover {
   transition: transform 0.15s ease, background-color 0.15s ease,
     box-shadow 0.15s ease, border-color 0.15s ease;
   white-space: nowrap;
+  max-width: 100%;
+}
+/* On a phone, a long label wraps rather than pushing the page sideways. */
+@media (max-width: 460px) {
+  .btn {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+  }
 }
 .btn svg {
   width: 18px;
@@ -790,6 +799,9 @@ a:hover {
   align-items: flex-start;
   gap: 11px;
   color: var(--ink-soft);
+  /* A file name may break, rather than widen a narrow page. */
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .usage-list svg {
   flex: none;
@@ -866,6 +878,11 @@ a:hover {
   line-height: 1.65;
   color: #e6edf3;
   tab-size: 2;
+}
+/* Code that scrolls sideways is focusable, to scroll from the keyboard. */
+.code pre:focus-visible {
+  outline: 2px solid #79c0ff;
+  outline-offset: -2px;
 }
 .code .c-tag {
   color: #7ee787;
@@ -1073,8 +1090,10 @@ a:hover {
   font-size: 0.92rem;
   max-width: 34ch;
 }
-.footer-col h4 {
+.footer-col .footer-title {
   font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.4;
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--muted);
@@ -1223,6 +1242,11 @@ td code,
   color: var(--accent-hover);
   padding: 1px 6px;
   border-radius: 5px;
+}
+/* A long call in a sentence wraps rather than widening the page. */
+.docs-main p code,
+.docs-main li code {
+  overflow-wrap: anywhere;
 }
 /* A key to press, drawn as a keycap. */
 kbd {

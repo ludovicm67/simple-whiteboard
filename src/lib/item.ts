@@ -190,8 +190,9 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
    *
    * The default implementation tests the eraser circle against the item's
    * bounding box, which is what users expect for area-like shapes (rectangles,
-   * text, pictures, …). Thin shapes (lines, arrows, freehand strokes) override
-   * this to test their actual geometry, so you only erase what you touch.
+   * text, pictures, …). Thin and round shapes (lines, arrows, freehand
+   * strokes, circles) override this to test their actual geometry, so you
+   * only erase what you touch.
    *
    * @param x The x-coordinate of the eraser center, in world coordinates.
    * @param y The y-coordinate of the eraser center, in world coordinates.
@@ -227,7 +228,7 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
   /**
    * Could the item be removed using the backspace key?
    * This is used to determine if the item should be removed when the backspace key is pressed.
-   * If it is not safe to remove the item with the backspace key, the item should return false.
+   * If it is not safe to remove the item with the Backspace or Delete key, the item should return false.
    */
   public isRemovableWithBackspace(): boolean {
     return true;

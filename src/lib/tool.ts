@@ -343,9 +343,10 @@ export abstract class WhiteboardTool<
   }
 
   /**
-   * Called when a mouse button is pressed on the canvas, just before
-   * `handleDrawingStart`: gives access to the event itself (e.g. to know
-   * whether a modifier key is held). Does nothing by default.
+   * Called when a mouse button (or a stylus) is pressed on the canvas, just
+   * before `handleDrawingStart`: gives access to the event itself (e.g. to
+   * know whether a modifier key is held). Touch input does not call it. Does
+   * nothing by default.
    *
    * @param _e The mouse event.
    */
@@ -354,8 +355,8 @@ export abstract class WhiteboardTool<
   }
 
   /**
-   * Called when the mouse moves.
-   * This method should be implemented in the tool class if needed.
+   * Called when the mouse (or a stylus) moves over the canvas, with the event
+   * itself; touch input does not call it. Does nothing by default.
    *
    * @param _e The mouse event.
    */
@@ -364,11 +365,13 @@ export abstract class WhiteboardTool<
   }
 
   /**
-   * Called when the mouse moves while drawing.
-   * This method should be implemented in the tool class if needed.
+   * Called on every pointer move over the canvas, pressed or not (the
+   * pointer tool shows what is under it this way): between
+   * `handleDrawingStart` and `handleDrawingEnd` it is a drag, so a tool keeps
+   * its own "pressed" state. Does nothing by default.
    *
-   * @param _x The x coordinate of the mouse.
-   * @param _y The y coordinate of the mouse.
+   * @param _x The x coordinate of the pointer, in CSS pixels of the canvas.
+   * @param _y The y coordinate of the pointer, in CSS pixels of the canvas.
    */
   public handleDrawingMove(_x: number, _y: number): void {
     // Implement this method in the tool class if needed.
@@ -401,8 +404,8 @@ export abstract class WhiteboardTool<
   }
 
   /**
-   * Called when the tool is unselected.
-   * This method should be implemented in the tool class if needed.
+   * Called when the tool is unselected. By default it clears the selection:
+   * an override that keeps that calls `super.onToolUnselected()`.
    */
   public onToolUnselected(): void {
     const simpleWhiteboard = this.getSimpleWhiteboardInstance();

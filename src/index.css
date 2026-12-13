@@ -36,6 +36,10 @@ body {
   box-sizing: border-box;
   min-width: 100svw;
   min-height: 100svh;
+  /* The board takes the room the footer leaves, however tall that is. */
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
 }
 
 main {
@@ -43,7 +47,7 @@ main {
   padding: 0;
   box-sizing: border-box;
   flex: 1;
-  height: 96svh;
+  min-height: 0;
   border-bottom: 1px solid light-dark(#e5e7eb, #2e3139);
 }
 
@@ -54,7 +58,9 @@ footer {
   display: flex;
   justify-content: center;
   align-items: center;
-  height: 4svh;
+  flex-wrap: wrap;
+  min-height: 4svh;
+  padding: 2px 0;
   background-color: light-dark(#f8f9fb, #1b1d22);
   border-top: 1px solid light-dark(#e5e7eb, #2e3139);
   color: light-dark(#52606d, #a2a9b4);
@@ -68,11 +74,8 @@ footer a {
 }
 
 @media screen and (max-width: 450px) {
-  main {
-    height: 97svh;
-  }
   footer {
-    height: 3svh;
+    min-height: 3svh;
     font-size: 0.7rem;
   }
 }

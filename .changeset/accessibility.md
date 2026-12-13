@@ -3,9 +3,9 @@
 ---
 
 The whiteboard can now be used with the keyboard alone and with a screen
-reader. It is designed and tested against WCAG 2.2 AA in both themes (axe on
-every change, and end-to-end tests of the keyboard and screen-reader
-behaviour).
+reader. It is designed and tested against WCAG 2.2 AA in both themes (axe,
+with its WCAG 2.0, 2.1 and 2.2 A and AA rules, on every change, and end-to-end
+tests of the keyboard and screen-reader behaviour).
 
 Keyboard:
 
@@ -43,12 +43,13 @@ Screen readers:
 
 Seeing and pointing:
 
-- Resize and rotation handles are 24-pixel targets, so they are easier to
-  grab (WCAG 2.2 target size).
+- Resize handles (corners, sides and the ends of lines) and the rotation
+  handle are 24-pixel targets, so they are easier to grab (WCAG 2.2 target
+  size).
 - Windows high-contrast (forced colours) mode shows the chosen tool, colour
   and zoom level.
 - Swatches have an outline that contrasts at least 3:1 with the panels, in
-  both themes (the new `--sw-swatch-outline` token), and Escape hides the
+  both themes (the `--sw-swatch-outline` token), and Escape hides the
   toolbar tooltip from anywhere.
 
 For integrators and custom tools:
