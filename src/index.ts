@@ -16,6 +16,7 @@ import { EraserElement } from "./tools/eraser/element";
 import * as ToolLib from "./lib/tool";
 import * as ElementLib from "./lib/element";
 import * as ItemLib from "./lib/item";
+import type { SimpleWhiteboardEventMap } from "./lib/events";
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -34,6 +35,8 @@ declare global {
     "simple-whiteboard--tool-rect": RectElement;
     "simple-whiteboard--tool-eraser": EraserElement;
   }
+  // Types the board's events for `addEventListener` and `removeEventListener`.
+  interface HTMLElementEventMap extends SimpleWhiteboardEventMap {}
 }
 
 export {
@@ -67,4 +70,16 @@ export type {
 } from "./lib/types";
 export type { CoordsContext } from "./lib/coords";
 export type { Placement } from "./lib/arrange";
+// Types used by the board's own methods, options and events.
+export type { Theme } from "./lib/theme";
+export type { CanvasPngExportOptions } from "./lib/canvasExport";
+export type { ConfirmOptions } from "./controllers/confirm";
+export type { I18nContext } from "./lib/locales";
+export type { ViewRect } from "./lib/clearArea";
+export type { ItemInput } from "./controllers/items";
+export type { PictureTool } from "./tools/picture/tool";
+export type {
+  ItemsUpdatedDetail,
+  SimpleWhiteboardEventMap,
+} from "./lib/events";
 export default SimpleWhiteboard;

@@ -11,7 +11,10 @@ step. Undoing a removal puts the item back between its former neighbours (for
 peers too: undo sends the order after the item), and undoing a stacking-order
 change only moves that item back. Undo steps also
 store only the items they changed, rather than a copy of the whole board, which
-saves a lot of memory on boards with pictures.
+saves a lot of memory on boards with pictures. An option set in the panel, or
+text being typed, is its own undo step, available as soon as the change is
+made, and is no longer undone together with the next delete, clear, arrange
+or paste.
 
 Breaking changes for collaboration layers:
 
@@ -20,7 +23,8 @@ Breaking changes for collaboration layers:
   like any other change.
 - `update` events carry the exported item (as `add` events do) instead of the
   live item, which could not be sent over `postMessage`. `updateItem()` and
-  `updateItemById()` accept an exported item.
+  `updateItemById()` accept an exported item; `updateItem(id, item)` refuses
+  an item carrying another id.
 
 Also:
 

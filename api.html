@@ -156,6 +156,14 @@
             dependencies: your bundler resolves them and shares them with the
             rest of your app, so a page that already uses Lit loads it once.
           </p>
+          <p>
+            It ships its own TypeScript declarations, which work with
+            <code>moduleResolution</code> set to <code>bundler</code>,
+            <code>node16</code> or <code>nodenext</code>. The types of the
+            board&rsquo;s options and events (<code>Theme</code>,
+            <code>ConfirmOptions</code>, <code>CanvasPngExportOptions</code>,
+            <code>ItemsUpdatedDetail</code>, …) are exported from the package root.
+          </p>
           <h3 id="no-bundler">Without a bundler</h3>
           <p>
             Load the standalone build instead: a single file with every
@@ -171,7 +179,7 @@
           </div>
           <p>
             In production, pin a version in the URL (e.g.
-            <code>@ludovicm67/simple-whiteboard@0.8.0/dist/standalone.js</code>),
+            <!--email_off--><code>@ludovicm67/simple-whiteboard@0.8.0/dist/standalone.js</code><!--/email_off-->),
             so that a new release never changes your page unannounced. The
             same file is available to bundlers as
             <code>@ludovicm67/simple-whiteboard/standalone</code>.
@@ -423,6 +431,8 @@
                 <tr><td><code>canRedo()</code></td><td><span class="badge">boolean</span></td><td>Whether there is anything to redo.</td></tr>
                 <tr><td><code>commitHistory()</code></td><td><span class="badge">void</span></td><td>Record what changed since the last undo step as one new step. Adding, removing and reordering items do it on their own; after <code>partialItemUpdateById(id, updates)</code> or <code>updateItemById(id, item, true)</code> from your own UI, call it so the change is an undo step of its own. (Silent updates, with <code>sendEvent</code> passed as <code>false</code>, are taken for a peer’s and are not undoable.)</td></tr>
                 <tr><td><code>batch(changes)</code></td><td><span class="badge">void</span></td><td>Run a function making several changes (to several items, …) and record them all as a single undo step.</td></tr>
+                <tr><td><code>resetHistoryBaseline()</code></td><td><span class="badge">void</span></td><td>Forget every undo and redo step and take the board as it is as the starting point: nothing before it can be undone.</td></tr>
+                <tr><td><code>isRestoringHistory()</code></td><td><span class="badge">boolean</span></td><td>Whether an undo or redo is being applied, e.g. in an <code>items-updated</code> listener, to tell its changes from the user&rsquo;s own.</td></tr>
               </tbody>
             </table>
           </div>
@@ -485,7 +495,7 @@
                 <tr><td><code>getSelectedItemId()</code></td><td><span class="badge">string | null</span></td><td>The id of the selected item when exactly one is selected, <code>null</code> otherwise.</td></tr>
                 <tr><td><code>getSelectedItem()</code></td><td><span class="badge">Item | null</span></td><td>The selected item when exactly one is selected, <code>null</code> otherwise.</td></tr>
                 <tr><td><code>isItemSelected(id)</code></td><td><span class="badge">boolean</span></td><td>Whether the item is part of the selection.</td></tr>
-                <tr><td><code>getSelectionSize()</code></td><td><span class="badge">{ width, height } | null</span></td><td>The size the options panel shows: a single item&rsquo;s own box (before it is turned), or the box around several. <code>null</code> when the selection cannot be resized.</td></tr>
+                <tr><td><code>getSelectionSize()</code></td><td><span class="badge">{ x, y, width, height } | null</span></td><td>The size the options panel shows: a single item&rsquo;s own box (before it is turned), or the box around several, with its top-left corner in world coordinates. <code>null</code> when the selection cannot be resized.</td></tr>
                 <tr><td><code>resizeSelectionTo(width, height)</code></td><td><span class="badge">boolean</span></td><td>Resize the selection from its top-left corner, as one undo step; <code>null</code> keeps a side. An item that keeps its proportions follows the side given; a side that cannot grow (the height of a horizontal line) is left as it is. Returns whether something changed.</td></tr>
                 <tr><td><code>getSelectionAngle()</code></td><td><span class="badge">number | null</span></td><td>The angle the options panel shows, from 0 to 360 degrees clockwise: how far the selected item is turned, or the direction of a line or arrow. <code>null</code> unless a single item that can turn is selected.</td></tr>
                 <tr><td><code>rotateSelectionTo(degrees)</code></td><td><span class="badge">boolean</span></td><td>Turn the selected item around its centre to an angle, the shorter way round, as one undo step. Returns whether it turned.</td></tr>
@@ -530,9 +540,10 @@
                 <tr><td><code>getCoordsContext()</code></td><td><span class="badge">CoordsContext</span></td><td>The view’s pan and zoom, with conversions between world and canvas coordinates (<code>convertToCanvas</code>, <code>convertFromCanvas</code>, <code>getVisibleWorldRect</code>, …).</td></tr>
                 <tr><td><code>confirm(options)</code></td><td><span class="badge">Promise&lt;boolean&gt;</span></td><td>Ask the user to confirm something in the board’s own modal dialog. <code>options</code> is <code>{ title, message, confirmLabel, cancelLabel }</code>; resolves to whether it was confirmed.</td></tr>
                 <tr><td><code>registerTool(tool)</code></td><td><span class="badge">void</span></td><td>Add a tool to the board (what the tool elements do when slotted).</td></tr>
-                <tr><td><code>getToolInstance(name)</code></td><td><span class="badge">Tool | undefined</span></td><td>The tool registered under a name (e.g. <code>"picture"</code>), to call its own methods.</td></tr>
+                <tr><td><code>getToolInstance(name)</code></td><td><span class="badge">Tool | undefined</span></td><td>The tool registered under a name (e.g. <code>"picture"</code>), to call its own methods. In TypeScript, <code>"picture"</code> gives a <code>PictureTool</code>.</td></tr>
                 <tr><td><code>setCurrentTool(name)</code></td><td><span class="badge">void</span></td><td>Activate a tool by its name (e.g. <code>"pen"</code>). <code>getPreviousTool()</code> gives the one active before.</td></tr>
                 <tr><td><code>getCurrentTool()</code></td><td><span class="badge">string</span></td><td>The name of the active tool.</td></tr>
+                <tr><td><code>isInteracting()</code></td><td><span class="badge">boolean</span></td><td>Whether a pointer gesture (drawing, dragging) is in progress, e.g. to hold back a peer&rsquo;s changes until it ends.</td></tr>
                 <tr><td><code>getDefaultToolName()</code></td><td><span class="badge">string</span></td><td>The tool the board goes back to after drawing a shape (<code>"pointer"</code>).</td></tr>
                 <tr><td><code>getI18nContext()</code></td><td><span class="badge">I18nContext</span></td><td>The board&rsquo;s translations: <code>t(key, params?)</code>, <code>toolLabel(name)</code>, <code>itemLabel(type)</code>, and the i18next instance (<code>getInstance()</code>) to add your own.</td></tr>
                 <tr><td><code>setCursor(cursor)</code></td><td><span class="badge">void</span></td><td>Set the CSS cursor shown over the board (e.g. <code>"grab"</code>), as the tools do while hovering and dragging; the next tool to set one replaces it.</td></tr>
@@ -553,6 +564,9 @@
           <p>
             All events are <code>CustomEvent</code>s dispatched on the element.
             Listen with <code>board.addEventListener(name, handler)</code>.
+            In TypeScript, <code>addEventListener</code> knows each event&rsquo;s
+            <code>detail</code> (the types are <code>SimpleWhiteboardEventMap</code>
+            and <code>ItemsUpdatedDetail</code>).
           </p>
           <div class="table-wrap" tabindex="0" role="region" aria-label="Events">
             <table>
@@ -682,6 +696,12 @@
             Because it&rsquo;s a standard custom element, it works in any
             framework. Import once at your entry point, then use the tag in your
             templates.
+          </p>
+          <p>
+            The main entry can be imported in Node, e.g. by a framework that
+            renders the page on the server; the board itself only renders in
+            the browser. The standalone build needs a DOM
+            (<code>HTMLElement</code>): import it in the browser only.
           </p>
           <h3>React</h3>
           <p>

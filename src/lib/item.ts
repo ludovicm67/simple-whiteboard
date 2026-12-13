@@ -260,6 +260,13 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
     return null;
   }
 
+  /**
+   * The item's own resize handles (a line's two ends), for an item that is
+   * resizable but not resized as a box: each has a `name`, passed to
+   * `relativeResizeOperation()` when it is dragged, and a position `x`, `y`
+   * in world units, in the item's frame before it is turned (see
+   * `toLocal()`). None by default.
+   */
   public getResizeHandles(): ResizeHandle[] {
     return [];
   }

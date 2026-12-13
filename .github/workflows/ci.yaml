@@ -43,6 +43,9 @@ jobs:
       - name: Type-check and build
         run: npm run build
 
+      - name: Type-check the published declarations
+        run: npm run check:types
+
       - name: Run unit tests
         run: npm test
 

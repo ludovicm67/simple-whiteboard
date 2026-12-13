@@ -284,11 +284,11 @@ export abstract class WhiteboardTool<
   }
 
   /**
-   * Called when the mouse is pressed to start drawing.
-   * This method should be implemented in the tool class if needed.
+   * Called when a pointer (mouse, stylus or finger) is pressed on the canvas,
+   * starting a drawing or a drag. Does nothing by default.
    *
-   * @param _x The x coordinate of the mouse.
-   * @param _y The y coordinate of the mouse.
+   * @param _x The x coordinate of the pointer, in CSS pixels of the canvas.
+   * @param _y The y coordinate of the pointer, in CSS pixels of the canvas.
    */
   public handleDrawingStart(_x: number, _y: number): void {
     // Implement this method in the tool class if needed.
@@ -392,8 +392,8 @@ export abstract class WhiteboardTool<
   }
 
   /**
-   * Called when the mouse is released to end drawing.
-   * This method should be implemented in the tool class if needed.
+   * Called when the pointer that started the drawing is released, ending it.
+   * Does nothing by default.
    */
   public handleDrawingEnd(): void {
     // Implement this method in the tool class if needed.

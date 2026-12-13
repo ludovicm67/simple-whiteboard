@@ -121,6 +121,26 @@ test.describe("landing page (index.html)", () => {
     expect(overflows).toBe(false);
     await expect(page.locator(".theme-toggle")).toBeVisible();
   });
+
+  test("the usage list keeps each sentence together with its code", async ({
+    page,
+  }) => {
+    // Each item is a flex row: its text must be one flex item next to the
+    // icon, or a <code> in it becomes a column of its own.
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/index.html");
+    const items = await page.locator(".usage-list li").evaluateAll((lis) =>
+      lis.map((li) =>
+        [...li.childNodes]
+          .filter((node) => node.nodeType === 1 || node.textContent!.trim())
+          .map((node) => node.nodeName.toLowerCase())
+      )
+    );
+    expect(items.length).toBeGreaterThan(0);
+    for (const children of items) {
+      expect(children).toEqual(["svg", "span"]);
+    }
+  });
 });
 
 test.describe("404 page", () => {
@@ -180,6 +200,25 @@ test.describe("API docs (api.html)", () => {
     // Documents the new export methods.
     await expect(page.locator("code", { hasText: "downloadFullViewAsPng" })).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  test("the pinned CDN path is kept from email obfuscation", async ({ page }) => {
+    // `name@0.8.0/…` looks like an e-mail address to Cloudflare, which would
+    // replace it with a link to its decoder.
+    await page.goto("/api.html");
+    const wrapped = await page
+      .locator("code", { hasText: "simple-whiteboard@0.8.0/dist/standalone.js" })
+      .evaluate((code) => {
+        const before = code.previousSibling;
+        const after = code.nextSibling;
+        return (
+          before?.nodeType === Node.COMMENT_NODE &&
+          before.textContent === "email_off" &&
+          after?.nodeType === Node.COMMENT_NODE &&
+          after.textContent === "/email_off"
+        );
+      });
+    expect(wrapped).toBe(true);
   });
 
   test("the sidebar table of contents links to sections", async ({ page }) => {

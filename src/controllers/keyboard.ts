@@ -11,6 +11,7 @@ import {
 import { resizeRotatedBox } from "../lib/rotation";
 import { mapBox, resizeBox, type BoxHandle } from "../lib/selectionBox";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
+import type { BoundingRect } from "../lib/types";
 
 /**
  * The private parts of the whiteboard that the keyboard controller needs, on
@@ -450,7 +451,7 @@ export class KeyboardController implements ReactiveController {
    * The size of the selection as it resizes: a single item's own box (before
    * it is turned), or the box around several. `null` when it cannot resize.
    */
-  selectionSize(): { width: number; height: number } | null {
+  selectionSize(): BoundingRect | null {
     const items = this.board.getSelectedItems();
     const [single] = items;
     if (items.length === 1 && single.isResizable() && single.resizesAsBox()) {

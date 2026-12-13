@@ -24,6 +24,7 @@ import { KeyboardController } from "./controllers/keyboard";
 import { ToolbarController } from "./controllers/toolbar";
 import { ThemeController } from "./controllers/theme";
 import type { Theme } from "./lib/theme";
+import type { PictureTool } from "./tools/picture/tool";
 import { renderFooterTools } from "./render/footer";
 import { renderToolsOptions } from "./render/toolOptions";
 import { ItemStore, type ItemInput } from "./controllers/items";
@@ -77,7 +78,9 @@ export class SimpleWhiteboard extends LitElement {
    * The panel is drawn over the top-left of the canvas, which is fine for a
    * full-size board but gets in the way of a small, embedded one. Set
    * `hide-tool-options` to hide it; the tools themselves keep working (you just
-   * lose the per-tool controls such as color and size).
+   * lose the per-tool controls such as color and size). It also hides the
+   * Width, Height and Rotation fields of a selection, the way to resize and
+   * turn items without dragging a handle: keep it off where that matters.
    */
   @property({ type: Boolean, attribute: "hide-tool-options" })
   hideToolOptions = false;
@@ -307,6 +310,8 @@ export class SimpleWhiteboard extends LitElement {
   /**
    * Match the canvas backing store to its displayed size and the screen's
    * pixel ratio, and keep the view centred.
+   *
+   * @internal
    */
   handleResize() {
     this.viewport.resize();
@@ -327,6 +332,7 @@ export class SimpleWhiteboard extends LitElement {
     return this.viewport.ratio;
   }
 
+  /** @internal */
   handleVisibilityChange() {
     if (!this.canvas) {
       return;
@@ -335,12 +341,14 @@ export class SimpleWhiteboard extends LitElement {
     this.draw();
   }
 
+  /** @internal */
   getBoundingRect(
     item: WhiteboardItem<WhiteboardItemType>,
   ): { x: number; y: number; width: number; height: number } | null {
     return item.getBounds();
   }
 
+  /** @internal */
   drawItemBox(
     context: CanvasRenderingContext2D,
     item: WhiteboardItem<WhiteboardItemType>,
@@ -350,6 +358,7 @@ export class SimpleWhiteboard extends LitElement {
     this.renderer.drawItemBox(context, item, boxColor, isResizable);
   }
 
+  /** @internal */
   generateDrawingContext(): DrawingContext {
     return this.renderer.generateDrawingContext();
   }
@@ -378,6 +387,8 @@ export class SimpleWhiteboard extends LitElement {
    * Draw the transient overlays on top of the rendered items and boxes: the
    * active tool's overlay (e.g. the eraser cursor) and, while picking an area
    * to export, the selection marquee. Called by the renderer; never exported.
+   *
+   * @internal
    */
   drawOverlays(
     drawingContext: DrawingContext,
@@ -402,6 +413,7 @@ export class SimpleWhiteboard extends LitElement {
     return this.confirmation.ask(options);
   }
 
+  /** @internal */
   handleKeyDown(e: KeyboardEvent) {
     this.keyboard.handleKeyDown(e);
   }
@@ -510,6 +522,8 @@ export class SimpleWhiteboard extends LitElement {
    * gesture, so its `mousemove`/`mouseup` keep reaching the canvas when the
    * pointer is released over the toolbar, the options panel or outside the
    * board, instead of leaving a drag stuck.
+   *
+   * @internal
    */
   handlePointerDown(e: PointerEvent) {
     if (e.pointerType === "mouse" || e.pointerType === "pen") {
@@ -517,6 +531,7 @@ export class SimpleWhiteboard extends LitElement {
     }
   }
 
+  /** @internal */
   handleMouseDown(e: MouseEvent) {
     if (this.exporter.isSelectingArea) {
       if (e.button === 0) {
@@ -527,6 +542,7 @@ export class SimpleWhiteboard extends LitElement {
     this.input.mouseDown(e);
   }
 
+  /** @internal */
   handleMouseMove(e: MouseEvent) {
     if (this.exporter.isSelectingArea) {
       this.exporter.pointerMove(e.offsetX, e.offsetY);
@@ -535,6 +551,7 @@ export class SimpleWhiteboard extends LitElement {
     this.input.mouseMove(e);
   }
 
+  /** @internal */
   handleMouseUp(e: MouseEvent) {
     if (this.exporter.isSelectingArea) {
       // Only the main button picks corners, as it does on the way down.
@@ -546,6 +563,7 @@ export class SimpleWhiteboard extends LitElement {
     this.input.mouseUp();
   }
 
+  /** @internal */
   handleTouchStart(e: TouchEvent) {
     if (this.exporter.isSelectingArea) {
       this.exportAreaTouch(e, (x, y) => this.exporter.pointerDown(x, y));
@@ -554,6 +572,7 @@ export class SimpleWhiteboard extends LitElement {
     this.input.touchStart(e);
   }
 
+  /** @internal */
   handleTouchMove(e: TouchEvent) {
     if (this.exporter.isSelectingArea) {
       this.exportAreaTouch(e, (x, y) => this.exporter.pointerMove(x, y));
@@ -562,6 +581,7 @@ export class SimpleWhiteboard extends LitElement {
     this.input.touchMove(e);
   }
 
+  /** @internal */
   handleTouchEnd(e: TouchEvent) {
     if (this.exporter.isSelectingArea) {
       this.exporter.pointerUp();
@@ -570,10 +590,12 @@ export class SimpleWhiteboard extends LitElement {
     this.input.touchEnd(e);
   }
 
+  /** @internal */
   handleTouchCancel(e: TouchEvent) {
     this.input.touchCancel(e);
   }
 
+  /** @internal */
   handleWheel(e: WheelEvent) {
     this.contextMenu.close(false);
     this.input.wheel(e);
@@ -582,6 +604,8 @@ export class SimpleWhiteboard extends LitElement {
   /**
    * A right-click (or a long press) on the canvas opens the context menu
    * instead of the browser's own.
+   *
+   * @internal
    */
   handleContextMenu(e: MouseEvent) {
     e.preventDefault();
@@ -593,6 +617,8 @@ export class SimpleWhiteboard extends LitElement {
 
   /**
    * Double-clicking a text or a sticky note with the selection tool edits it.
+   *
+   * @internal
    */
   handleDoubleClick(e: MouseEvent) {
     if (
@@ -668,6 +694,12 @@ export class SimpleWhiteboard extends LitElement {
     super.requestUpdate(name, oldValue, options);
   }
 
+  /**
+   * Empty the board, for `clearWhiteboard()`. Not part of the API: use
+   * `clearWhiteboard()` for a user's own clear, or `clear()` for a peer's.
+   *
+   * @internal
+   */
   resetWhiteboard() {
     this.store.reset();
   }
@@ -691,6 +723,7 @@ export class SimpleWhiteboard extends LitElement {
     this.commitHistory();
   }
 
+  /** @internal */
   renderToolsList() {
     return this.toolbar.render();
   }
@@ -832,11 +865,12 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
-   * The size of the selection, as the size fields of the options panel show
+   * The box of the selection, as the size fields of the options panel show
    * it: a single item's own box (before it is turned), or the box around
-   * several items. `null` when the selection cannot be resized.
+   * several items. `x` and `y` are its top-left corner, in world units.
+   * `null` when the selection cannot be resized.
    */
-  public getSelectionSize(): { width: number; height: number } | null {
+  public getSelectionSize(): BoundingRect | null {
     return this.keyboard.selectionSize();
   }
 
@@ -974,11 +1008,14 @@ export class SimpleWhiteboard extends LitElement {
   /**
    * Get the last known pointer position, in world coordinates. Used by the
    * debug footer readout.
+   *
+   * @internal
    */
   public getMouseCoords(): Point {
     return this.mouseCoords;
   }
 
+  /** @internal */
   renderMenu() {
     return html`<simple-whiteboard-menu
       class="menu"
@@ -1241,6 +1278,7 @@ export class SimpleWhiteboard extends LitElement {
     }
   }
 
+  /** @internal */
   public setHoveredItemId(itemId: string | null) {
     this.store.setHoveredItemId(itemId);
   }
@@ -1250,6 +1288,8 @@ export class SimpleWhiteboard extends LitElement {
    * can be highlighted. Redraws only when the hovered handle actually changes.
    *
    * @param name The name of the hovered resize handle, `null` when none is.
+   *
+   * @internal
    */
   public setHoveredResizeHandle(name: string | null) {
     if (name === this.hoveredResizeHandle) {
@@ -1261,15 +1301,19 @@ export class SimpleWhiteboard extends LitElement {
 
   /**
    * Get the name of the resize handle the pointer is currently over, if any.
+   *
+   * @internal
    */
   public getHoveredResizeHandle(): string | null {
     return this.hoveredResizeHandle;
   }
 
+  /** @internal */
   public getHoveredItemId(): string | null {
     return this.store.getHoveredItemId();
   }
 
+  /** @internal */
   public getHoveredItem(): WhiteboardItem<WhiteboardItemType> | null {
     return this.store.getHoveredItem();
   }
@@ -1319,6 +1363,15 @@ export class SimpleWhiteboard extends LitElement {
     return this.store.isItemSelected(itemId);
   }
 
+  /**
+   * The registered tool with this name, or `undefined` when there is none.
+   *
+   * @param toolName The tool's name, e.g. `"picture"`.
+   */
+  public getToolInstance(toolName: "picture"): PictureTool | undefined;
+  public getToolInstance(
+    toolName: string,
+  ): WhiteboardTool<WhiteboardItem<WhiteboardItemType>> | undefined;
   public getToolInstance(
     toolName: string,
   ): WhiteboardTool<WhiteboardItem<WhiteboardItemType>> | undefined {
