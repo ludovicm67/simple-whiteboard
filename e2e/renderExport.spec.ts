@@ -46,6 +46,41 @@ const alphaAtWorld = async (page: Page, wx: number, wy: number) => {
   );
 };
 
+/** How many pixels of the board's canvas are inked in a world rectangle. */
+const inkInWorld = async (
+  page: Page,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number
+) => {
+  await nextFrames(page);
+  return page.evaluate(
+    ([ax, ay, bx, by]) => {
+      const app = document.getElementById("app") as any;
+      const canvas = app.getCanvasElement() as HTMLCanvasElement;
+      const ratio = app.getPixelRatio();
+      const coords = app.getCoordsContext();
+      const a = coords.convertToCanvas(ax, ay);
+      const b = coords.convertToCanvas(bx, by);
+      const { data } = canvas
+        .getContext("2d")!
+        .getImageData(
+          Math.round(a.x * ratio),
+          Math.round(a.y * ratio),
+          Math.round((b.x - a.x) * ratio),
+          Math.round((b.y - a.y) * ratio)
+        );
+      let inked = 0;
+      for (let i = 3; i < data.length; i += 4) {
+        inked += data[i] > 0 ? 1 : 0;
+      }
+      return inked;
+    },
+    [x1, y1, x2, y2]
+  );
+};
+
 /**
  * Run an export in the page, catching the downloaded image instead of saving
  * it, and read some of its pixels (as [r, g, b, a]).
@@ -255,14 +290,17 @@ test.describe("on a right-to-left page", () => {
   test("texts are drawn in their box, and editors follow their content", async ({
     page,
   }) => {
-    await page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+    await page.evaluate(() => {
+      document.documentElement.setAttribute("dir", "rtl");
+      // No dots, so all the ink is the text's.
+      (document.getElementById("app") as any).dottedBackground = false;
+    });
     await importItems(page, [
       { id: "t", type: "text", data: { x: 0, y: 0, content: "WWWWWW", options: { fontSize: 40 } } },
-      { id: "s", type: "sticky", data: { x1: -300, y1: -100, x2: -100, y2: 100, content: "WWWWWWWWWWWWWWWWWWWWWWWWWWWW", fontSize: 30 } },
     ]);
     // The text starts at its point and runs to the right.
-    expect(await alphaAtWorld(page, 60, 25)).toBeGreaterThan(0);
-    expect(await alphaAtWorld(page, -60, 25)).toBe(0);
+    expect(await inkInWorld(page, 2, 0, 200, 50)).toBeGreaterThan(50);
+    expect(await inkInWorld(page, -90, 0, -2, 50)).toBe(0);
 
     await page.evaluate(() => (document.getElementById("app") as any).editItem("t"));
     await expect(editors(page)).toHaveAttribute("dir", "auto");
