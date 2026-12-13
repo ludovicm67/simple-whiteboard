@@ -8,8 +8,11 @@ Refresh the look of the whiteboard's panels:
   surface, with rounder corners and a softer, layered shadow.
 - The toolbar groups related tools with dividers, and the active tool is
   filled with the accent colour. On a narrow board it starts after the menu
-  button and fades at its edge to show it scrolls; narrow layouts now follow
-  the board's own width rather than the window's.
+  button and fades at its edge to show it scrolls (a mouse wheel scrolls it
+  sideways), and its keyboard hint wraps instead of being cut off. Narrow
+  layouts now follow the board's own width rather than the window's, and
+  there the menu's Export and Language lists open inside the menu instead of
+  off the board's edge.
 - In the options panel: section labels, round colour swatches (the selected
   one ringed, with a check mark in black or white depending on the colour, so
   it does not look like the focus ring), a slim slider, the Arrange buttons as one segmented

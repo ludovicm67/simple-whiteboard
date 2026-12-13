@@ -4,14 +4,14 @@
   "version": "0.7.1",
   "type": "module",
   "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "types": "./dist/index.d.mts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
+      "types": "./dist/index.d.mts",
       "default": "./dist/index.js"
     },
     "./standalone": {
-      "types": "./dist/index.d.ts",
+      "types": "./dist/index.d.mts",
       "default": "./dist/standalone.js"
     },
     "./package.json": "./package.json"
@@ -21,6 +21,7 @@
     "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/typescript/bin/tsc --noEmit -p tsconfig.node.json",
     "build": "npm run typecheck && vite build && vite build --mode standalone",
     "build:site": "npm run typecheck && vite build --mode site",
+    "check:types": "node ./node_modules/typescript/bin/tsc -p types-check && node ./node_modules/typescript/bin/tsc -p types-check --module esnext --moduleResolution bundler",
     "preview": "vite preview --outDir dist-site",
     "test": "node --test",
     "test:e2e": "playwright test",

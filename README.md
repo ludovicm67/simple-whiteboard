@@ -108,7 +108,10 @@ import "@ludovicm67/simple-whiteboard";
 ```
 
 Its dependencies (Lit, i18next, Rough.js, …) are regular npm dependencies that
-your bundler resolves and shares with the rest of your app.
+your bundler resolves and shares with the rest of your app. It ships its own
+TypeScript declarations (for `moduleResolution` `bundler`, `node16` or
+`nodenext`); the types of the board's options and events (`Theme`,
+`ConfirmOptions`, `ItemsUpdatedDetail`, …) are exported from the package root.
 
 Without a bundler, load the standalone build instead: a single file with every
 dependency included (pin a version in production):
@@ -131,6 +134,10 @@ its `tools` slot:
 
 The element is a block that fills its container: give the container a height,
 or set a `width` and a `height` on the element itself.
+
+The main entry can be imported in Node, e.g. by a framework that renders the
+page on the server; the board itself only renders in the browser. The
+standalone build needs a DOM (`HTMLElement`): import it in the browser only.
 
 ### Attributes
 
@@ -290,6 +297,7 @@ npm test           # run the unit tests (Node's built-in test runner)
 npm run test:e2e   # run the Playwright end-to-end tests
 npm run typecheck  # type-check src/, and the tests and configs
 npm run build      # type-check and build the library -> dist/
+npm run check:types # type-check dist/'s declarations as an app would (after build)
 npm run build:site # build the marketing site      -> dist-site/
 ```
 

@@ -2,7 +2,7 @@
 "@ludovicm67/simple-whiteboard": minor
 ---
 
-Fixes from the pre-release reviews:
+Make shared boards safer to draw, and fix several editing issues:
 
 - A filled rectangle or circle is drawn with at most 2,000 hachure lines, and
   fill styles whose cost grows with the shape's area (dots, dashes, zigzags)

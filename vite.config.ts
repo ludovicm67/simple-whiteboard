@@ -159,6 +159,23 @@ export default defineConfig(({ mode, command }): UserConfig => {
     plugins: [
       dts({
         insertTypesEntry: true,
+        // ES module declarations (`.d.mts`) whose relative imports carry an
+        // extension, so they resolve under `moduleResolution: node16` and
+        // `nodenext` as well as `bundler`.
+        outDirs: [{ dir: "dist", moduleFormat: "esm" }],
+        // Members tagged `@internal` are public only for the board's own
+        // parts: they stay out of the published declarations.
+        compilerOptions: { stripInternal: true },
+        beforeWriteFile: (filePath, content) => ({
+          filePath,
+          content: content
+            // Rough.js has no `exports` map: Node resolution needs the
+            // file extension on its subpaths.
+            .replace(/(["'])roughjs\/bin\/(\w+)\1/g, "$1roughjs/bin/$2.js$1")
+            // Inferred template types point at `lit-html`, a dependency of
+            // Lit rather than of this package; Lit re-exports them.
+            .replace(/(["'])lit-html\1/g, "$1lit$1"),
+        }),
         // `src/site-theme.ts` only ever runs on the marketing pages, and
         // `src/demo/` on the demo page, so they must not end up in the
         // published package's declarations.

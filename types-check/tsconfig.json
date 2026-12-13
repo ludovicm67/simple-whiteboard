@@ -1,0 +1,15 @@
+{
+  // See `consumer.ts`. Node16 resolution; `npm run check:types` runs it
+  // again with `bundler`.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "node16",
+    "moduleResolution": "node16",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": false,
+    "types": []
+  },
+  "files": ["consumer.ts"]
+}

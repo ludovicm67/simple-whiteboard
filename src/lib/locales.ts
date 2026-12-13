@@ -99,6 +99,11 @@ export class I18nContext {
     return this.instance.changeLanguage(lng);
   }
 
+  /**
+   * The languages translations are looked up in for the current locale, most
+   * specific first, ending with the fallback (e.g. `["fr", "en"]`): i18next's
+   * `languages`. Despite the name, not every locale the board can show.
+   */
   public getSupportedLocales(): readonly string[] {
     return [...this.instance.languages];
   }

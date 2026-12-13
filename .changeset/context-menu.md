@@ -10,7 +10,10 @@ A right-click menu, clipboard and stacking-order shortcuts.
   Paste (where it was opened) and Select all. The context menu key and
   `Shift`+`F10` open it from the keyboard, and it is navigated with the arrow
   keys. Its actions are announced to screen readers like their shortcuts,
-  and keys pressed in it stay in it.
+  and keys pressed in it stay in it. It stays inside a short board and
+  scrolls, as the zoom list and the language list do, and opened from the
+  keyboard with every entry disabled, it still takes the focus, so Escape
+  closes it.
 - New shortcuts: `Ctrl`/`Cmd`+`C`, `X`, `V` and `D` copy, cut, paste and
   duplicate the selection; `Ctrl`/`Cmd`+`]` and `[` bring it forward or send
   it backward, all the way with `Shift`. Copied items can be pasted into
