@@ -352,12 +352,16 @@ test.describe("tool elements", () => {
       page.keyboard.press("Enter"),
     ]);
     expect(first).toBeTruthy();
-    // Picked already, Space opens it again, as a second click does.
-    const [second] = await Promise.all([
-      page.waitForEvent("filechooser"),
-      page.keyboard.press("Space"),
-    ]);
-    expect(second).toBeTruthy();
+    // Picked already, Space opens it again, as a second click does. Pressed
+    // again if need be: Firefox opens no picker while the one before, which
+    // Playwright took over, is still closing.
+    await expect(async () => {
+      const [second] = await Promise.all([
+        page.waitForEvent("filechooser", { timeout: 2000 }),
+        page.keyboard.press("Space"),
+      ]);
+      expect(second).toBeTruthy();
+    }).toPass();
   });
 });
 
