@@ -292,9 +292,12 @@ export class SimpleWhiteboard extends LitElement {
    * (a separate module), and some are only rendered by another element
    * (`simple-whiteboard--tool-defaults`): wait for each element in the tools
    * slot to be defined, and for each element's first render, until no new
-   * element shows up.
+   * element shows up. An element still undefined after 10 seconds (a typo, a
+   * script that failed) is left out, with a warning; defined later, it
+   * registers then.
    */
   private async whenToolsRegistered(): Promise<void> {
+    const late = new Promise((resolve) => setTimeout(resolve, 1e4));
     let count = -1;
     let elements;
     while ((elements = this.querySelectorAll("*")).length !== count) {
@@ -302,11 +305,14 @@ export class SimpleWhiteboard extends LitElement {
       await Promise.allSettled(
         [...elements].map(async (el) => {
           if (el.slot === "tools") {
-            await customElements.whenDefined(el.localName);
+            await Promise.race([customElements.whenDefined(el.localName), late]);
           }
           await (el as { updateComplete?: unknown }).updateComplete;
         })
       );
+    }
+    for (const el of this.querySelectorAll('[slot="tools"]:not(:defined)')) {
+      console.warn(`simple-whiteboard: ${el.localName} is not defined.`);
     }
   }
 

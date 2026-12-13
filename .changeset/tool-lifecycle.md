@@ -6,7 +6,9 @@ The board and its tools start up, come and go more reliably:
 
 - `ready` now fires once the tool elements have registered, including tools
   loaded by a separate script. Items imported in a `ready` listener are kept,
-  instead of being skipped with "Tool not found".
+  instead of being skipped with "Tool not found". An element in the tools
+  slot that is still not defined after 10 seconds no longer holds `ready`
+  back: it is left out, with a warning, and registers if defined later.
 - The selection tool is active at load, and shown as pressed in the toolbar.
 - Clear is a one-off action: it never stays the active tool. The tool in use
   stays active, and cancelling the dialog keeps the selection and the text

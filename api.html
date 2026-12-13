@@ -576,7 +576,7 @@
                 <tr>
                   <td><code>ready</code></td>
                   <td><code>{ status }</code></td>
-                  <td>The element is initialized and its tool elements have registered, so items can be imported. The tool asked for with <code>setCurrentTool()</code>, or else the default tool, is active.</td>
+                  <td>The element is initialized and its tool elements have registered, so items can be imported. The tool asked for with <code>setCurrentTool()</code>, or else the default tool, is active. An element in the tools slot that is still not defined after 10 seconds is left out, with a warning; defined later, it registers then.</td>
                 </tr>
                 <tr>
                   <td><code>tool-registered</code></td>

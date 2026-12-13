@@ -90,6 +90,57 @@ test.describe("ready", () => {
   });
 });
 
+test("an undefined element in the tools slot holds ready back 10 s at most", async ({
+  page,
+}) => {
+  const warnings: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "warning") warnings.push(m.text());
+  });
+  const start = new Date("2026-01-01T00:00:00");
+  await page.clock.install({ time: start });
+  await page.goto("/app.html");
+  await page.evaluate(() =>
+    customElements.whenDefined("simple-whiteboard--tool-defaults")
+  );
+  // Time stands still from here: it only moves when the test says so.
+  await page.clock.pauseAt(new Date(start.getTime() + 10 * 60_000));
+  await page.evaluate(() => {
+    const board = document.createElement("simple-whiteboard") as any;
+    board.id = "late";
+    board.innerHTML = `<simple-whiteboard--tool-defaults slot="tools"></simple-whiteboard--tool-defaults>
+      <simple-whiteboard--tool-rectt slot="tools"></simple-whiteboard--tool-rectt>`;
+    (window as any).lateReady = false;
+    board.addEventListener("ready", () => ((window as any).lateReady = true));
+    document.body.appendChild(board);
+  });
+  const ready = () => page.evaluate(() => (window as any).lateReady);
+
+  await page.clock.runFor(9_000);
+  expect(await ready()).toBe(false);
+  await page.clock.runFor(1_500);
+  await expect.poll(ready).toBe(true);
+  expect(warnings.join("\n")).toContain("simple-whiteboard--tool-rectt");
+  expect(
+    await page.evaluate(() =>
+      (document.getElementById("late") as any).getCurrentTool()
+    )
+  ).toBe("pointer");
+
+  // Defined later, it registers as any tool added after ready does.
+  const registered = await page.evaluate(() => {
+    const board = document.getElementById("late") as any;
+    const Rect = customElements.get("simple-whiteboard--tool-rect") as any;
+    customElements.define(
+      "simple-whiteboard--tool-rectt",
+      class extends Rect {}
+    );
+    const late = board.querySelector("simple-whiteboard--tool-rectt");
+    return board.getToolInstance("rect") === late.getTool();
+  });
+  expect(registered).toBe(true);
+});
+
 test.describe("setCurrentTool", () => {
   test.beforeEach(async ({ page }) => {
     await openApp(page);
