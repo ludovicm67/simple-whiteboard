@@ -174,7 +174,10 @@ test.describe("languages", () => {
         .click(),
     ]);
     const name = download.suggestedFilename();
-    expect(name).toMatch(/^tableau blanc-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.png$/);
+    // WebKit on Linux turns the space into an underscore.
+    expect(name).toMatch(
+      /^tableau[ _]blanc-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.png$/
+    );
     // The page's own clock, not UTC.
     const expected = await page.evaluate(() => {
       const now = new Date();
