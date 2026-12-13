@@ -111,6 +111,20 @@ test.describe("resizing without dragging", () => {
     await expect.poll(() => status(page)).toBe("Enter a size of at least 1");
   });
 
+  test("a size past the world's limits is capped", async ({ page }) => {
+    await load(page, [rect("a", 0, 0, 100, 60)]);
+    await select(page, ["a"]);
+    const width = board(page).getByRole("spinbutton", { name: "Width" });
+    await expect(width).toHaveAttribute("max", "1000000");
+    await width.fill("1e300");
+    await width.press("Enter");
+    await expect(width).toHaveValue("1000000");
+    expect(await selectionSize(page)).toMatchObject({
+      width: 1000000,
+      height: 60,
+    });
+  });
+
   test("what is typed stays while the board redraws, for that selection only", async ({
     page,
   }) => {

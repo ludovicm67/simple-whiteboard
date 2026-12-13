@@ -36,6 +36,7 @@ import { ClipboardController } from "./controllers/clipboard";
 import { ContextMenuController } from "./controllers/contextMenu";
 import { HIT_TOLERANCE } from "./lib/canvas";
 import { isApple } from "./lib/dom";
+import { MAX_COORDINATE } from "./lib/validate";
 import { styles } from "./styles";
 
 import "./components/menu";
@@ -834,8 +835,10 @@ export class SimpleWhiteboard extends LitElement {
    * like their box. A side that cannot grow (the height of a horizontal
    * line) is left as it is.
    *
-   * @param width The new width, in world units, or `null` to keep it.
-   * @param height The new height, in world units, or `null` to keep it.
+   * @param width The new width, in world units, or `null` to keep it. At
+   * most `MAX_COORDINATE` (1,000,000): a larger one is capped.
+   * @param height The new height, in world units, or `null` to keep it. At
+   * most `MAX_COORDINATE` too.
    * @returns Whether something was resized.
    */
   public resizeSelectionTo(
@@ -846,6 +849,9 @@ export class SimpleWhiteboard extends LitElement {
     if (!size) {
       return false;
     }
+    // Peers refuse an item past the world's limits: never make one.
+    width = width === null ? null : Math.min(width, MAX_COORDINATE);
+    height = height === null ? null : Math.min(height, MAX_COORDINATE);
     let resized = false;
     this.batch(() => {
       if (width !== null && Number.isFinite(width) && width !== size.width) {

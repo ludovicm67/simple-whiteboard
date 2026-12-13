@@ -7,6 +7,7 @@ import {
 import { BoundingRect, DrawingContext, ResizeHandle } from "../../lib/types";
 import { mapPoint, padBox } from "../../lib/selectionBox";
 import { drawInWorld, themeColor } from "../../lib/canvas";
+import { fillableStroke } from "../../lib/freehand";
 import { getSvgPathFromStroke } from "../../lib/svg";
 import {
   distance,
@@ -32,17 +33,19 @@ export const PEN_ITEM_TYPE = "pen";
  * The shape of a pen item's data, checked when an item comes from outside the
  * board (an import, a peer's change) before it is built.
  */
-export const PEN_DATA: Validator = object({
-  rotation: optional(angle),
-  path: strokePath,
-  options: object({
-    color: optional(string()),
-    size: optional(number(0, 500)),
-    smoothing: optional(number(-1, 1)),
-    thinning: optional(number(-1, 1)),
-    streamline: optional(number(-1, 1)),
-  }),
-});
+export const PEN_DATA: Validator = fillableStroke(
+  object({
+    rotation: optional(angle),
+    path: strokePath,
+    options: object({
+      color: optional(string()),
+      size: optional(number(0, 500)),
+      smoothing: optional(number(-1, 1)),
+      thinning: optional(number(-1, 1)),
+      streamline: optional(number(-1, 1)),
+    }),
+  })
+);
 
 export const itemBuilder = (item: PenItemType, id?: string) =>
   new PenItem(item, id);
