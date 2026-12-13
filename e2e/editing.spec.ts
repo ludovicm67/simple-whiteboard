@@ -129,7 +129,12 @@ test("the text editor does not pull the focus back once left", async ({
   });
   const editor = page.locator("#simple-whiteboard-text-tool-edit-zone");
   await expect(editor).toBeFocused();
-  await pressTab(page);
+  // Left for a control of the host page, without ending the editing.
+  await page.evaluate(() => {
+    const button = document.createElement("button");
+    document.body.append(button);
+    button.focus();
+  });
   await expect(editor).not.toBeFocused();
   // Redraws (hovering, panning, …) leave the focus where it is.
   await page.evaluate(async () => {
@@ -139,6 +144,7 @@ test("the text editor does not pull the focus back once left", async ({
       await new Promise((r) => requestAnimationFrame(r));
     }
   });
+  await expect(editor).toBeVisible();
   await expect(editor).not.toBeFocused();
 });
 

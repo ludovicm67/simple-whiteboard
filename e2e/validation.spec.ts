@@ -429,7 +429,8 @@ test("a stroke with very many points has a box", async ({ page }) => {
     app.importItems([{ id: "p", type: "pen", data: { path, options: { size: 2 } } }]);
     return app.getItemById("p").getBounds();
   });
-  expect(box).toEqual({ x: -1, y: -1, width: 301, height: 301 });
+  // With all of the ink: up to 0.75 × the size from the points.
+  expect(box).toEqual({ x: -1.5, y: -1.5, width: 302, height: 302 });
 });
 
 test("an update carrying another item's id is refused", async ({ page }) => {

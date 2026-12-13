@@ -6,10 +6,11 @@ import {
 import { BoundingRect, DrawingContext, ResizeHandle } from "../../lib/types";
 import { fitPointsToBox } from "../../lib/selectionBox";
 import { SimpleWhiteboard } from "../../simple-whiteboard";
-import { findParentWhiteboard } from "../../lib/dom";
+import { findParentWhiteboard, openTextEditor } from "../../lib/dom";
 import { roundedRectPath } from "../../lib/canvas";
 import { NOTE_COLORS } from "../../lib/palette";
 import { wrapText } from "../../lib/wrapText";
+import { isDarkColor } from "../../lib/theme";
 import {
   angle,
   coordinate,
@@ -51,6 +52,9 @@ export const STICKY_DATA: Validator = object({
 export const DEFAULT_BACKGROUND_COLOR = NOTE_COLORS[0];
 export const DEFAULT_TEXT_COLOR = "#1f2933";
 
+/** The text colour on a dark paper, for a note with the default one. */
+const LIGHT_TEXT_COLOR = "#f8fafc";
+
 export const itemBuilder = (item: StickyItemType, id?: string) =>
   new StickyItem(item, id);
 
@@ -74,9 +78,6 @@ export interface StickyItemType extends RotatableItemType {
  */
 export class StickyItem extends WhiteboardItem<StickyItemType> {
   private editing = false;
-  // The editor takes the focus once, when editing starts: not at every
-  // redraw, which would pull it back from wherever the user moved it.
-  private focusPending = false;
 
   private x1: number;
   private y1: number;
@@ -88,6 +89,7 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
   private fontSize: number;
 
   private whiteboard: SimpleWhiteboard | null = null;
+  /** The editor, while the note is edited. */
   private editElement: HTMLTextAreaElement | null = null;
 
   /** The lines last wrapped, and what they were wrapped for. */
@@ -188,6 +190,8 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
     ctx.shadowColor = "rgba(15, 23, 42, 0.18)";
     ctx.shadowBlur = 12 * zoom;
     ctx.shadowOffsetY = 3 * zoom;
+    // A colour the canvas cannot read leaves the default paper.
+    ctx.fillStyle = DEFAULT_BACKGROUND_COLOR;
     ctx.fillStyle = this.backgroundColor;
     roundedRectPath(ctx, x, y, width, height, CORNER_RADIUS * zoom);
     ctx.fill();
@@ -204,7 +208,8 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
       // Clip so text never spills outside the note.
       roundedRectPath(ctx, x, y, width, height, CORNER_RADIUS * zoom);
       ctx.clip();
-      ctx.fillStyle = this.color;
+      ctx.fillStyle = DEFAULT_TEXT_COLOR;
+      ctx.fillStyle = this.textColor();
       ctx.textBaseline = "top";
       const lines = this.wrappedLines(ctx);
       ctx.font = `${fontSize}px sans-serif`;
@@ -214,7 +219,24 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
       ctx.restore();
     }
 
-    this.renderEditor(parent, x, y, width, height, zoom);
+    if (parent && this.editing) {
+      if (this.editElement) {
+        this.placeEditor();
+      } else {
+        this.openEditor();
+      }
+    }
+  }
+
+  /**
+   * The colour the text is drawn in: the note's own, except that the default
+   * dark text turns light on a dark paper, to stay readable.
+   */
+  private textColor(): string {
+    return this.color === DEFAULT_TEXT_COLOR &&
+      isDarkColor(this.backgroundColor)
+      ? LIGHT_TEXT_COLOR
+      : this.color;
   }
 
   /**
@@ -252,90 +274,59 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
   }
 
   /**
-   * Create/update/position the text-area overlay used to edit the note.
+   * Open the editor and focus it, now if the board is known: otherwise once
+   * the note is first drawn.
    */
-  private renderEditor(
-    parent: HTMLElement | null,
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    zoom: number
-  ): void {
-    if (!parent) {
+  private openEditor(): void {
+    const whiteboard = this.whiteboard;
+    if (this.editElement || !whiteboard) {
+      this.editElement?.focus({ preventScroll: true });
       return;
     }
-
-    let textarea = this.editElement;
-    if (!textarea) {
-      textarea = document.createElement("textarea");
-      // No more than an item may hold (peers and undo would refuse it).
-      textarea.maxLength = MAX_TEXT_LENGTH;
-      textarea.setAttribute(
-        "aria-label",
-        this.whiteboard?.getI18nContext().t("tool-sticky-edit") ?? "Edit note"
-      );
-      parent.appendChild(textarea);
-      this.editElement = textarea;
-
-      const onInput = (event: Event) => {
-        const target = event.target as HTMLTextAreaElement;
-        this.content = target.value;
-        this.whiteboard?.partialItemUpdateById(
-          this.getId(),
-          { content: this.content },
-          true
-        );
-      };
-      textarea.addEventListener("input", onInput);
-      // Escape ends editing, and gives the focus back to the board with the
-      // note still selected.
-      textarea.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape") {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        this.setEditing(false);
-        this.whiteboard?.getCanvasElement()?.focus();
-        this.whiteboard?.draw();
-      });
-    }
-
-    const padding = PADDING * zoom;
-    textarea.value = this.content;
-    textarea.style.position = "absolute";
-    textarea.style.left = `${x + padding}px`;
-    textarea.style.top = `${y + padding}px`;
-    textarea.style.width = `${Math.max(0, width - 2 * padding)}px`;
-    textarea.style.height = `${Math.max(0, height - 2 * padding)}px`;
-    // Turned like the note, around its centre (which is the editor's too).
-    textarea.style.transformOrigin = "center";
-    textarea.style.transform = this.rotation ? `rotate(${this.rotation}deg)` : "";
-    textarea.style.boxSizing = "border-box";
-    textarea.style.margin = "0";
-    textarea.style.padding = "0";
-    textarea.style.border = "none";
-    textarea.style.outline = "none";
-    textarea.style.resize = "none";
-    textarea.style.overflow = "hidden";
-    textarea.style.background = "transparent";
-    textarea.style.whiteSpace = "pre-wrap";
-    textarea.style.overflowWrap = "break-word";
-    textarea.style.lineHeight = `${LINE_HEIGHT_FACTOR}`;
-    textarea.style.fontSize = `${this.fontSize * zoom}px`;
-    textarea.style.fontFamily = "sans-serif";
-    textarea.style.color = this.color;
-
-    if (this.editing) {
-      textarea.style.display = "block";
-      if (this.focusPending) {
-        this.focusPending = false;
-        textarea.focus({ preventScroll: true });
+    this.editElement = openTextEditor(
+      whiteboard,
+      this,
+      `box-sizing:border-box;white-space:pre-wrap;overflow-wrap:break-word;line-height:${LINE_HEIGHT_FACTOR};font-family:sans-serif;transform-origin:center`,
+      (content) => {
+        this.content = content;
+        whiteboard.partialItemUpdateById(this.getId(), { content }, true);
       }
-    } else {
-      textarea.style.display = "none";
+    );
+    this.placeEditor();
+  }
+
+  /**
+   * Lay the editor over the note's text, at the current zoom, and label it in
+   * the board's current language.
+   */
+  private placeEditor(): void {
+    const editor = this.editElement;
+    const whiteboard = this.whiteboard;
+    if (!editor || !whiteboard) {
+      return;
     }
+    const coords = whiteboard.getCoordsContext();
+    const zoom = coords.getZoom();
+    const box = this.getBoundingBox();
+    const { x, y } = coords.convertToCanvas(box.x, box.y);
+    const padding = PADDING * zoom;
+    if (editor.value !== this.content) {
+      editor.value = this.content;
+    }
+    editor.setAttribute(
+      "aria-label",
+      whiteboard.getI18nContext().t("tool-sticky-edit")
+    );
+    Object.assign(editor.style, {
+      left: `${x + padding}px`,
+      top: `${y + padding}px`,
+      width: `${Math.max(0, box.width * zoom - 2 * padding)}px`,
+      height: `${Math.max(0, box.height * zoom - 2 * padding)}px`,
+      // Turned like the note, around its centre (which is the editor's too).
+      transform: this.rotation ? `rotate(${this.rotation}deg)` : "",
+      fontSize: `${this.fontSize * zoom}px`,
+      color: this.textColor(),
+    });
   }
 
   public getContent(): string {
@@ -429,25 +420,26 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
   }
 
   /**
-   * Toggle the editing state (shows/hides and focuses the text-area overlay).
+   * Set the editing state: the editor opens (and takes the focus) when
+   * editing starts, and goes when it stops.
+   *
+   * @param editing The new editing state.
+   * @param whiteboard The board the note is on, so the editor opens at once
+   * even before the note is first drawn.
    */
-  public setEditing(editing: boolean): void {
+  public setEditing(editing: boolean, whiteboard?: SimpleWhiteboard): void {
+    this.whiteboard = whiteboard ?? this.whiteboard;
     this.editing = editing;
-    // Focused now if the editor exists, otherwise once it is drawn.
-    this.focusPending = editing;
-    if (this.editElement) {
-      this.editElement.style.display = editing ? "block" : "none";
-      if (editing) {
-        this.focusPending = false;
-        this.editElement.focus({ preventScroll: true });
-      }
+    if (editing) {
+      this.openEditor();
+    } else {
+      this.onRemove();
     }
   }
 
+  /** The editor goes with the note. */
   public override onRemove(): void {
-    if (this.editElement) {
-      this.editElement.remove();
-      this.editElement = null;
-    }
+    this.editElement?.remove();
+    this.editElement = null;
   }
 }

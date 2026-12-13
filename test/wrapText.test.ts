@@ -12,12 +12,31 @@ test("wraps words to the width, keeping line breaks", () => {
     "",
     "dd",
   ]);
-  // A word wider than a line gets a line of its own.
+});
+
+test("breaks a word wider than a line, on a line of its own", () => {
   assert.deepEqual(wrapText(measure, "a abcdefgh b", 5, 10), [
     "a",
-    "abcdefgh",
-    "b",
+    "abcde",
+    "fgh b",
   ]);
+});
+
+test("breaks CJK text between its characters", () => {
+  assert.deepEqual(wrapText(measure, "日本語のテキスト", 3, 10), [
+    "日本語",
+    "のテキ",
+    "スト",
+  ]);
+  assert.deepEqual(wrapText(measure, "ab 中文字", 4, 10), ["ab 中", "文字"]);
+});
+
+test("keeps the spaces a paragraph starts with, not those it wraps at", () => {
+  assert.deepEqual(wrapText(measure, "  indented\n    more", 20, 10), [
+    "  indented",
+    "    more",
+  ]);
+  assert.deepEqual(wrapText(measure, "aa   bb", 3, 10), ["aa", "bb"]);
 });
 
 test("stops after the lines that can show", () => {

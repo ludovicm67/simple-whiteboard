@@ -20,6 +20,18 @@ export interface FreehandShapeOptions {
 }
 
 /**
+ * How far the ink of a freehand stroke reaches from its points, at most.
+ * perfect-freehand draws a point with a radius of
+ * `size × (0.5 − thinning × (0.5 − pressure))`, the pressure between 0 and 1,
+ * with its own defaults for the options left out.
+ */
+export const inkRadius = ({
+  size = 16,
+  thinning = 0.5,
+}: FreehandShapeOptions): number =>
+  Math.max(0, size) * (0.5 + Math.abs(thinning) / 2);
+
+/**
  * The most edges of a closed outline that one line across `axis` crosses
  * (index 0 for `x = c` lines, 1 for `y = c`). Exact, at any scale: an edge
  * counts on the open range between its ends. Sorts the edge ends once.

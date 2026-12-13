@@ -200,7 +200,8 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
     this.x2 = item.x2 ?? this.x2;
     this.y1 = item.y1 ?? this.y1;
     this.y2 = item.y2 ?? this.y2;
-    this.src = item.src ?? this.src;
+    // `null` takes the picture away; only a missing source keeps it.
+    this.src = item.src === undefined ? this.src : item.src;
 
     if (this.src !== previousSrc) {
       this.load();
@@ -373,6 +374,10 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
   }
 
   public override resizesAsBox(): boolean {
+    return true;
+  }
+
+  public override keepsAspectRatioUnlessShift(): boolean {
     return true;
   }
 

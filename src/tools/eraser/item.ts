@@ -6,7 +6,8 @@ import {
 } from "../../lib/item";
 import { DrawingContext } from "../../lib/types";
 import { drawInWorld, themeColor } from "../../lib/canvas";
-import { fillableStroke } from "../../lib/freehand";
+import { fillableStroke, inkRadius } from "../../lib/freehand";
+import { padBox } from "../../lib/selectionBox";
 import { getSvgPathFromStroke } from "../../lib/svg";
 import { pointsBounds, type Rect } from "../../lib/geometry";
 import {
@@ -204,26 +205,14 @@ export class EraserItem extends WhiteboardItem<EraserItemType> {
     width: number;
     height: number;
   } | null {
-    const strokeWidth = this.options.size ?? 1;
-    const halfStrokeWidth = strokeWidth / 2;
-
     // The path is replaced (never changed in place) on every change: its box
     // is kept until then, as it is asked for on every frame and pointer move.
     if (this.pathBounds?.path !== this.path) {
       this.pathBounds = { path: this.path, box: pointsBounds(this.path) };
     }
-    const bounds = this.pathBounds.box;
-    const minX = bounds.x - halfStrokeWidth;
-    const minY = bounds.y - halfStrokeWidth;
-    const maxX = bounds.x + bounds.width + halfStrokeWidth;
-    const maxY = bounds.y + bounds.height + halfStrokeWidth;
-
-    return {
-      x: minX,
-      y: minY,
-      width: maxX - minX,
-      height: maxY - minY,
-    };
+    // Wide enough for all of the ink, so it is never culled, clipped from an
+    // export or missed by a click.
+    return padBox(this.pathBounds.box, inkRadius(this.options));
   }
 
   /**

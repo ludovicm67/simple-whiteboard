@@ -147,7 +147,7 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
     if (!this.drawable) {
       // Keep the stroke inside the bounding box.
       const strokeWidth = this.options.strokeWidth || 0;
-      const diameter = this.diameter - strokeWidth;
+      const diameter = Math.max(0, this.diameter - strokeWidth);
       this.drawable = context.roughCanvas.generator.circle(
         this.x,
         this.y,

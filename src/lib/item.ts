@@ -314,6 +314,15 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
   }
 
   /**
+   * Whether dragging a corner of the item's selection box keeps its
+   * proportions unless Shift is held (a picture), rather than only while it
+   * is held. Its edges still stretch it.
+   */
+  public keepsAspectRatioUnlessShift(): boolean {
+    return false;
+  }
+
+  /**
    * The points the selection is drawn along, for items better outlined by
    * their own shape than by a box (a line, an arrow). `null`, the default,
    * draws the usual box.

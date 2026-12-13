@@ -47,6 +47,10 @@ export abstract class ShapeTool<
   // Where the press started, in the view, until the pointer moves away from
   // it: a click (no drag) gives the shape its default size.
   private pressedAt: Point | null = null;
+  // Where the press started, and whether the pointer is back near it after
+  // moving away: a drag that ends where it started draws nothing.
+  private startedAt: Point | null = null;
+  private backAtStart = false;
 
   constructor(
     simpleWhiteboardInstance: SimpleWhiteboard,
@@ -112,6 +116,8 @@ export abstract class ShapeTool<
     );
     this.currentItemId = item.getId();
     this.pressedAt = { x, y };
+    this.startedAt = { x, y };
+    this.backAtStart = false;
     this.getSimpleWhiteboardInstance().addItem(item);
   }
 
@@ -119,12 +125,13 @@ export abstract class ShapeTool<
     if (!this.currentItemId) {
       return;
     }
-    if (
-      this.pressedAt &&
-      Math.hypot(x - this.pressedAt.x, y - this.pressedAt.y) > CLICK_TOLERANCE
-    ) {
+    const near =
+      !!this.startedAt &&
+      Math.hypot(x - this.startedAt.x, y - this.startedAt.y) <= CLICK_TOLERANCE;
+    if (!near) {
       this.pressedAt = null;
     }
+    this.backAtStart = near;
     const whiteboard = this.getSimpleWhiteboardInstance();
     const item = whiteboard.getItemById(this.currentItemId);
     if (!item || item.getType() !== this.config.name) {
@@ -144,6 +151,11 @@ export abstract class ShapeTool<
     // keyboard, from the point clicked. Drawing then needs no dragging.
     const pressedAt = this.pressedAt;
     this.pressedAt = null;
+    // Dragged away, then back to where it started: no shape of no size.
+    if (!pressedAt && this.backAtStart) {
+      this.handleDrawingCancel();
+      return;
+    }
     const gesture = pressedAt ? this.keyboardGesture(pressedAt) : null;
     if (pressedAt && gesture) {
       const [from, to] = gesture;

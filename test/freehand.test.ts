@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import {
   MAX_OUTLINE_CROSSINGS,
   fillableStroke,
+  inkRadius,
   mostEdgesAcross,
 } from "../src/lib/freehand.ts";
+import getStroke from "perfect-freehand";
+import { pointsBounds } from "../src/lib/geometry.ts";
 import {
   MAX_STROKE_CROSSINGS,
   object,
@@ -95,4 +98,36 @@ test("a freehand stroke may not fill an outline that freezes the board", () => {
 
 test("the outline limit follows the points limit", () => {
   assert.equal(MAX_OUTLINE_CROSSINGS, 4 * MAX_STROKE_CROSSINGS);
+});
+
+test("the ink of a stroke stays within its ink radius of the points", () => {
+  // A slow start, a fast middle and a sharp turn: every pressure the
+  // simulation gives.
+  const path = [
+    ...Array.from({ length: 20 }, (_, i) => ({ x: i * 0.5, y: 0 })),
+    ...Array.from({ length: 10 }, (_, i) => ({ x: 10 + i * 30, y: i * 5 })),
+    { x: 300, y: 200 },
+    { x: 0, y: 220 },
+  ];
+  const cases = [
+    {},
+    { size: 6 },
+    { size: 40, thinning: 0 },
+    { size: 20, thinning: -1 },
+    { size: 20, thinning: 1, smoothing: 1, streamline: 0 },
+  ];
+  for (const options of cases) {
+    const ink = pointsBounds(
+      getStroke(path, options).map(([x, y]) => ({ x, y }))
+    );
+    const points = pointsBounds(path);
+    const radius = inkRadius(options);
+    const label = JSON.stringify(options);
+    assert.ok(ink.x >= points.x - radius - 1e-6, label);
+    assert.ok(ink.y >= points.y - radius - 1e-6, label);
+    assert.ok(ink.x + ink.width <= points.x + points.width + radius + 1e-6, label);
+    assert.ok(ink.y + ink.height <= points.y + points.height + radius + 1e-6, label);
+    // And not much wider than needed: a fast stroke is thinner.
+    assert.ok(ink.x <= points.x - radius / 3, label);
+  }
 });

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseColor, toDarkColor } from "../src/lib/theme.ts";
+import { isDarkColor, parseColor, toDarkColor } from "../src/lib/theme.ts";
+import { NOTE_COLORS } from "../src/lib/palette.ts";
 
 const lightness = (hex: string): number => {
   const [r, g, b] = parseColor(hex)!;
@@ -46,4 +47,19 @@ test("leaves a missing colour as it is", () => {
   for (const color of [undefined, null, 0]) {
     assert.equal(toDarkColor(color as unknown as string), color);
   }
+});
+
+test("tells the papers that need light text from those that need dark text", () => {
+  for (const paper of NOTE_COLORS) {
+    assert.equal(isDarkColor(paper), false, paper);
+  }
+  for (const paper of ["#000000", "#1e3a8a", "#7f1d1d", "rgb(40, 40, 40)"]) {
+    assert.equal(isDarkColor(paper), true, paper);
+  }
+  assert.equal(isDarkColor("#ffffff"), false);
+  // Either side of mid grey, where both read about as well.
+  assert.equal(isDarkColor("#999999"), false);
+  assert.equal(isDarkColor("#666666"), true);
+  // A colour it cannot read keeps the default text.
+  assert.equal(isDarkColor("hsl(0 0% 0%)"), false);
 });

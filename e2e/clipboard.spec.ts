@@ -156,12 +156,19 @@ test("a pasted picture is added, centred and selected", async ({
   await openApp(page);
   await copyPicture(page);
   await focusCanvas(page);
+  // In the middle of the part of the view the panels leave clear.
+  const center = await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    const area = app.getClearViewRect();
+    return app
+      .getCoordsContext()
+      .convertFromCanvas((area.left + area.right) / 2, (area.top + area.bottom) / 2);
+  });
   await page.keyboard.press("ControlOrMeta+v");
   await expect.poll(() => items(page)).toHaveLength(1);
   const [picture] = await items(page);
   expect(picture.type).toBe("picture");
   expect(picture.data.src).toMatch(/^data:image\/png;base64,/);
-  const center = await viewCenter(page);
   const { x1, y1, x2, y2 } = picture.data;
   expect(Math.abs((x1 + x2) / 2 - center.x)).toBeLessThan(1);
   expect(Math.abs((y1 + y2) / 2 - center.y)).toBeLessThan(1);

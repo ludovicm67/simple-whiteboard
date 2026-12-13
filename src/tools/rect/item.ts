@@ -43,14 +43,15 @@ export class RectItem extends TwoPointItem<RectItemType> {
 
   protected override buildDrawables(generator: RoughGenerator): Drawable[] {
     const { x1, y1, x2, y2 } = this;
-    // Keep the stroke inside the bounding box.
+    // Keep the stroke inside the bounding box: a box thinner than the stroke
+    // gets a flat rectangle in its middle, not one turned inside out.
     const strokeWidth = this.options.strokeWidth || 0;
-    const width = Math.abs(x2 - x1) - strokeWidth;
-    const height = Math.abs(y2 - y1) - strokeWidth;
+    const width = Math.max(0, Math.abs(x2 - x1) - strokeWidth);
+    const height = Math.max(0, Math.abs(y2 - y1) - strokeWidth);
     return [
       generator.rectangle(
-        Math.min(x1, x2) + strokeWidth / 2,
-        Math.min(y1, y2) + strokeWidth / 2,
+        (x1 + x2 - width) / 2,
+        (y1 + y2 - height) / 2,
         width,
         height,
         fillOptions(this.options, width, height)

@@ -6,7 +6,9 @@ import {
 import { BoundingRect, DrawingContext } from "../../lib/types";
 import { themeColor } from "../../lib/canvas";
 import { SimpleWhiteboard } from "../../simple-whiteboard";
-import { findParentWhiteboard } from "../../lib/dom";
+import { findParentWhiteboard, openTextEditor } from "../../lib/dom";
+import { toDarkColor } from "../../lib/theme";
+import { boxCenter, rotatePoint } from "../../lib/rotation";
 import {
   angle,
   coordinate,
@@ -21,7 +23,15 @@ import {
 
 export const TEXT_ITEM_TYPE = "text";
 
+/** The id of the editor, which only exists while a text is edited. */
 const TEXTAREA_EDIT_ID = "simple-whiteboard-text-tool-edit-zone";
+
+/**
+ * The context every text is measured with: one for all of them, made when
+ * first needed (a plain canvas: `OffscreenCanvas` is missing from older
+ * browsers).
+ */
+let measuring: CanvasRenderingContext2D | null | undefined;
 
 /**
  * How many times web fonts have finished loading: a text measured before its
@@ -107,9 +117,6 @@ export interface TextItemType extends RotatableItemType {
  */
 export class TextItem extends WhiteboardItem<TextItemType> {
   private editing: boolean = false;
-  // The editor takes the focus once, when editing starts: not at every
-  // redraw, which would pull it back from wherever the user moved it.
-  private focusPending = false;
 
   private x: number;
   private y: number;
@@ -118,12 +125,8 @@ export class TextItem extends WhiteboardItem<TextItemType> {
 
   private whiteboard: SimpleWhiteboard | null = null;
 
+  /** The editor, while the text is edited. */
   private editElement: HTMLTextAreaElement | null = null;
-
-  private ctx: OffscreenCanvasRenderingContext2D | null = new OffscreenCanvas(
-    1,
-    1
-  ).getContext("2d")!;
 
   constructor(item: TextItemType, id?: string) {
     super(item, id);
@@ -203,149 +206,111 @@ export class TextItem extends WhiteboardItem<TextItemType> {
    */
   public override draw(context: DrawingContext): void {
     const parentOfCanvasElement = context.canvas.canvas.parentElement;
-    const whiteboard =
-      this.whiteboard === null
-        ? parentOfCanvasElement
-          ? findParentWhiteboard(parentOfCanvasElement)
-          : null
-        : this.whiteboard;
-
-    this.whiteboard = whiteboard;
-    const selectedItemId = whiteboard?.getSelectedItemId();
-    if (selectedItemId !== this.getId()) {
-      this.setEditing(false);
+    if (this.whiteboard === null && parentOfCanvasElement) {
+      this.whiteboard = findParentWhiteboard(parentOfCanvasElement);
     }
-
-    // Convert the coordinates to canvas coordinates
-    const { x, y } = context.coords.convertToCanvas(this.x, this.y);
-
-    // Handle zoom
-    const zoom = context.coords.getZoom();
-    const optionsOverride: Partial<TextOptions> = {};
-    if (this.options.fontSize) {
-      optionsOverride.fontSize = this.options.fontSize * zoom;
+    if (this.whiteboard?.getSelectedItemId() !== this.getId()) {
+      this.setEditing(false);
     }
 
     // Draw the item on the canvas: on the board, not while its editor shows
     // it; always on another canvas (an export).
     if (!this.editing || !parentOfCanvasElement) {
-      context.canvas.font = `${this.options.fontSize * zoom}px ${
-        this.options.fontFamily
-      }`;
+      const { x, y } = context.coords.convertToCanvas(this.x, this.y);
+      const fontSize = this.options.fontSize * context.coords.getZoom();
+      context.canvas.font = `${fontSize}px ${this.options.fontFamily}`;
       context.canvas.fillStyle = themeColor(
         context,
         this.options.color || "#000000"
       );
       this.content.split("\n").forEach((line, i) => {
-        context.canvas.fillText(
-          line,
-          x,
-          y + (i + 1) * this.options.fontSize * zoom
-        );
+        context.canvas.fillText(line, x, y + (i + 1) * fontSize);
       });
+    } else if (this.editElement) {
+      this.placeEditor();
+    } else {
+      this.openEditor();
     }
+  }
 
-    if (parentOfCanvasElement) {
-      // Check if there is an existing textarea an create it if not
-      let textareaElement = this.editElement;
-      if (!textareaElement) {
-        textareaElement = document.createElement("textarea");
-        textareaElement.id = TEXTAREA_EDIT_ID;
-        // No more than an item may hold (peers and undo would refuse it).
-        textareaElement.maxLength = MAX_TEXT_LENGTH;
-        textareaElement.setAttribute(
-          "aria-label",
-          whiteboard?.getI18nContext().t("tool-text-edit") ?? "Edit your text"
-        );
-        parentOfCanvasElement.appendChild(textareaElement);
-        this.editElement = textareaElement;
+  /**
+   * Open the editor and focus it, now if the board is known: otherwise once
+   * the text is first drawn.
+   */
+  private openEditor(): void {
+    const whiteboard = this.whiteboard;
+    if (this.editElement || !whiteboard) {
+      this.editElement?.focus({ preventScroll: true });
+      return;
+    }
+    const editor = openTextEditor(
+      whiteboard,
+      this,
+      "line-height:1;white-space:pre",
+      (content) => this.typed(content)
+    );
+    if (editor) {
+      editor.id = TEXTAREA_EDIT_ID;
+      this.editElement = editor;
+      this.placeEditor();
+    }
+  }
 
-        const resizeTextareaToFitText = () => {
-          if (!textareaElement) {
-            return;
-          }
-          const { width, height } = this.getBoundingBox() ?? {
-            width: 0,
-            height: 0,
-          };
-          textareaElement.style.width = `${width + 10}px`;
-          textareaElement.style.height = `${height + 10}px`;
-        };
-        const inputAction = (event: Event) => {
-          const target = event.target as HTMLTextAreaElement;
-          this.content = target.value;
+  /**
+   * Take in what was typed in the editor. A turned text stays where it is:
+   * it turns around the middle of its box, which moves as the text grows.
+   */
+  private typed(content: string): void {
+    const anchor = { x: this.x, y: this.y };
+    const pinned = rotatePoint(anchor, boxCenter(this.getBoundingBox()), this.rotation);
+    this.content = content;
+    const moved = rotatePoint(anchor, boxCenter(this.getBoundingBox()), this.rotation);
+    const update: Partial<TextItemType> = { content };
+    if (this.rotation) {
+      update.x = this.x + pinned.x - moved.x;
+      update.y = this.y + pinned.y - moved.y;
+    }
+    this.whiteboard?.partialItemUpdateById(this.getId(), update, true);
+    this.placeEditor();
+  }
 
-          // Propagate the change to the whiteboard
-          whiteboard?.partialItemUpdateById(
-            this.getId(),
-            {
-              content: this.content,
-            },
-            true
-          );
-
-          resizeTextareaToFitText();
-        };
-        textareaElement.addEventListener("input", inputAction);
-        textareaElement.addEventListener("focus", inputAction);
-        // Escape ends editing, and gives the focus back to the board with
-        // the text still selected.
-        textareaElement.addEventListener("keydown", (event) => {
-          // Tab moves on, out of the board: the editing ends (and a text left
-          // empty goes), as the focus will not come back to it.
-          if (event.key === "Tab") {
-            this.setEditing(false);
-            whiteboard?.draw();
-            return;
-          }
-          if (event.key !== "Escape") {
-            return;
-          }
-          event.preventDefault();
-          event.stopPropagation();
-          this.setEditing(false);
-          whiteboard?.getCanvasElement()?.focus();
-          whiteboard?.draw();
-        });
-        resizeTextareaToFitText();
-      }
-      textareaElement.value = this.getContent();
-      textareaElement.style.position = "absolute";
-      textareaElement.style.left = `${x}px`;
-      textareaElement.style.top = `${y}px`;
+  /**
+   * Lay the editor over the text, at the current zoom, font and theme, and
+   * label it in the board's current language.
+   */
+  private placeEditor(): void {
+    const editor = this.editElement;
+    const whiteboard = this.whiteboard;
+    if (!editor || !whiteboard) {
+      return;
+    }
+    const coords = whiteboard.getCoordsContext();
+    const zoom = coords.getZoom();
+    const { x, y } = coords.convertToCanvas(this.x, this.y);
+    const box = this.getBoundingBox();
+    if (editor.value !== this.content) {
+      editor.value = this.content;
+    }
+    editor.setAttribute(
+      "aria-label",
+      whiteboard.getI18nContext().t("tool-text-edit")
+    );
+    const color = this.options.color || "#000000";
+    Object.assign(editor.style, {
+      left: `${x}px`,
+      top: `${y}px`,
+      // Room for the next character too, so the text never scrolls away.
+      width: `${(box.width + 10) * zoom}px`,
+      height: `${(box.height + 10) * zoom}px`,
       // Turned like the text, around the centre of its box.
-      const box = this.getBoundingBox();
-      textareaElement.style.transformOrigin = box
-        ? `${(box.x + box.width / 2 - this.x) * zoom}px ${
-            (box.y + box.height / 2 - this.y) * zoom
-          }px`
-        : "0 0";
-      textareaElement.style.transform = this.rotation
-        ? `rotate(${this.rotation}deg)`
-        : "";
-      textareaElement.style.outline = "none";
-      textareaElement.style.resize = "none";
-      textareaElement.style.margin = "0";
-      textareaElement.style.padding = "0";
-      textareaElement.style.lineHeight = "1";
-      textareaElement.style.fontSize = `${this.options.fontSize * zoom}px`;
-      textareaElement.style.fontFamily = this.options.fontFamily;
-      textareaElement.style.color = themeColor(context, this.options.color);
-      textareaElement.style.background = "transparent";
-      textareaElement.style.border = "none";
-      textareaElement.style.overflow = "hidden";
-
-      // We are in editing mode, so we need to show the textarea
-      if (this.editing) {
-        textareaElement.style.display = "block";
-        if (this.focusPending) {
-          this.focusPending = false;
-          textareaElement.focus({ preventScroll: true });
-        }
-      } else {
-        textareaElement.style.display = "none";
-      }
-    }
+      transformOrigin: `${(box.x + box.width / 2 - this.x) * zoom}px ${
+        (box.y + box.height / 2 - this.y) * zoom
+      }px`,
+      transform: this.rotation ? `rotate(${this.rotation}deg)` : "",
+      fontSize: `${this.options.fontSize * zoom}px`,
+      fontFamily: this.options.fontFamily,
+      color: whiteboard.isDarkTheme() ? toDarkColor(color) : color,
+    });
   }
 
   /**
@@ -438,7 +403,7 @@ export class TextItem extends WhiteboardItem<TextItemType> {
     let ascent = fontSize * FALLBACK_ASCENT_RATIO;
     let descent = fontSize * FALLBACK_DESCENT_RATIO;
 
-    const ctx = this.ctx;
+    const ctx = (measuring ??= document.createElement("canvas").getContext("2d"));
     if (ctx) {
       ctx.font = `${fontSize}px ${fontFamily}`;
       lines.forEach((line) => {
@@ -471,12 +436,7 @@ export class TextItem extends WhiteboardItem<TextItemType> {
    * around those baselines (when the browser reports them), so that tall
    * accents and descenders — which grow with the font size — stay inside it.
    */
-  public override getBoundingBox(): {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  } | null {
+  public override getBoundingBox(): BoundingRect {
     const { fontSize } = this.options;
     const { lines, textWidth, ascent, descent } = this.measure();
     const firstBaseline = this.y + fontSize;
@@ -568,11 +528,15 @@ export class TextItem extends WhiteboardItem<TextItemType> {
   }
 
   /**
-   * Set the editing state of the item.
+   * Set the editing state of the item: its editor opens (and takes the
+   * focus) when editing starts, and goes when it stops.
    *
    * @param editing The new editing state.
+   * @param whiteboard The board the item is on, so the editor opens at once
+   * even before the item is first drawn.
    */
-  public setEditing(editing: boolean): void {
+  public setEditing(editing: boolean, whiteboard?: SimpleWhiteboard): void {
+    this.whiteboard = whiteboard ?? this.whiteboard;
     const stopped = this.editing && !editing;
     this.editing = editing;
     // Once the current redraw (which may be what ended the editing) is over:
@@ -595,21 +559,16 @@ export class TextItem extends WhiteboardItem<TextItemType> {
         }
       });
     }
-    // Focused now if the editor exists, otherwise once it is drawn.
-    this.focusPending = editing;
-    if (this.editElement) {
-      this.editElement.style.display = editing ? "block" : "none";
-      if (editing) {
-        this.focusPending = false;
-        this.editElement.focus({ preventScroll: true });
-      }
+    if (editing) {
+      this.openEditor();
+    } else {
+      this.onRemove();
     }
   }
 
+  /** The editor goes with the item. */
   public override onRemove(): void {
-    if (this.editElement) {
-      this.editElement.remove();
-      this.editElement = null;
-    }
+    this.editElement?.remove();
+    this.editElement = null;
   }
 }

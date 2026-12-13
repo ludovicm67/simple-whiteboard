@@ -107,7 +107,7 @@ test("exporting the current view keeps the items' own colours", async ({
       urls.push(this.href);
     };
     try {
-      app.downloadCurrentCanvasAsPng();
+      await app.downloadCurrentCanvasAsPng();
     } finally {
       HTMLAnchorElement.prototype.click = click;
     }
