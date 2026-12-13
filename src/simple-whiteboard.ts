@@ -683,8 +683,8 @@ export class SimpleWhiteboard extends LitElement {
    * than around the canvas origin.
    *
    * @param zoom The new zoom level (clamped between 25% and 400%).
-   * @param screenX The x-coordinate to anchor, in canvas pixels.
-   * @param screenY The y-coordinate to anchor, in canvas pixels.
+   * @param screenX The x-coordinate to anchor, in CSS pixels of the canvas.
+   * @param screenY The y-coordinate to anchor, in CSS pixels of the canvas.
    */
   setZoomAtPoint(zoom: number, screenX: number, screenY: number) {
     this.coordsContext.zoomToScreenPoint(

@@ -3,8 +3,9 @@
 ---
 
 The whiteboard can now be used with the keyboard alone and with a screen
-reader, and meets WCAG 2.2 AA in both themes (checked with axe on every
-change).
+reader. It is designed and tested against WCAG 2.2 AA in both themes (axe on
+every change, and end-to-end tests of the keyboard and screen-reader
+behaviour).
 
 Keyboard:
 
@@ -21,7 +22,7 @@ Keyboard:
   keys open them on an entry, the arrow keys, Home and End move between
   entries, Right and Left open and close a submenu, Escape closes them back on
   their button, and Tab moves on, closing them.
-- The focus is never lost: deleting from the panel leaves it on the board,
+- The focus goes somewhere sensible: deleting from the panel leaves it on the board,
   the Arrange, Undo and Redo buttons keep it when they run out of moves, and
   closing a menu from inside gives it back to its button.
 
@@ -42,14 +43,13 @@ Screen readers:
 
 Seeing and pointing:
 
-- Resize handles react within 24 pixels, and the rotation handle within 12,
-  so they are easier to grab (WCAG 2.2 target size).
+- Resize and rotation handles are 24-pixel targets, so they are easier to
+  grab (WCAG 2.2 target size).
 - Windows high-contrast (forced colours) mode shows the chosen tool, colour
   and zoom level.
-- The swatch outline is more visible in both themes
-  (`--sw-swatch-outline` now defaults to 45% opacity), the menus open without
-  animation when reduced motion is asked for, and Escape hides the toolbar
-  tooltip from anywhere.
+- Swatches have an outline that contrasts at least 3:1 with the panels, in
+  both themes (the new `--sw-swatch-outline` token), and Escape hides the
+  toolbar tooltip from anywhere.
 
 For integrators and custom tools:
 
@@ -58,5 +58,5 @@ For integrators and custom tools:
   action rather than switching to a mode, and opt into drawing from the
   keyboard with `keyboardGesture(center)`: return the press and release
   points of the drag that draws the tool's item, or `null` (the default).
-- A custom tool without a `tool-tooltip-<name>` translation is announced by
-  its name, as in the toolbar, rather than by the translation key.
+- A custom tool without translations is announced by its name, as in the
+  toolbar, rather than by a translation key.

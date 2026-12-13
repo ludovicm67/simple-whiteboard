@@ -6,8 +6,8 @@
 **[Home](https://simple-whiteboard.ludovicm67.fr/)** · **[Docs](https://simple-whiteboard.ludovicm67.fr/api.html)** · **[Demo](https://simple-whiteboard.ludovicm67.fr/app.html)**
 
 Simple Whiteboard is a simple web-based whiteboard application that allows users to draw on a canvas.
-It works with a mouse, a pen, a touch screen, or the keyboard alone, and with a
-screen reader.
+It works with a mouse, a pen, a touch screen, or the keyboard alone, with a
+screen reader, and with a pointer that cannot drag.
 
 The application is built as a Web Component using [LitElement](https://lit.dev/).
 This allows the whiteboard to be easily embedded in any web application regardless of the framework used.
@@ -37,12 +37,13 @@ This allows the whiteboard to be easily embedded in any web application regardle
 - Optional dotted grid background
 - Pan & pinch-to-zoom (zoom follows the cursor / pinch center)
 - Export as a PNG image: the current view, the full board, or a selected area
-- [Accessible](#accessibility): usable with the keyboard alone and with a
-  screen reader, WCAG 2.2 AA in both themes
+- [Accessible](#accessibility): usable with the keyboard alone, with a screen
+  reader and without dragging; designed and tested against WCAG 2.2 AA in both
+  themes
 - Light and dark themes (or follow the system), restyled with CSS custom
   properties
-- Translated into 10 languages: Czech, German, English, Spanish (and its
-  Argentinian variant), French, Italian, Polish, Portuguese and Turkish
+- Translated into Czech, German, English, Spanish (and its Argentinian
+  variant), French, Italian, Polish, Portuguese and Turkish
 - Real-time collaboration over any channel: every change is an event that
   another board can apply
 - Items from imports and peers are checked before use
@@ -51,28 +52,36 @@ This allows the whiteboard to be easily embedded in any web application regardle
 
 ## Accessibility
 
-Everything a pointer does can be done from the keyboard, and the board tells
+Everything a pointer does can be done from the keyboard (but freehand drawing
+and erasing, which trace a path), nothing needs a drag, and the board tells
 screen-reader users what is happening:
 
 - **Keyboard-only drawing.** Pick a tool in the toolbar (one tab stop, walked
   with the arrow keys) and press `Enter` again: its shape is added in the
   middle of the view and the focus moves to the board. `Enter` on the board
   does the same with the current tool. Texts and sticky notes open for typing.
+  What the keyboard selects, moves or edits is panned into view, clear of the
+  panels.
 - **Keyboard editing.** `Enter` and `Space` walk through the items, the arrow
   keys move the selection, `Alt`+arrow keys resize it, `Shift`+`F10` opens its
   actions menu (cut, copy, duplicate, turn, arrange, delete), and every change
   can be undone.
+- **No dragging needed.** A click with a shape tool adds the shape, the
+  options panel's Width and Height fields resize the selection, a click with
+  the move tool centres the view, "Fit to content" in the zoom list shows
+  every item, and two clicks pick an area to export.
 - **Announcements.** The canvas is exposed as a whiteboard application with a
-  description of its shortcuts. Adding, selecting, moving, resizing and
-  deleting items, undo, redo and clearing are announced through a live
-  region, in the board's language. Host apps can announce their own messages
+  description of its shortcuts. Adding, selecting, moving, resizing, turning
+  and deleting items, undo, redo, exporting an area and clearing are announced
+  through a live region, in the board's language, with items named by what
+  they are ("Drawing deleted"). Host apps can announce their own messages
   with `announce(message)`.
 - **Real menus and controls.** The main menu, zoom list, context menu and
-  colour swatches follow the WAI-ARIA keyboard patterns, and the focus is
-  never lost or trapped.
+  colour swatches follow the WAI-ARIA keyboard patterns; `Escape` closes them,
+  and the focus lands back where it makes sense.
 - **Visible and easy to grab.** Focus rings everywhere, contrast checked in
-  both themes, Windows high-contrast mode, reduced motion, and resize handles
-  that react within 24 px (WCAG 2.2 target size).
+  both themes, Windows high-contrast mode, reduced motion, and resize and
+  rotation handles that are 24 px targets (WCAG 2.2 target size).
 
 Every change is checked with [axe](https://github.com/dequelabs/axe-core) in
 light and dark themes, and keyboard and screen-reader behaviour is covered by
@@ -112,6 +121,9 @@ its `tools` slot:
   <simple-whiteboard--tool-defaults slot="tools"></simple-whiteboard--tool-defaults>
 </simple-whiteboard>
 ```
+
+The element is a block that fills its container: give the container a height,
+or set a `width` and a `height` on the element itself.
 
 ### Attributes
 
@@ -196,7 +208,7 @@ plain HTTP it pastes what was copied on the page, while copying, cutting and
 ### Undo / redo
 
 Every drawing, edit, move, resize, deletion and clear can be undone and redone,
-either with the toolbar buttons, the keyboard (`Ctrl`/`Cmd`+`Z` to undo,
+either with the buttons in the footer, the keyboard (`Ctrl`/`Cmd`+`Z` to undo,
 `Ctrl`/`Cmd`+`Shift`+`Z` or `Ctrl`+`Y` to redo), or programmatically:
 
 ```js

@@ -80,14 +80,16 @@ export abstract class WhiteboardTool<
   }
 
   /**
-   * How Enter draws with this tool from the keyboard: the points (in canvas
-   * pixels) where the equivalent drag would press and release, around the
-   * middle of the view. The board replays that drag, so the item is made, and
+   * How Enter draws with this tool from the keyboard: the points (in CSS
+   * pixels of the canvas) where the equivalent drag would press and release,
+   * around the middle of the view. A click (no drag) also draws that way,
+   * from the point clicked, with the shape tools. The board replays that drag, so the item is made, and
    * selected or edited, just as with a pointer. `null` (the default) when the
    * tool does not draw with a single drag (freehand drawing, the eraser) or
    * does not draw at all.
    *
-   * @param _center The middle of the view, in canvas pixels.
+   * @param _center The middle of the part of the view the panels leave
+   * uncovered, in CSS pixels of the canvas.
    * @returns The press and release points, or `null`.
    */
   public keyboardGesture(_center: Point): [Point, Point] | null {
@@ -97,8 +99,9 @@ export abstract class WhiteboardTool<
   /**
    * Get the name of the tool.
    * It's the name that will be used to identify the tool internally.
-   * It should be unique.
-   * By default, it returns the tag name of the tool in lowercase.
+   * It should be unique, and it is also the type of the items the tool
+   * draws. By default, the class name in lowercase: override it, as
+   * minifiers rename classes.
    *
    * @returns The name of the tool.
    */

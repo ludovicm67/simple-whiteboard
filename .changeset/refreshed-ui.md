@@ -21,4 +21,5 @@ Refresh the look of the whiteboard's panels:
 
 New theme tokens: `--sw-accent-contrast`, `--sw-hover`, `--sw-pressed`,
 `--sw-danger` and `--sw-danger-soft`. The default `--sw-radius` and
-`--sw-radius-sm` are now `12px` and `8px`.
+`--sw-radius-sm` are now `12px` and `8px` (they were `10px` and `6px`: set
+them on the element to keep the old corners).
