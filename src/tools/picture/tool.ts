@@ -11,6 +11,12 @@ import { pictureSizeProblem } from "../../lib/pictureSrc";
 export const PICTURE_TOOL_NAME = "picture";
 
 /**
+ * The longest side, in world units, a tiny picture is shown at least with
+ * (when the view leaves room for it), so it can be seen and picked.
+ */
+const MIN_PICTURE_SIZE = 64;
+
+/**
  * Scale an image down to fit within a maximum width and height (both of them),
  * keeping its aspect ratio, and encode it as a data URL. JPEG photos stay JPEG,
  * which is several times smaller than PNG for them; everything else becomes PNG
@@ -46,10 +52,9 @@ const resizeImage = (
   }
   ctx.drawImage(image, 0, 0, width, height);
 
-  const src =
-    type === "image/jpeg"
-      ? canvas.toDataURL("image/jpeg", 0.9)
-      : canvas.toDataURL("image/png");
+  const src = /^image\/jpe?g$/.test(type)
+    ? canvas.toDataURL("image/jpeg", 0.9)
+    : canvas.toDataURL("image/png");
   return { src, width, height };
 };
 
@@ -97,14 +102,14 @@ export class PictureTool extends WhiteboardTool<PictureItem> {
   private maxHeight: number = 1200;
 
   /**
-   * Insert a picture from a file, centred in the visible part of the board and
-   * at most 80% of it. The item is only added once the image has decoded, so a
+   * Insert a picture from a file, centred in the part of the view the panels
+   * leave clear and at most 80% of it. The item is only added once the image has decoded, so a
    * file that cannot be read leaves nothing behind, and the insertion is a
    * single undo step.
    *
    * @param file The image file.
    * @param at Where to centre the picture, in world coordinates; the middle
-   * of the visible part of the board when not given.
+   * of the clear part of the view when not given.
    */
   public async insertPicture(file: File, at?: Point): Promise<void> {
     const whiteboard = this.getSimpleWhiteboardInstance();
@@ -131,13 +136,21 @@ export class PictureTool extends WhiteboardTool<PictureItem> {
       return;
     }
 
-    // Fit within 80% of the visible part of the board, in world units, so the
-    // result does not depend on the current zoom.
+    // Fit within 80% of the part of the view the panels leave clear, in
+    // world units, so the result does not depend on the current zoom. A tiny
+    // picture is shown larger, to be seen at all.
     const coords = whiteboard.getCoordsContext();
-    const size = whiteboard.getViewSize();
-    const view = coords.getVisibleWorldRect(size.width, size.height);
+    const area = whiteboard.getClearViewRect();
+    const from = coords.convertFromCanvas(area.left, area.top);
+    const to = coords.convertFromCanvas(area.right, area.bottom);
+    const view = {
+      x: from.x,
+      y: from.y,
+      width: to.x - from.x,
+      height: to.y - from.y,
+    };
     const scale = Math.min(
-      1,
+      Math.max(1, MIN_PICTURE_SIZE / Math.max(resized.width, resized.height)),
       (view.width * 0.8) / resized.width,
       (view.height * 0.8) / resized.height
     );
@@ -160,6 +173,10 @@ export class PictureTool extends WhiteboardTool<PictureItem> {
     whiteboard.addItem(newItem);
     whiteboard.setCurrentTool(whiteboard.getDefaultToolName() ?? "");
     whiteboard.setSelectedItemId(newItem.getId());
+    if (!at) {
+      // Clear of the options panel that the selection opens, too.
+      void whiteboard.scrollItemsIntoView([newItem.getId()]);
+    }
     const i18n = whiteboard.getI18nContext();
     whiteboard.announce(
       i18n.t("whiteboard-added", { name: i18n.itemLabel(PICTURE_TOOL_NAME) })

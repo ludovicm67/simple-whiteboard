@@ -77,6 +77,23 @@ export const parseColor = (
   return null;
 };
 
+/**
+ * Whether a colour is dark enough for light text to read better on it than
+ * dark text: its relative luminance (WCAG) is below the point where white and
+ * near-black text have the same contrast. `false` for a colour in a form
+ * `parseColor` cannot read.
+ */
+export const isDarkColor = (color: string): boolean => {
+  const parsed = typeof color === "string" ? parseColor(color) : null;
+  if (!parsed) {
+    return false;
+  }
+  const [r, g, b] = parsed.map((channel) =>
+    channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  );
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.22;
+};
+
 // Drawing asks for the same few colours over and over: remember them.
 const cache = new Map<string, string>();
 const CACHE_LIMIT = 512;

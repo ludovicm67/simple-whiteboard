@@ -27,6 +27,8 @@ This allows the whiteboard to be easily embedded in any web application regardle
 - Select several items with a selection rectangle or `Shift`+click, then move,
   resize, turn, duplicate or delete them together
 - Turn items with the handle above the selection (`Shift` snaps to 15°)
+- Resize items with the handles of the selection (`Shift` keeps the
+  proportions; a picture keeps them from a corner unless `Shift` is held)
 - Right-click menu, copy / cut / paste (between tabs too, and pictures or text
   from other apps) and duplicate
 - Reorder items in the stacking order (bring forward / send backward / to front / to back)

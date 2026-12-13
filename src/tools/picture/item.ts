@@ -200,7 +200,8 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
     this.x2 = item.x2 ?? this.x2;
     this.y1 = item.y1 ?? this.y1;
     this.y2 = item.y2 ?? this.y2;
-    this.src = item.src ?? this.src;
+    // `null` takes the picture away; only a missing source keeps it.
+    this.src = item.src === undefined ? this.src : item.src;
 
     if (this.src !== previousSrc) {
       this.load();
@@ -341,38 +342,11 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
     return true;
   }
 
-  /**
-   * Return the relative resize operation of the item.
-   * The operation is the partial update that needs to be done to resize the item.
-   *
-   * @param dx The amount to move in the x direction.
-   * @param dy The amount to move in the y direction.
-   * @param name The resize handle name.
-   *
-   * @returns the partial update to perform if the item can be moved, `null` otherwise.
-   */
-  public override relativeResizeOperation(
-    dx: number,
-    dy: number,
-    name: string
-  ): Partial<PictureItemType> | null {
-    switch (name) {
-      case "point-1":
-        return {
-          x1: this.x1 + dx,
-          y1: this.y1 + dy,
-        };
-      case "point-2":
-        return {
-          x2: this.x2 + dx,
-          y2: this.y2 + dy,
-        };
-      default:
-        return null;
-    }
+  public override resizesAsBox(): boolean {
+    return true;
   }
 
-  public override resizesAsBox(): boolean {
+  public override keepsAspectRatioUnlessShift(): boolean {
     return true;
   }
 

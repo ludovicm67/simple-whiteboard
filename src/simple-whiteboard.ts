@@ -10,10 +10,7 @@ import {
 import { DrawingContext, Point, BoundingRect } from "./lib/types";
 import { CoordsContext } from "./lib/coords";
 import { clamp, pointsBounds } from "./lib/geometry";
-import {
-  downloadCanvasAsPng,
-  CanvasPngExportOptions,
-} from "./lib/canvasExport";
+import { CanvasPngExportOptions } from "./lib/canvasExport";
 import { HistoryController } from "./controllers/history";
 import { ExportController } from "./controllers/export";
 import { CanvasRenderer } from "./controllers/renderer";
@@ -1036,6 +1033,7 @@ export class SimpleWhiteboard extends LitElement {
 
         <canvas
           tabindex="0"
+          dir="ltr"
           role="application"
           aria-roledescription=${this.i18nContext.t(
             "whiteboard-roledescription"
@@ -1685,28 +1683,17 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
-   * Trigger the download of the current canvas as a PNG image.
+   * Download what the view shows as a PNG image, at the screen's resolution:
+   * the items in their own colours (light, whatever the theme), without the
+   * selection or any other overlay. Pictures still loading are waited for.
    *
    * @param options Options for the download.
+   * @returns A promise settled once the download has started.
    */
-  public downloadCurrentCanvasAsPng(options?: {
-    fileName?: string;
-    backgroundColor?: string;
-  }): void {
-    if (!this.canvas) {
-      return;
-    }
-
-    // Make sure the latest state is rendered before capturing the pixels, as
-    // redraws are otherwise deferred to the next animation frame. An export
-    // always has the items' own colours, so a dark board is captured as a
-    // light one, then drawn dark again before anything is painted.
-    const dark = this.isDarkTheme();
-    this.renderer.flush({ light: true });
-    downloadCanvasAsPng(this.canvas, options);
-    if (dark) {
-      this.renderer.flush();
-    }
+  public downloadCurrentCanvasAsPng(
+    options?: CanvasPngExportOptions,
+  ): Promise<void> {
+    return this.exporter.downloadCurrentView(options);
   }
 
   // --- Full-view and selected-area export ------------------------------------

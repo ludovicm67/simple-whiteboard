@@ -1,4 +1,5 @@
 import type { SimpleWhiteboard } from "../simple-whiteboard";
+import { MAX_TEXT_LENGTH } from "./validate";
 
 /**
  * Walk up the DOM tree from a given node — crossing shadow-root boundaries — to
@@ -86,4 +87,70 @@ export const isClickWithoutPointer = (e: MouseEvent): boolean => {
     pointerPresses.delete(target);
   }
   return pressedAt === undefined || e.timeStamp - pressedAt > 2000;
+};
+
+/**
+ * Open a `textarea` over the board's canvas to edit an item's text (the text
+ * and sticky-note tools), focused straight away so no key typed is lost. Its
+ * direction follows its content, aligned to the left like the canvas text.
+ * Escape gives the focus back to the board and Tab moves it on, both ending
+ * the editing. A press on the board that leaves the item selected (the one
+ * that opened the editor, or one on the item's handles to resize it) gives
+ * the focus back to the editor.
+ *
+ * @param whiteboard The board.
+ * @param item The item edited, whose editing the editor ends.
+ * @param style The editor's own styles (on top of a bare, transparent box).
+ * @param onInput Called with the new text as it is typed.
+ * @returns The editor, or `null` while the board is not rendered.
+ */
+export const openTextEditor = (
+  whiteboard: SimpleWhiteboard,
+  item: { setEditing(editing: boolean): void; getId(): string },
+  style: string,
+  onInput: (text: string) => void
+): HTMLTextAreaElement | null => {
+  const canvas = whiteboard.getCanvasElement();
+  const parent = canvas?.parentElement;
+  if (!parent) {
+    return null;
+  }
+  const editor = document.createElement("textarea");
+  // No more than an item may hold (peers and undo would refuse it).
+  editor.maxLength = MAX_TEXT_LENGTH;
+  editor.dir = "auto";
+  editor.style.cssText = `position:absolute;margin:0;padding:0;border:none;outline:none;resize:none;overflow:hidden;background:transparent;text-align:left;${style}`;
+  // The canvas takes the focus as a press on it ends.
+  const keep = () => {
+    if (!editor.isConnected) {
+      canvas.removeEventListener("focus", keep);
+    } else if (whiteboard.getSelectedItemId() === item.getId()) {
+      editor.focus({ preventScroll: true });
+    }
+  };
+  // Unless the editing has ended already (the editor is then gone).
+  const stop = () => {
+    if (editor.isConnected) {
+      item.setEditing(false);
+      whiteboard.draw();
+    }
+  };
+  editor.addEventListener("input", () => onInput(editor.value));
+  editor.addEventListener("keydown", (event) => {
+    if (event.key === "Tab") {
+      // Once the focus has moved on: removing the focused editor first
+      // would drop it.
+      canvas.removeEventListener("focus", keep);
+      setTimeout(stop);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      stop();
+      canvas.focus();
+    }
+  });
+  parent.appendChild(editor);
+  editor.focus({ preventScroll: true });
+  canvas.addEventListener("focus", keep);
+  return editor;
 };

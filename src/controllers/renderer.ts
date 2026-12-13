@@ -85,14 +85,11 @@ export class CanvasRenderer {
 
   /**
    * Force a synchronous redraw, cancelling any pending scheduled one. Used when
-   * the canvas pixels must be up-to-date immediately (e.g. before exporting).
+   * the canvas pixels must be up-to-date immediately.
    */
-  flush(options: { light?: boolean } = {}): void {
-    if (this.scheduled) {
-      cancelAnimationFrame(this.rafId);
-      this.scheduled = false;
-    }
-    this.render(options.light ? false : this.host.isDarkTheme());
+  flush(): void {
+    this.cancel();
+    this.render();
   }
 
   /**
@@ -109,9 +106,7 @@ export class CanvasRenderer {
    * Build a drawing context (2D context + Rough canvas + coordinates) for the
    * on-screen canvas.
    */
-  generateDrawingContext(
-    dark: boolean = this.host.isDarkTheme()
-  ): DrawingContext {
+  generateDrawingContext(): DrawingContext {
     const canvas = this.host.getCanvasElement();
     const context = canvas?.getContext("2d");
     if (!canvas || !context) {
@@ -128,16 +123,8 @@ export class CanvasRenderer {
       roughCanvas: this.roughCanvas.rough,
       coords: this.host.getCoordsContext(),
       requestRedraw: () => this.draw(),
-      color: dark ? toDarkColor : undefined,
+      color: this.host.isDarkTheme() ? toDarkColor : undefined,
     };
-  }
-
-  /**
-   * The accent color the whiteboard is themed with, so that what is drawn on
-   * the canvas follows the same `--sw-accent` token as the surrounding UI.
-   */
-  private getAccentColor(canvas: HTMLCanvasElement): string {
-    return this.getToken(canvas, "--sw-accent") || DEFAULT_ACCENT;
   }
 
   /** The value of one of the whiteboard's CSS tokens, or "" when unset. */
@@ -145,16 +132,15 @@ export class CanvasRenderer {
     return getComputedStyle(canvas).getPropertyValue(name).trim();
   }
 
-  /** The fill of an idle resize handle: the panels' surface colour. */
-  private handleFill(canvas: HTMLCanvasElement): string {
-    return this.getToken(canvas, "--sw-surface") || DEFAULT_HANDLE_FILL;
-  }
-
-  /** The colours the selection is drawn with, from the whiteboard's tokens. */
+  /**
+   * The colours the selection is drawn with, from the whiteboard's tokens, so
+   * that what is drawn on the canvas follows the same `--sw-accent` (and
+   * `--sw-surface`, for idle resize handles) as the surrounding UI.
+   */
   private selectionColors(canvas: HTMLCanvasElement): SelectionColors {
     return {
-      accent: this.getAccentColor(canvas),
-      surface: this.handleFill(canvas),
+      accent: this.getToken(canvas, "--sw-accent") || DEFAULT_ACCENT,
+      surface: this.getToken(canvas, "--sw-surface") || DEFAULT_HANDLE_FILL,
     };
   }
 
@@ -187,7 +173,7 @@ export class CanvasRenderer {
    * Actually render the canvas: dotted background (if enabled), items (with
    * viewport culling), then the hover/selection boxes and finally the overlays.
    */
-  private render(dark = this.host.isDarkTheme()): void {
+  private render(): void {
     const canvas = this.host.getCanvasElement();
     const context = canvas?.getContext("2d");
     if (!canvas || !context) {
@@ -203,19 +189,17 @@ export class CanvasRenderer {
 
     const coords = this.host.getCoordsContext();
 
-    // Optional dotted background, drawn behind every item.
+    // Optional dotted background, drawn behind every item, in the
+    // `--sw-dots` colour.
     if (this.host.dottedBackground) {
-      // The dots follow the `--sw-dots` token, except in a light render of a
-      // dark board (an export), which keeps the default light dots.
-      const themed = dark === this.host.isDarkTheme();
       drawDottedBackground(context, coords.toCamera(), width, height, {
-        color: (themed && this.getToken(canvas, "--sw-dots")) || undefined,
+        color: this.getToken(canvas, "--sw-dots") || undefined,
       });
     }
 
     // Draw the items, skipping the ones that are not visible. Selected items
     // are always drawn: one may manage an on-screen editor (e.g. the text tool).
-    const drawingContext = this.generateDrawingContext(dark);
+    const drawingContext = this.generateDrawingContext();
     const visibleRect = coords.getVisibleWorldRect(width, height);
     const selectedItems = this.host.getSelectedItems();
     const selected = new Set(selectedItems);

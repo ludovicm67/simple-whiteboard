@@ -194,6 +194,15 @@ export const MAX_FILL_LINES = 2000;
 const FILL_STYLES = new Set(["hachure", "solid", "cross-hatch"]);
 
 /**
+ * The stroke width a shape is drawn with to stay inside its box, whose
+ * smallest side is `size`: at most half of it, so a box too small for its
+ * stroke shows as a solid block filling it, and at least a hairline (one
+ * unit, when the stroke is that wide) so a flat box still shows.
+ */
+export const strokeInside = (strokeWidth: number, size: number): number =>
+  Math.max(Math.min(strokeWidth, size / 2), Math.min(strokeWidth, 1));
+
+/**
  * Rough.js options for a filled shape of `width` × `height`: the defaults
  * (a 6-unit hachure gap, 1-unit lines), then the item's own options, with
  * the gap widened so that at most `MAX_FILL_LINES` lines are drawn, and an

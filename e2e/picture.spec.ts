@@ -61,12 +61,29 @@ const importPicture = (
     [src, box] as const
   );
 
+/** Whether the first item shows entirely clear of the panels. */
+const clearOfPanels = (page: Page) =>
+  page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    const box = app.getItems()[0].getBounds();
+    const coords = app.getCoordsContext();
+    const from = coords.convertToCanvas(box.x, box.y);
+    const to = coords.convertToCanvas(box.x + box.width, box.y + box.height);
+    const area = app.getClearViewRect();
+    return (
+      from.x >= area.left - 1 &&
+      from.y >= area.top - 1 &&
+      to.x <= area.right + 1 &&
+      to.y <= area.bottom + 1
+    );
+  });
+
 test.beforeEach(async ({ page }) => {
   await openApp(page);
 });
 
 test.describe("inserting a picture", () => {
-  test("adds one picture, centred in view, as a single undo step", async ({
+  test("adds one picture, centred clear of the panels, as a single undo step", async ({
     page,
   }) => {
     await pickFile(page, {
@@ -79,11 +96,8 @@ test.describe("inserting a picture", () => {
     const item = await firstItem(page);
     expect(item.type).toBe("picture");
     expect(item.data.src).toMatch(/^data:image\/png;base64,/);
-    // The view is centred on the world origin, so the picture is too.
-    const centreX = (item.data.x1 + item.data.x2) / 2;
-    const centreY = (item.data.y1 + item.data.y2) / 2;
-    expect(Math.abs(centreX)).toBeLessThan(1);
-    expect(Math.abs(centreY)).toBeLessThan(1);
+    // In the part of the view the panels leave clear.
+    await expect.poll(() => clearOfPanels(page)).toBe(true);
     // Its aspect ratio is kept.
     const ratio = (item.data.x2 - item.data.x1) / (item.data.y2 - item.data.y1);
     expect(ratio).toBeCloseTo(4 / 3, 2);
@@ -92,6 +106,44 @@ test.describe("inserting a picture", () => {
     // A single undo removes it: there is no empty placeholder step left behind.
     await page.evaluate(() => (document.getElementById("app") as any).undo());
     expect(await itemCount(page)).toBe(0);
+  });
+
+  test("a large picture lands clear of the panels", async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 600 });
+    await expect
+      .poll(() =>
+        page.evaluate(() => (document.getElementById("app") as any).getViewSize().width)
+      )
+      .toBe(900);
+    await pickFile(page, {
+      name: "wide.png",
+      mimeType: "image/png",
+      buffer: await makeImage(page, 1200, 900),
+    });
+    await expect.poll(() => itemCount(page)).toBe(1);
+    await expect.poll(() => clearOfPanels(page)).toBe(true);
+  });
+
+  test("a tiny picture is shown large enough to be seen", async ({ page }) => {
+    await pickFile(page, {
+      name: "dot.png",
+      mimeType: "image/png",
+      buffer: await makeImage(page, 2, 1),
+    });
+    await expect.poll(() => itemCount(page)).toBe(1);
+    const { data } = await firstItem(page);
+    expect(data.x2 - data.x1).toBeCloseTo(64, 5);
+    expect(data.y2 - data.y1).toBeCloseTo(32, 5);
+  });
+
+  test("an image/jpg file stays a JPEG", async ({ page }) => {
+    await pickFile(page, {
+      name: "photo.jpg",
+      mimeType: "image/jpg",
+      buffer: await makeImage(page, 40, 30, "image/jpeg"),
+    });
+    await expect.poll(() => itemCount(page)).toBe(1);
+    expect((await firstItem(page)).data.src).toMatch(/^data:image\/jpeg;base64,/);
   });
 
   test("a file that is not an image adds nothing", async ({ page }) => {

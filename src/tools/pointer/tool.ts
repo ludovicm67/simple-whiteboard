@@ -21,6 +21,7 @@ import {
   boxHandleAt,
   boxHandleCursor,
   containsBox,
+  isCorner,
   mapBox,
   padBox,
   resizeBox,
@@ -509,7 +510,10 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
         -rotation
       );
       const newBox = resizeBox(box, this.boxHandle, delta.x, delta.y, {
-        keepAspect: item.keepsAspectRatio() || this.shiftKey,
+        keepAspect:
+          item.keepsAspectRatio() ||
+          this.shiftKey !==
+            (item.keepsAspectRatioUnlessShift() && isCorner(this.boxHandle)),
         minSize: MIN_RESIZE_SIZE / coordsContext.getZoom(),
       });
       const partialUpdate = item.resizeToBox(

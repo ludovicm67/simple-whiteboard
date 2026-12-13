@@ -7,6 +7,7 @@ import {
 } from "../../lib/twoPointItem";
 import type { BoundingRect, Point, RoughCanvasOptions } from "../../lib/types";
 import type { Validator } from "../../lib/validate";
+import { distanceToSegment } from "../../lib/geometry";
 
 export const ARROW_ITEM_TYPE = "arrow";
 
@@ -106,11 +107,18 @@ export class ArrowItem extends TwoPointItem<ArrowItemType> {
   }
 
   /**
-   * An arrow is only "touched" when the eraser gets close to the shaft itself
-   * (the arrowhead sits at the end point, which the segment already covers),
-   * not merely to its bounding box.
+   * An arrow is only "touched" when the eraser gets close to the shaft or to
+   * the barbs of its head (which reach well past the shaft on a thick
+   * arrow), not merely to its bounding box.
    */
   public override isHitByEraser(x: number, y: number, radius: number): boolean {
-    return this.isSegmentHitByEraser(x, y, radius);
+    const end = { x: this.x2, y: this.y2 };
+    const reach = radius + this.halfStrokeWidth();
+    return (
+      this.isSegmentHitByEraser(x, y, radius) ||
+      this.getHeadPoints().some(
+        (tip) => distanceToSegment({ x, y }, end, tip) <= reach
+      )
+    );
   }
 }

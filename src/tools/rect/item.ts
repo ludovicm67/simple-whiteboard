@@ -7,7 +7,7 @@ import {
 } from "../../lib/twoPointItem";
 import type { BoundingRect } from "../../lib/types";
 import type { Validator } from "../../lib/validate";
-import { fillOptions } from "../../lib/canvas";
+import { fillOptions, strokeInside } from "../../lib/canvas";
 
 export const RECT_ITEM_TYPE = "rect";
 
@@ -43,17 +43,32 @@ export class RectItem extends TwoPointItem<RectItemType> {
 
   protected override buildDrawables(generator: RoughGenerator): Drawable[] {
     const { x1, y1, x2, y2 } = this;
-    // Keep the stroke inside the bounding box.
-    const strokeWidth = this.options.strokeWidth || 0;
-    const width = Math.abs(x2 - x1) - strokeWidth;
-    const height = Math.abs(y2 - y1) - strokeWidth;
+    const boxWidth = Math.abs(x2 - x1);
+    const boxHeight = Math.abs(y2 - y1);
+    const size = Math.min(boxWidth, boxHeight);
+    const stroke = this.options.strokeWidth ?? 1;
+    // The stroke stays inside the bounding box, centred on a rectangle inset
+    // by half of it (a hairline on a flat box, see `strokeInside`). A box too
+    // small for its stroke is filled with the stroke's colour instead: the
+    // sides of a stroke half as thick as the box would leave its corners out.
+    const solid = size > 0 && stroke > size / 2;
+    const strokeWidth = solid ? 0 : strokeInside(stroke, size);
+    const width = Math.max(0, boxWidth - strokeWidth);
+    const height = Math.max(0, boxHeight - strokeWidth);
     return [
       generator.rectangle(
-        Math.min(x1, x2) + strokeWidth / 2,
-        Math.min(y1, y2) + strokeWidth / 2,
+        (x1 + x2 - width) / 2,
+        (y1 + y2 - height) / 2,
         width,
         height,
-        fillOptions(this.options, width, height)
+        solid
+          ? {
+              ...this.options,
+              fill: this.options.stroke || "#000000",
+              fillStyle: "solid",
+              stroke: "none",
+            }
+          : { ...fillOptions(this.options, width, height), strokeWidth }
       ),
     ];
   }

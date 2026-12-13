@@ -7,7 +7,7 @@ import {
 import { BoundingRect, DrawingContext, ResizeHandle } from "../../lib/types";
 import { mapPoint, padBox } from "../../lib/selectionBox";
 import { drawInWorld, themeColor } from "../../lib/canvas";
-import { fillableStroke } from "../../lib/freehand";
+import { fillableStroke, inkRadius } from "../../lib/freehand";
 import { getSvgPathFromStroke } from "../../lib/svg";
 import {
   distance,
@@ -245,26 +245,14 @@ export class PenItem extends WhiteboardItem<PenItemType> {
     width: number;
     height: number;
   } | null {
-    const strokeWidth = this.options.size ?? 1;
-    const halfStrokeWidth = strokeWidth / 2;
-
     // The path is replaced (never changed in place) on every change: its box
     // is kept until then, as it is asked for on every frame and pointer move.
     if (this.pathBounds?.path !== this.path) {
       this.pathBounds = { path: this.path, box: pointsBounds(this.path) };
     }
-    const bounds = this.pathBounds.box;
-    const minX = bounds.x - halfStrokeWidth;
-    const minY = bounds.y - halfStrokeWidth;
-    const maxX = bounds.x + bounds.width + halfStrokeWidth;
-    const maxY = bounds.y + bounds.height + halfStrokeWidth;
-
-    return {
-      x: minX,
-      y: minY,
-      width: maxX - minX,
-      height: maxY - minY,
-    };
+    // Wide enough for all of the ink, so it is never culled, clipped from an
+    // export or missed by a click.
+    return padBox(this.pathBounds.box, inkRadius(this.options));
   }
 
   /**
@@ -277,7 +265,7 @@ export class PenItem extends WhiteboardItem<PenItemType> {
     y: number,
     radius: number
   ): boolean {
-    const threshold = radius + (this.options.size ?? 1) / 2;
+    const threshold = radius + inkRadius(this.options);
     const point = { x, y };
 
     // A single-point stroke has no segment: test the point itself.
@@ -322,62 +310,22 @@ export class PenItem extends WhiteboardItem<PenItemType> {
     return true;
   }
 
-  /**
-   * Return the relative resize operation of the item.
-   * The operation is the partial update that needs to be done to resize the item.
-   *
-   * @param dx The amount to move in the x direction.
-   * @param dy The amount to move in the y direction.
-   * @param name The resize handle name.
-   *
-   * @returns the partial update to perform if the item can be moved, `null` otherwise.
-   */
-  public override relativeResizeOperation(
-    dx: number,
-    dy: number,
-    name: string
-  ): Partial<PenItemType> | null {
-    const boundingBox = this.getBoundingBox();
-    if (!boundingBox) {
-      return null;
-    }
-    const { x, y, width, height } = boundingBox;
-    const newWidth = width + dx;
-    const newHeight = height + dy;
-    const ratioX = newWidth / width;
-    const ratioY = newHeight / height;
-
-    const newPath = this.path.map(({ x: pointX, y: pointY }) => ({
-      x: x + (pointX - x) * ratioX,
-      y: y + (pointY - y) * ratioY,
-    }));
-
-    switch (name) {
-      case "bottom-right":
-        return {
-          path: newPath,
-        };
-      default:
-        return null;
-    }
-  }
-
   public override resizesAsBox(): boolean {
     return true;
   }
 
   /**
-   * Scale the path to the new box. The box includes half of the stroke on
-   * every side, which keeps its width: only the path inside is scaled.
+   * Scale the path to the new box. The box includes the ink around the path
+   * on every side, which keeps its width: only the path inside is scaled.
    */
   public override resizeToBox(box: BoundingRect): Partial<PenItemType> | null {
     const current = this.getBoundingBox();
     if (!current) {
       return null;
     }
-    const half = (this.options.size ?? 1) / 2;
-    const from = padBox(current, -half);
-    const to = padBox(box, -half);
+    const ink = inkRadius(this.options);
+    const from = padBox(current, -ink);
+    const to = padBox(box, -ink);
     return {
       path: this.path.map((point) =>
         mapPoint(point, from, {

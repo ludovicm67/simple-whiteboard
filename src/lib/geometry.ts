@@ -40,13 +40,6 @@ export const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
 
 /**
- * Compute the Euclidean distance between two points.
- *
- * @param a The first point.
- * @param b The second point.
- * @returns The distance between the two points.
- */
-/**
  * The box around a list of points (empty when there are none). A loop rather
  * than `Math.min(...xs)`: some browsers refuse calls with more than 65,536
  * arguments, which a long stroke has.
@@ -68,6 +61,13 @@ export const pointsBounds = (points: readonly Point[]): Rect => {
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 };
 
+/**
+ * Compute the Euclidean distance between two points.
+ *
+ * @param a The first point.
+ * @param b The second point.
+ * @returns The distance between the two points.
+ */
 export const distance = (a: Point, b: Point): number => {
   const dx = a.x - b.x;
   const dy = a.y - b.y;
