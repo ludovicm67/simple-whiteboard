@@ -39,6 +39,29 @@ export const isApple = (): boolean =>
   typeof navigator !== "undefined" &&
   /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
 
+/**
+ * A point of the page (`clientX`, `clientY`) in an element's own CSS pixels,
+ * the space of a mouse event's `offsetX` and `offsetY`. The element's box on
+ * screen is scaled back first: a CSS transform on an ancestor (`scale()`)
+ * makes it bigger or smaller than its own size.
+ *
+ * @param element The element.
+ * @param clientX The x-coordinate on the page.
+ * @param clientY The y-coordinate on the page.
+ * @returns The point, from the element's top-left corner.
+ */
+export const clientToElement = (
+  element: Element,
+  clientX: number,
+  clientY: number
+): { x: number; y: number } => {
+  const rect = element.getBoundingClientRect();
+  return {
+    x: ((clientX - rect.left) * element.clientWidth) / (rect.width || 1),
+    y: ((clientY - rect.top) * element.clientHeight) / (rect.height || 1),
+  };
+};
+
 /** How often `whenIdle` checks the board again, in milliseconds. */
 const IDLE_CHECK_DELAY = 50;
 

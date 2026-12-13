@@ -39,9 +39,17 @@ export class EraserTool extends WhiteboardTool<EraserItem> {
   // drag so a fast movement does not skip items between two pointer events.
   private lastPoint: Point | null = null;
 
-  // Last known pointer position (world coordinates), used to draw the eraser
-  // cursor circle. `null` when the pointer is not over the canvas.
+  // Last known pointer position (canvas coordinates: the circle stays under
+  // the pointer when the view pans or zooms), used to draw the eraser cursor
+  // circle. `null` when the pointer is not over the canvas.
   private cursorPoint: Point | null = null;
+
+  // The pointer left the canvas, or the finger was lifted: no circle. (A
+  // pointer pressed on the canvas is captured: it only leaves once released.)
+  private readonly onPointerLeave = () => {
+    this.cursorPoint = null;
+    this.getSimpleWhiteboardInstance().draw();
+  };
 
   /**
    * Get the icon of the tool.
@@ -120,14 +128,14 @@ export class EraserTool extends WhiteboardTool<EraserItem> {
     const point = this.toWorld(x, y);
     this.isErasing = true;
     this.lastPoint = point;
-    this.cursorPoint = point;
+    this.cursorPoint = { x, y };
     this.eraseAtPoint(point.x, point.y);
     this.getSimpleWhiteboardInstance().draw();
   }
 
   public override handleDrawingMove(x: number, y: number): void {
     const point = this.toWorld(x, y);
-    this.cursorPoint = point;
+    this.cursorPoint = { x, y };
 
     if (this.isErasing && this.lastPoint) {
       this.eraseAlongSegment(this.lastPoint, point);
@@ -154,10 +162,7 @@ export class EraserTool extends WhiteboardTool<EraserItem> {
       return;
     }
 
-    const { x, y } = context.coords.convertToCanvas(
-      this.cursorPoint.x,
-      this.cursorPoint.y
-    );
+    const { x, y } = this.cursorPoint;
     const radius = (this.size / 2) * context.coords.getZoom();
     const ctx = context.canvas;
 
@@ -200,7 +205,11 @@ export class EraserTool extends WhiteboardTool<EraserItem> {
   public override onToolSelected(): void {
     super.onToolSelected();
     // A precise crosshair pairs with the drawn eraser circle.
-    this.getSimpleWhiteboardInstance().setCursor("crosshair");
+    const whiteboard = this.getSimpleWhiteboardInstance();
+    whiteboard.setCursor("crosshair");
+    whiteboard
+      .getCanvasElement()
+      ?.addEventListener("pointerleave", this.onPointerLeave);
   }
 
   public override onToolUnselected(): void {
@@ -210,6 +219,9 @@ export class EraserTool extends WhiteboardTool<EraserItem> {
     this.isErasing = false;
     this.lastPoint = null;
     const whiteboard = this.getSimpleWhiteboardInstance();
+    whiteboard
+      .getCanvasElement()
+      ?.removeEventListener("pointerleave", this.onPointerLeave);
     whiteboard.setCursor("default");
     whiteboard.draw();
   }

@@ -720,13 +720,11 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       return;
     }
 
-    const currentSelectedItemId = currentSelectedItem?.getId() || null;
-    const hoveredItemId = whiteboard.getHoveredItemId();
+    // Pressing an item selects it and moves it, hovered first or not (a
+    // finger hovers nothing).
     whiteboard.setSelectedItemId(itemId);
-    if (currentSelectedItemId === itemId || hoveredItemId === itemId) {
-      this.clickedItemId = itemId;
-      this.startDrag([itemId], point);
-    }
+    this.clickedItemId = itemId;
+    this.startDrag([itemId], point);
   }
 
   /**

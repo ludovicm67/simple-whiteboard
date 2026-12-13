@@ -384,7 +384,8 @@ export abstract class WhiteboardTool<
    * Called on every pointer move over the canvas, pressed or not (the
    * pointer tool shows what is under it this way): between
    * `handleDrawingStart` and `handleDrawingEnd` it is a drag, so a tool keeps
-   * its own "pressed" state. Does nothing by default.
+   * its own "pressed" state. A drag stays with the tool it started with, to
+   * its end. Does nothing by default.
    *
    * @param _x The x coordinate of the pointer, in CSS pixels of the canvas.
    * @param _y The y coordinate of the pointer, in CSS pixels of the canvas.
@@ -404,7 +405,8 @@ export abstract class WhiteboardTool<
   /**
    * Called instead of `handleDrawingEnd()` when the gesture turns out not to
    * be a drawing: a second finger touching the board makes it a pinch to
-   * pan and zoom. Called on the tool the gesture started with, which is
+   * pan and zoom, a long press opens the context menu, or Escape takes it
+   * back. Called on the tool the gesture started with, which is
    * chosen again afterwards. By default it ends the drawing like a release
    * would; a tool can reset what it keeps of the drawing instead. Whatever
    * the gesture changed on the board (items added, moved or erased) is then

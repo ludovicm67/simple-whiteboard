@@ -30,6 +30,7 @@ export interface ExportHost {
   draw(): void;
   requestUpdate(): void;
   setCursor(cursor: string): void;
+  getCursor(): string;
 }
 
 /** The marquee's colours when the theme's tokens cannot be read. */
@@ -58,6 +59,8 @@ export class ExportController {
   // next click picks the opposite one: no dragging needed.
   private anchored = false;
   private options: CanvasPngExportOptions = {};
+  // The tool's cursor, given back when the mode ends.
+  private cursorBefore = "default";
 
   constructor(private readonly host: ExportHost) {}
 
@@ -151,6 +154,9 @@ export class ExportController {
    */
   startAreaExport(options?: CanvasPngExportOptions): void {
     this.options = options ?? {};
+    if (!this.selecting) {
+      this.cursorBefore = this.host.getCursor();
+    }
     this.selecting = true;
     this.start = null;
     this.current = null;
@@ -164,7 +170,9 @@ export class ExportController {
    * Cancel an in-progress "export selected area" gesture without exporting.
    */
   cancelAreaExport(): void {
-    this.exitAreaExport();
+    if (this.selecting) {
+      this.exitAreaExport();
+    }
   }
 
   /**
@@ -308,7 +316,7 @@ export class ExportController {
     this.start = null;
     this.current = null;
     this.anchored = false;
-    this.host.setCursor("default");
+    this.host.setCursor(this.cursorBefore);
     this.host.draw();
     this.host.requestUpdate();
   }
