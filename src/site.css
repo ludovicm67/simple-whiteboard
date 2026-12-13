@@ -179,6 +179,15 @@ a:hover {
   transition: transform 0.15s ease, background-color 0.15s ease,
     box-shadow 0.15s ease, border-color 0.15s ease;
   white-space: nowrap;
+  max-width: 100%;
+}
+/* On a phone, a long label wraps rather than pushing the page sideways. */
+@media (max-width: 460px) {
+  .btn {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+  }
 }
 .btn svg {
   width: 18px;
