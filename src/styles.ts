@@ -382,6 +382,11 @@ export const styles = css`
     -webkit-user-select: text;
     user-select: text;
   }
+  /* The angle sits under the size fields, as wide as one of them. */
+  .angle-field {
+    width: calc(50% - 4px);
+    margin-top: 8px;
+  }
   .size-field input:focus-visible {
     outline: 2px solid var(--sw-accent);
     outline-offset: 1px;

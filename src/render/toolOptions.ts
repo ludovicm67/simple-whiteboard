@@ -67,8 +67,9 @@ export function renderToolsOptions(
     return null;
   }
   const sizeControls = selectedItem ? renderSizeControls(board) : null;
+  const angleControl = selectedItem ? renderAngleControl(board) : null;
   return html`<div class="tools-options">
-    ${options}${sizeControls}${layerControls}
+    ${options}${sizeControls}${angleControl}${layerControls}
   </div>`;
 }
 
@@ -79,8 +80,15 @@ export function renderToolsOptions(
  */
 const typing = new WeakMap<
   SimpleWhiteboard,
-  { side: "width" | "height"; selection: string }
+  { side: "width" | "height" | "angle"; selection: string }
 >();
+
+/** The selected items' ids, to tell a selection from another. */
+const selectionKey = (board: SimpleWhiteboard): string =>
+  board
+    .getSelectedItems()
+    .map((item) => item.getId())
+    .join(" ");
 
 /**
  * The width and height of the selection, to type or step through: resizing
@@ -93,7 +101,7 @@ function renderSizeControls(board: SimpleWhiteboard): TemplateResult | null {
   }
   const i18n = board.getI18nContext();
   const selectedItems = board.getSelectedItems();
-  const selection = selectedItems.map((item) => item.getId()).join(" ");
+  const selection = selectionKey(board);
   const field = (side: "width" | "height") => {
     const value = Math.round(size[side]);
     const axis = side === "width" ? "x" : "y";
@@ -121,10 +129,7 @@ function renderSizeControls(board: SimpleWhiteboard): TemplateResult | null {
           const input = e.currentTarget as HTMLInputElement;
           const typedFor = typing.get(board);
           typing.delete(board);
-          const current = board
-            .getSelectedItems()
-            .map((item) => item.getId())
-            .join(" ");
+          const current = selectionKey(board);
           const now = board.getSelectionSize();
           const actual = now ? Math.round(now[side]) : value;
           const typed = input.valueAsNumber;
@@ -166,6 +171,69 @@ function renderSizeControls(board: SimpleWhiteboard): TemplateResult | null {
   };
   return html`<p>${i18n.t("tool-options-dimensions")}</p>
     <div class="size-fields">${field("width")} ${field("height")}</div>`;
+}
+
+/**
+ * The angle the selected item is turned by, to type or step through:
+ * turning it without dragging its handle (and drawing a line at any angle).
+ */
+function renderAngleControl(board: SimpleWhiteboard): TemplateResult | null {
+  const angle = board.getSelectionAngle();
+  if (angle === null) {
+    return null;
+  }
+  const i18n = board.getI18nContext();
+  const selection = selectionKey(board);
+  // 360 is the same as 0.
+  const value = Math.round(angle) % 360;
+  const pending = typing.get(board);
+  const isTyping = pending?.side === "angle" && pending.selection === selection;
+  return html`<label class="size-field angle-field">
+    <span>${i18n.t("tool-options-angle")}</span>
+    <input
+      type="number"
+      inputmode="numeric"
+      min="-360"
+      max="720"
+      step="1"
+      .value=${isTyping ? noChange : live(String(value))}
+      @input=${() => typing.set(board, { side: "angle", selection })}
+      @blur=${() => {
+        if (typing.delete(board)) {
+          board.requestUpdate();
+        }
+      }}
+      @change=${(e: Event) => {
+        const input = e.currentTarget as HTMLInputElement;
+        const typedFor = typing.get(board);
+        typing.delete(board);
+        const typed = input.valueAsNumber;
+        const now = board.getSelectionAngle();
+        const actual = now === null ? value : Math.round(now) % 360;
+        if (typedFor && typedFor.selection !== selectionKey(board)) {
+          input.value = String(actual);
+          board.requestUpdate();
+          return;
+        }
+        if (!Number.isFinite(typed)) {
+          input.value = String(actual);
+          board.announce(i18n.t("tool-options-angle-invalid"));
+          return;
+        }
+        if (board.rotateSelectionTo(typed)) {
+          const turned = board.getSelectionAngle();
+          board.announce(
+            i18n.t("whiteboard-turned-to", {
+              angle: Math.round(turned ?? typed) % 360,
+            })
+          );
+        }
+        const after = board.getSelectionAngle();
+        input.value = String(after === null ? actual : Math.round(after) % 360);
+        board.requestUpdate();
+      }}
+    />
+  </label>`;
 }
 
 /**
