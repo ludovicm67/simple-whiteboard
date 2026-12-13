@@ -9,7 +9,7 @@ import {
 } from "./lib/item";
 import { DrawingContext, Point, BoundingRect } from "./lib/types";
 import { CoordsContext } from "./lib/coords";
-import { clamp } from "./lib/geometry";
+import { clamp, pointsBounds } from "./lib/geometry";
 import {
   downloadCanvasAsPng,
   CanvasPngExportOptions,
@@ -30,6 +30,7 @@ import { ItemStore, type ItemInput } from "./controllers/items";
 import { arrangeOrder, type Placement } from "./lib/arrange";
 import { topmostItemAt } from "./lib/hitTest";
 import { groupBox } from "./lib/group";
+import { normalizeDegrees } from "./lib/rotation";
 import { clearArea, panToReveal, type ViewRect } from "./lib/clearArea";
 import { ClipboardController } from "./controllers/clipboard";
 import { ContextMenuController } from "./controllers/contextMenu";
@@ -862,6 +863,69 @@ export class SimpleWhiteboard extends LitElement {
       }
     });
     return resized;
+  }
+
+  /**
+   * How far the selected item is turned, as the angle field of the options
+   * panel shows it: from 0 to 360 degrees, clockwise on screen. For a line
+   * or an arrow, the direction from its start to its end. `null` unless a
+   * single item that can turn is selected.
+   */
+  public getSelectionAngle(): number | null {
+    const items = this.getSelectedItems();
+    const [item] = items;
+    if (items.length !== 1 || !item.canRotate()) {
+      return null;
+    }
+    let angle = item.getRotation();
+    const path = item.getSelectionPath();
+    if (path && path.length >= 2) {
+      const from = path[0];
+      const to = path[path.length - 1];
+      angle += (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
+    }
+    return normalizeDegrees(angle);
+  }
+
+  /**
+   * Turn the selected item around its centre to an angle, as one undo step:
+   * turning without dragging the handle. See `getSelectionAngle()`.
+   *
+   * @param degrees The angle to turn it to, clockwise on screen.
+   * @returns Whether it turned.
+   */
+  public rotateSelectionTo(degrees: number): boolean {
+    const current = this.getSelectionAngle();
+    if (current === null || !Number.isFinite(degrees)) {
+      return false;
+    }
+    // The shorter way round.
+    let delta = normalizeDegrees(degrees - current);
+    if (delta > 180) {
+      delta -= 360;
+    }
+    if (Math.abs(delta) < 1e-6) {
+      return false;
+    }
+    const item = this.getSelectedItems()[0];
+    // Around the middle of a line itself (its box also holds an arrowhead),
+    // or of the item's own box: typing angles one after the other leaves it
+    // where it is.
+    const path = item.getSelectionPath();
+    const box = path?.length ? pointsBounds(path) : item.getBoundingBox();
+    if (!box) {
+      return false;
+    }
+    const update = item.rotateOperation(delta, {
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+    });
+    if (!update) {
+      return false;
+    }
+    this.batch(() => this.partialItemUpdateById(item.getId(), update, true));
+    void this.scrollItemsIntoView([item.getId()]);
+    return true;
   }
 
   /**

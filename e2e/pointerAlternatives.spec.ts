@@ -217,6 +217,85 @@ test.describe("resizing without dragging", () => {
   });
 });
 
+test.describe("turning without dragging", () => {
+  test("the angle field turns an item around its centre, as one undo step", async ({
+    page,
+  }) => {
+    await load(page, [rect("a", 0, 0, 100, 60)]);
+    await select(page, ["a"]);
+    const angle = board(page).getByRole("spinbutton", { name: "Rotation (°)" });
+    await expect(angle).toHaveValue("0");
+    await angle.fill("30");
+    await angle.press("Enter");
+    await expect.poll(() => status(page)).toBe("Turned to 30°");
+    const item = await page.evaluate(() => {
+      const it = (document.getElementById("app") as any).getItemById("a");
+      return { rotation: it.getRotation(), box: it.getBoundingBox() };
+    });
+    expect(item.rotation).toBeCloseTo(30, 5);
+    expect(item.box).toMatchObject({ x: 0, y: 0, width: 100, height: 60 });
+
+    // The shorter way round, and 360 is 0.
+    await angle.fill("-90");
+    await angle.press("Enter");
+    await expect(angle).toHaveValue("270");
+    await angle.fill("360");
+    await angle.press("Enter");
+    await expect(angle).toHaveValue("0");
+
+    await page.evaluate(() => (document.getElementById("app") as any).undo());
+    await expect(angle).toHaveValue("270");
+  });
+
+  test("a line can be drawn at any angle", async ({ page }) => {
+    await load(page, [
+      {
+        id: "l",
+        type: "line",
+        data: { x1: 0, y1: 0, x2: 100, y2: 0, options: {} },
+      },
+      {
+        id: "back",
+        type: "arrow",
+        data: { x1: 300, y1: 0, x2: 200, y2: 0, options: {} },
+      },
+    ]);
+    await select(page, ["back"]);
+    const angle = board(page).getByRole("spinbutton", { name: "Rotation (°)" });
+    // From its start to its end: this one points left.
+    await expect(angle).toHaveValue("180");
+
+    await select(page, ["l"]);
+    await expect(angle).toHaveValue("0");
+    await angle.fill("45");
+    await angle.press("Enter");
+    const data = await page.evaluate(
+      () =>
+        (document.getElementById("app") as any).getItemById("l").export().data
+    );
+    // Turned around its middle, still 100 long.
+    expect((data.x1 + data.x2) / 2).toBeCloseTo(50, 5);
+    expect((data.y1 + data.y2) / 2).toBeCloseTo(0, 5);
+    expect(data.x2 - data.x1).toBeCloseTo(100 / Math.SQRT2, 5);
+    expect(data.y2 - data.y1).toBeCloseTo(100 / Math.SQRT2, 5);
+    // No longer flat: it now has a height to set.
+    await expect(
+      board(page).getByRole("spinbutton", { name: "Height" })
+    ).toBeEnabled();
+  });
+
+  test("several items get no angle field", async ({ page }) => {
+    await load(page, [rect("a", 0, 0, 100, 60), rect("b", 200, 0, 300, 60)]);
+    await select(page, ["a", "b"]);
+    await expect(
+      board(page).getByRole("spinbutton", { name: "Width" })
+    ).toBeVisible();
+    await expect(
+      board(page).getByRole("spinbutton", { name: "Rotation (°)" })
+    ).toHaveCount(0);
+  });
+});
+
 test.describe("drawing and panning without dragging", () => {
   test("a click with a shape tool adds the shape at its default size", async ({
     page,
