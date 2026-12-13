@@ -324,6 +324,18 @@ There are two separate build outputs:
 - `npm run build:site` produces **`dist-site/`** — the four pages above,
   bundled for hosting (this is what the GitHub Pages workflow deploys).
 
+### WebMCP (demo page)
+
+The demo page (`/app.html`) exposes the board to AI agents running in the
+browser through [WebMCP](https://webmachinelearning.github.io/webmcp/), in
+browsers that support it (Chrome or Edge 146+ with
+`chrome://flags/#enable-webmcp-testing`, or the origin trial from Chrome 149).
+An agent can list the tools and how to draw with them, read the board, take a
+PNG snapshot of a region, add, update and remove items, draw diagrams and grids,
+and wait for the user to draw. The code lives in `src/demo/` and is **demo
+only**: it is not part of the published package, and does nothing in browsers
+without WebMCP. The footer says when the tools are registered.
+
 ## Used Technologies
 
 - [LitElement](https://lit.dev/) - A simple base class for creating fast, lightweight web components.

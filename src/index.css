@@ -76,6 +76,12 @@ footer a {
   text-align: center;
 }
 
+/* Demo page: shown once WebMCP tools are registered (src/demo/webmcp.ts). */
+footer .webmcp-note span {
+  display: inline-block;
+  padding: 0 8px;
+}
+
 @media screen and (max-width: 450px) {
   footer {
     min-height: 3svh;
