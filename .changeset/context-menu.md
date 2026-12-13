@@ -16,7 +16,9 @@ A right-click menu, clipboard and stacking-order shortcuts.
   it backward, all the way with `Shift`. Copied items can be pasted into
   another board (see the system clipboard entry for other tabs).
 - Double-clicking a text or a sticky note edits it.
-- The right mouse button no longer draws with the drawing tools.
+- The right mouse button no longer draws with the drawing tools, and the
+  browser's own context menu no longer opens over the board (its
+  `contextmenu` event is cancelled).
 
 New methods: `copySelection()`, `cutSelection()`, `canPaste()`, `paste(at?)`,
 `duplicateSelection()`, `canEditItem(id)`, `editItem(id)` and

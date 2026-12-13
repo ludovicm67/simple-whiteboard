@@ -106,7 +106,8 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
   }
 
   /**
-   * Get the type of the item.
+   * Get the type of the item: the name of the tool that draws it. By
+   * default, the class name: override it, as minifiers rename classes.
    *
    * @returns The type of the item.
    */
@@ -248,7 +249,7 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
    * @param _dy The amount to move in the y direction.
    * @param _name The resize handle name.
    *
-   * @returns the partial update to perform if the item can be moved, `null` otherwise.
+   * @returns the partial update to perform if the item can be resized, `null` otherwise.
    */
   public relativeResizeOperation(
     _dx: number,

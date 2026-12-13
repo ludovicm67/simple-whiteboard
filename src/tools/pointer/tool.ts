@@ -159,7 +159,7 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
    * Get the name of the tool.
    * It's the name that will be used to identify the tool internally.
    * It should be unique.
-   * By default, it returns the tag name of the tool in lowercase.
+   * It is also the type of the items the tool draws.
    *
    * @returns The name of the tool.
    */

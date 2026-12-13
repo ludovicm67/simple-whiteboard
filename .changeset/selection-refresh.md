@@ -15,6 +15,7 @@ A cleaner selection, with handles on every side.
   flips over or shrinks to nothing.
 - Lines and arrows are outlined by a soft band along them, with a round
   handle on each end, instead of a mostly empty box.
-- For custom items: `resizesAsBox()`, `resizeToBox(box)`,
-  `keepsAspectRatio()` and `getSelectionPath()` opt into the same behaviour.
+- For custom items: `isResizable()`, then `resizesAsBox()`,
+  `resizeToBox(box)`, `keepsAspectRatio()` and `getSelectionPath()` opt into
+  the same behaviour.
   Items that don't opt in keep their own handles.

@@ -1152,7 +1152,8 @@ a:hover {
     background-color: var(--surface-muted);
   }
 }
-.docs-nav h4 {
+.docs-nav-title {
+  font-weight: 700;
   font-size: 0.74rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -1263,6 +1264,11 @@ kbd {
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+/* Focusable, so a table wider than the page scrolls with the keyboard. */
+.table-wrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 table {
   width: 100%;

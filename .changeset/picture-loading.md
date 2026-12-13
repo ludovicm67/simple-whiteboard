@@ -10,9 +10,11 @@ Fix pictures:
   them, and return a promise.
 - A picture that cannot be loaded is shown as a placeholder (so it can still be
   selected and deleted) and is requested once, instead of on every frame.
-- Pictures only load image `data:` URLs and `blob:` URLs, which is what the
-  picture tool itself stores. Anything else is shown as a placeholder instead:
-  a remote `https:` picture (which 0.7.1 loaded), a relative URL,
+- **Breaking:** pictures only load `data:` URLs of PNG, JPEG, GIF and WebP
+  images and `blob:` URLs, which is what the picture tool itself stores (see
+  also the robustness entry for the size checks). Anything else is shown as a
+  placeholder instead: a remote `https:` picture (which 0.7.1 loaded), a
+  relative URL,
   `javascript:` or `data:text/html`. Otherwise any shared item could make
   every viewer's browser send requests to a server of its choosing, leaking
   who views the board, or reach the host site with the viewer's cookies.

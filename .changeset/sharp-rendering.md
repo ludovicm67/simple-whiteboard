@@ -19,4 +19,4 @@ Sharper and lighter rendering:
   toolbar on every event.
 - New `getViewSize()` and `getPixelRatio()` methods give the size of the board
   in CSS pixels and the canvas's device pixels per CSS pixel
-  (`getCanvasElement().width` is now in device pixels).
+  (**breaking:** `getCanvasElement().width` is now in device pixels).
