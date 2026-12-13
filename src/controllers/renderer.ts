@@ -197,17 +197,19 @@ export class CanvasRenderer {
       });
     }
 
-    // Draw the items, skipping the ones that are not visible. Selected items
-    // are always drawn: one may manage an on-screen editor (e.g. the text tool).
+    // Draw the items, skipping the ones that are not visible. An item
+    // selected alone is always drawn: it may be the one being edited, whose
+    // on-screen editor (e.g. the text tool's) follows it.
     const drawingContext = this.generateDrawingContext();
     const visibleRect = coords.getVisibleWorldRect(width, height);
     const selectedItems = this.host.getSelectedItems();
     const selected = new Set(selectedItems);
+    const editable = selectedItems.length === 1 ? selectedItems[0] : null;
     this.host.getItems().forEach((item) => {
       drawItemSafely(
         item,
         drawingContext,
-        selected.has(item) ? null : visibleRect
+        item === editable ? null : visibleRect
       );
     });
 

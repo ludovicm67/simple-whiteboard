@@ -440,13 +440,15 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       const deltaY = whiteboardY - this.coords.y;
       this.coords = { x: whiteboardX, y: whiteboardY };
 
-      this.dragIds.forEach((id) => {
-        const item = whiteboard.getItemById(id);
-        const partialUpdate = item?.relativeMoveOperation(deltaX, deltaY);
-        if (partialUpdate) {
-          whiteboard.partialItemUpdateById(id, partialUpdate);
-        }
-      });
+      // In one pass, however many items move.
+      whiteboard.moveItems(
+        this.dragIds.flatMap((itemId) => {
+          const updates = whiteboard
+            .getItemById(itemId)
+            ?.relativeMoveOperation(deltaX, deltaY);
+          return updates ? [{ itemId, updates }] : [];
+        })
+      );
       return;
     }
 

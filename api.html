@@ -451,15 +451,15 @@
                 <tr><td><code>getItemAt(x, y)</code></td><td><span class="badge">Item | null</span></td><td>The topmost item at a point in world coordinates, judged by its shape (near a line’s stroke, not anywhere in its box).</td></tr>
                 <tr><td><code>exportItems()</code></td><td><span class="badge">Exported[]</span></td><td>Serialize every item to plain JSON.</td></tr>
                 <tr><td><code>importItems(items, options?)</code></td><td><span class="badge">void</span></td><td>Replace the board with the given exported items, without emitting events. Starts a fresh undo history, unless <code>{ resetHistory: false }</code> (for syncing with peers). A list of more than 10,000 items is refused, leaving the board as it is.</td></tr>
-                <tr><td><code>importItem(item, shouldThrow = false)</code></td><td><span class="badge">Item | null</span></td><td>Add a single exported item, or replace the one with the same id, without emitting an event (e.g. a peer’s <code>add</code>). An invalid item is skipped and reported (<code>null</code>), or throws with <code>true</code>.</td></tr>
-                <tr><td><code>updateItem(id, item)</code></td><td><span class="badge">void</span></td><td>Replace an item with an exported one, without emitting an event (e.g. a peer’s <code>update</code>).</td></tr>
+                <tr><td><code>importItem(item, shouldThrow = false)</code></td><td><span class="badge">Item | null</span></td><td>Add a single exported item, or update the one with the same id, without emitting an event (e.g. a peer’s <code>add</code>). An invalid item is skipped and reported (<code>null</code>), or throws with <code>true</code>.</td></tr>
+                <tr><td><code>updateItem(id, item)</code></td><td><span class="badge">void</span></td><td>Replace an item with an exported one, without emitting an event (e.g. a peer’s <code>update</code>). An item of the same type is updated in place: an editor open on it stays open, a picture keeps its loaded image.</td></tr>
                 <tr><td><code>updateItemById(id, item, sendEvent = false)</code></td><td><span class="badge">void</span></td><td>Replace an item with a live or exported one. Silent by default; pass <code>true</code> to emit <code>update</code>.</td></tr>
                 <tr><td><code>partialItemUpdateById(id, updates, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Patch some fields of an item. Emits <code>partial-update</code>; pass <code>false</code> to apply a peer’s change silently. Always pass <code>false</code> for changes that come from elsewhere: only then is the patched item checked before it is used.</td></tr>
                 <tr><td><code>removeItemById(id, sendEvent = false)</code></td><td><span class="badge">void</span></td><td>Remove an item. Silent by default (e.g. a peer’s <code>remove</code>); pass <code>true</code> to emit <code>remove</code>.</td></tr>
                 <tr><td><code>removeItemsByIds(ids, sendEvent = false)</code></td><td><span class="badge">void</span></td><td>Remove several items. With <code>true</code>, emits a <code>remove</code> for each, and the whole removal is one undo step.</td></tr>
                 <tr><td><code>discardItem(id)</code></td><td><span class="badge">void</span></td><td>Remove an item that turned out unwanted (as the board does with a text left empty): emits <code>remove</code>. Undo never brings it back blank (see the tool&rsquo;s <code>isBlankData()</code>): the steps that only left it blank go, and its removal is a step of its own only if it held something before. A change in progress, such as a drag, is not cut short.</td></tr>
                 <tr><td><code>addItem(item, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Put a live item (built by a tool, not exported JSON) on top, or in place of the item with the same id (then emits <code>update</code>). Emits <code>add</code> unless <code>sendEvent</code> is <code>false</code>. Skipped on a full board (10,000 items).</td></tr>
-                <tr><td><code>clearWhiteboard()</code></td><td><span class="badge">void</span></td><td>Remove everything and reset the view, as the Clear tool does: emits <code>clear</code>, and can be undone.</td></tr>
+                <tr><td><code>clearWhiteboard()</code></td><td><span class="badge">void</span></td><td>Remove everything and reset the view, as the Clear tool does: emits <code>clear</code>, and can be undone (undo brings the items back, not the view). On an empty board, it only resets the view.</td></tr>
                 <tr><td><code>setItems(items)</code></td><td><span class="badge">void</span></td><td>Replace every item with live items (built by tools), without emitting events or recording an undo step. Of several items with one id, the last one is kept; a list of more than 10,000 items is refused.</td></tr>
                 <tr><td><code>getItemIndexById(id)</code></td><td><span class="badge">number | null</span></td><td>An item’s position in the stacking order (0 is the back).</td></tr>
                 <tr><td><code>clear()</code></td><td><span class="badge">void</span></td><td>Remove everything without emitting an event or recording an undo step (e.g. a peer’s <code>clear</code>).</td></tr>
@@ -608,7 +608,7 @@
             <table>
               <thead><tr><th>type</th><th>Extra detail</th><th>Meaning</th></tr></thead>
               <tbody>
-                <tr><td><code>"add"</code></td><td><code>item</code></td><td>An item was added.</td></tr>
+                <tr><td><code>"add"</code></td><td><code>item</code></td><td>An item was added. A text is only sent once it holds a character: one left empty never reaches peers.</td></tr>
                 <tr><td><code>"update"</code></td><td><code>itemId, item</code></td><td>An item was fully replaced (e.g. put back by undo/redo). <code>item</code> is the exported item, which <code>updateItem(itemId, item)</code> accepts.</td></tr>
                 <tr><td><code>"partial-update"</code></td><td><code>itemId, updates</code></td><td>Some fields of an item changed.</td></tr>
                 <tr><td><code>"remove"</code></td><td><code>itemId</code></td><td>An item was removed.</td></tr>
@@ -798,10 +798,29 @@ channel.<span class="c-fn">onmessage</span> = ({ data }) =&gt; {
           </p>
           <p>
             Undo and redo are per user: they only revert this board&rsquo;s own
-            changes, item by item, and never what was applied from peers. They
-            emit regular <code>add</code>, <code>update</code>,
+            changes, item by item, and never what was applied from peers. Of
+            an item this user changed, only the fields this user changed go
+            back, and only those still holding what this user set: undoing a
+            move keeps the words a peer typed meanwhile. They emit regular
+            <code>add</code>, <code>update</code>, <code>partial-update</code>,
             <code>remove</code> and <code>reorder</code> events, so peers
             mirror them like any other change.
+          </p>
+          <p>
+            The board applies changes in the order they arrive, and does not
+            order them for you. When changes cross on the way, boards can end
+            up different: two items added at the same time are stacked in
+            opposite orders on the two boards, and an item moved on two boards
+            at once ends up where the other board put it on each. Changes to
+            different items, or to different fields of an item, always end up
+            the same everywhere. An app that needs every board to match
+            exactly can relay changes through one place that applies them in
+            the order it receives them (a server, or one peer acting as the
+            host), and have it send that board&rsquo;s
+            <code>exportItems()</code> from time to time, or after changes
+            that crossed. Each board loads it with
+            <code>importItems(items, { resetHistory: false })</code>, which
+            keeps its undo steps.
           </p>
           <p>
             See it working: open the <a href="/app.html">live demo</a> in two

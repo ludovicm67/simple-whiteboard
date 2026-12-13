@@ -631,3 +631,132 @@ test("malformed arguments are ignored rather than thrown on", () => {
   assert.deepEqual(ids0(), ["a", "b"]);
   assert.equal((store.getItemById("a") as any).lastUpdate, null);
 });
+
+// --- Large boards, live updates and held-back items ------------------------
+
+/** An item with real data, that `update()` and `partialUpdate()` change. */
+const makeDataItem = (id: string, data: Record<string, unknown>, type = "text") => ({
+  ...makeItem(id, type),
+  data,
+  export() {
+    return { id, type, data: { ...this.data } };
+  },
+  update(next: Record<string, unknown>) {
+    this.data = { ...next };
+  },
+  partialUpdate(updates: Record<string, unknown>) {
+    this.data = { ...this.data, ...updates };
+  },
+});
+
+test("finding, selecting and removing items does not slow down with their number", () => {
+  const ids = Array.from({ length: 5000 }, (_, i) => `i${i}`);
+  const { host, store } = storeWith(...ids);
+  host.events.length = 0;
+  const start = performance.now();
+  store.setSelectedItemIds(ids);
+  for (const id of ids) {
+    store.removeItemById(id, true);
+  }
+  // Quadratic or worse, as before, took seconds.
+  assert.ok(performance.now() - start < 1000);
+  assert.equal(store.getItems().length, 0);
+  assert.deepEqual(store.getSelectedItemIds(), []);
+  assert.equal(host.events.length, 5000);
+});
+
+test("indexes follow insertions, removals and reorders", () => {
+  const { store } = storeWith("a", "b", "c");
+  store.removeItemById("a");
+  assert.equal(store.getItemIndexById("c"), 1);
+  store.moveItemToIndex("c", 0);
+  assert.deepEqual(store.getOrder(), ["c", "b"]);
+  assert.equal(store.getItemIndexById("b"), 1);
+  assert.equal(store.getItemById("a"), null);
+  assert.equal(store.getItemIndexById("a"), null);
+});
+
+test("an item's state is kept until the store changes the item", () => {
+  const { store } = storeWith();
+  store.addItem(makeDataItem("t", { content: "a", options: { size: 1 } }) as any);
+  const state = store.getItemState("t");
+  assert.equal(store.getItemState("t"), state);
+  // Later changes to the item do not reach a state already handed out.
+  (store.getItemById("t") as any).data.options.size = 9;
+  assert.deepEqual((state as any).data.options, { size: 1 });
+
+  store.partialItemUpdateById("t", { content: "b" } as any);
+  assert.notEqual(store.getItemState("t"), state);
+  assert.equal((store.getItemState("t") as any).data.content, "b");
+});
+
+test("a whole update of an item of the same type changes the live item", () => {
+  const host = makeHost();
+  host.tools.set("text", { import: (e: any) => makeDataItem(e.id, e.data) });
+  const store = new ItemStore(host as any);
+  store.importItem({ id: "t", type: "text", data: { content: "a" } } as any);
+  const live = store.getItemById("t") as any;
+
+  store.importItem({ id: "t", type: "text", data: { content: "b" } } as any);
+  store.updateItem("t", { id: "t", type: "text", data: { content: "c" } } as any);
+  store.putItem({ id: "t", type: "text", data: { content: "d" } } as any);
+  // Same instance, never disposed (an open editor stays open).
+  assert.equal(store.getItemById("t"), live);
+  assert.equal(live.removed, false);
+  assert.deepEqual(live.data, { content: "d" });
+  assert.equal(host.events.at(-1).type, "update");
+});
+
+test("several items changed at once make one event each", () => {
+  const { host, store } = storeWith("a", "b");
+  host.events.length = 0;
+  host.updates = 0;
+  store.partialUpdateItems([
+    { itemId: "a", updates: { x: 1 } as any },
+    { itemId: "b", updates: { x: 2 } as any },
+    { itemId: "ghost", updates: { x: 3 } as any },
+  ]);
+  // One pass: one re-render, however many items.
+  assert.equal(host.updates, 1);
+  assert.deepEqual(host.events, [
+    { type: "partial-update", itemId: "a", updates: { x: 1 } },
+    { type: "partial-update", itemId: "b", updates: { x: 2 } },
+  ]);
+  assert.deepEqual((store.getItemById("b") as any).lastUpdate, { x: 2 });
+});
+
+test("a blank item reaches peers only once it holds something", () => {
+  const host = makeHost();
+  host.tools.set("text", {
+    import: () => null,
+    isBlankData: (data: any) => data.content.trim() === "",
+  } as any);
+  const store = new ItemStore(host as any);
+  store.addItem(makeDataItem("t", { content: "" }) as any);
+  store.partialItemUpdateById("t", { content: " " } as any);
+  assert.equal(host.events.length, 0);
+
+  store.partialItemUpdateById("t", { content: " a" } as any);
+  store.partialItemUpdateById("t", { content: " ab" } as any);
+  assert.deepEqual(
+    host.events.map((e) => e.type),
+    ["add", "partial-update"]
+  );
+  assert.deepEqual(host.events[0].item.data, { content: " a" });
+
+  // Discarded while still blank: nothing goes out at all.
+  host.events.length = 0;
+  store.addItem(makeDataItem("u", { content: "" }) as any);
+  store.removeItemById("u", true);
+  assert.equal(host.events.length, 0);
+});
+
+test("reorders inside a batch or a gesture are part of its step", () => {
+  const { host, store } = storeWith("a", "b", "c");
+  host.commits = 0;
+  host.interacting = true;
+  store.moveItemToIndex("c", 0);
+  store.applyItemsOrder(["a", "b", "c"], true);
+  assert.equal(host.commits, 0);
+  assert.equal(host.events.at(-1).type, "reorder");
+});

@@ -18,9 +18,9 @@ or paste.
 
 Breaking changes for collaboration layers:
 
-- Undo and redo emit `add`, `update`, `remove` and `reorder` events instead of
-  a single whole-board `set` event, which is no longer emitted. Peers apply them
-  like any other change.
+- Undo and redo emit `add`, `update`, `partial-update`, `remove` and
+  `reorder` events instead of a single whole-board `set` event, which is no
+  longer emitted. Peers apply them like any other change.
 - `update` events carry the exported item (as `add` events do) instead of the
   live item, which could not be sent over `postMessage`. `updateItem()` and
   `updateItemById()` accept an exported item; `updateItem(id, item)` refuses

@@ -24,7 +24,11 @@ import type { Theme } from "./lib/theme";
 import type { PictureTool } from "./tools/picture/tool";
 import { renderFooterTools } from "./render/footer";
 import { renderToolsOptions } from "./render/toolOptions";
-import { ItemStore, type ItemInput } from "./controllers/items";
+import {
+  ItemStore,
+  type ItemInput,
+  type ItemUpdate,
+} from "./controllers/items";
 import { arrangeOrder, type Placement } from "./lib/arrange";
 import { topmostItemAt } from "./lib/hitTest";
 import { groupBox, turnItemsWithinWorld } from "./lib/group";
@@ -140,10 +144,12 @@ export class SimpleWhiteboard extends LitElement {
   // Its host is a small adapter rather than the board itself, so the methods
   // it needs to put items back (`putItem`) stay out of the public API.
   private readonly history = new HistoryController({
-    exportItems: () => this.store.exportItems(),
+    getOrder: () => this.store.getOrder(),
+    getItemState: (itemId) => this.store.getItemState(itemId),
     putItem: (item, index) => this.store.putItem(item, index) !== null,
-    isBlank: (item) =>
-      this.getToolInstance(item.type)?.isBlankData?.(item.data) ?? false,
+    patchItem: (itemId, updates) =>
+      this.store.partialUpdateItems([{ itemId, updates }], true, true).length > 0,
+    isBlank: (item) => this.store.isBlank(item),
     removeItemById: (itemId, sendEvent) =>
       this.store.removeItemById(itemId, sendEvent),
     applyItemsOrder: (orderIds, sendEvent) =>
@@ -227,6 +233,9 @@ export class SimpleWhiteboard extends LitElement {
   // `true` between a drawing start and end (a pointer interaction). Item changes
   // during an interaction are committed once, at the end, as a single step.
   private interacting = false;
+  // How many `batch()` calls are running: `interacting` is set during them
+  // too, but they are no gesture.
+  private batching = 0;
   // The tool the current interaction started with: the text and sticky note
   // tools hand over to the default one as soon as they add their item.
   private interactionTool: string | null = null;
@@ -775,32 +784,35 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
-   * Empty the board, for `clearWhiteboard()`. Not part of the API: use
+   * Remove every item without emitting an event or recording an undo step:
+   * the same as `clear()`, kept for compatibility. Not part of the API: use
    * `clearWhiteboard()` for a user's own clear, or `clear()` for a peer's.
    *
    * @internal
    */
   resetWhiteboard() {
-    this.store.reset();
+    this.clear();
   }
 
+  /**
+   * Remove every item and reset the view, as the Clear tool does: emits a
+   * `clear` event, and is an undo step of its own (part of the current one
+   * inside `batch()`). Undo brings the items back, not the view. On an empty
+   * board, only the view is reset.
+   */
   public clearWhiteboard() {
-    // Whatever was pending (text being typed) is its own step, not undone
-    // along with the clear.
-    this.commitHistory();
-    this.resetWhiteboard();
+    if (this.getItems().length > 0) {
+      // Whatever was pending (text being typed) is its own step, not undone
+      // along with the clear.
+      this.batch(() => {
+        this.store.reset();
+        this.dispatchEvent(
+          new CustomEvent("items-updated", { detail: { type: "clear" } })
+        );
+      });
+    }
     this.coordsContext.reset();
     this.draw();
-
-    const itemsUpdatedEvent = new CustomEvent("items-updated", {
-      detail: {
-        type: "clear",
-      },
-    });
-    this.dispatchEvent(itemsUpdatedEvent);
-
-    // Clearing is an undoable action.
-    this.commitHistory();
   }
 
   /** @internal */
@@ -1280,6 +1292,17 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
+   * For the board's own tools: change some fields of several items at once
+   * (a group dragged together) in one pass, emitting a `partial-update` for
+   * each, as `partialItemUpdateById()` would.
+   *
+   * @internal
+   */
+  public moveItems(changes: ItemUpdate[]): void {
+    this.store.partialUpdateItems(changes);
+  }
+
+  /**
    * Remove every item without emitting an event or recording an undo step
    * (e.g. applying a peer's `clear`). Use `clearWhiteboard()` for a user's
    * own, undoable clear.
@@ -1318,17 +1341,26 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
-   * Undo the last change.
+   * Undo the last change. Ignored in the middle of a gesture (a drag).
    */
   public undo(): void {
-    this.history.undo();
+    if (!this.inGesture()) {
+      this.history.undo();
+    }
   }
 
   /**
-   * Redo the last undone change.
+   * Redo the last undone change. Ignored in the middle of a gesture.
    */
   public redo(): void {
-    this.history.redo();
+    if (!this.inGesture()) {
+      this.history.redo();
+    }
+  }
+
+  /** Whether a pointer gesture (a drag, a stroke) is in progress. */
+  private inGesture(): boolean {
+    return this.interacting && this.batching === 0;
   }
 
   public getPreviousTool() {
@@ -1575,23 +1607,24 @@ export class SimpleWhiteboard extends LitElement {
    * Add a copy of what was copied or cut last on this page, and select it.
    * Centred on `at` (world coordinates) when given, otherwise placed a little
    * away from the copied items, further at each paste (or in the middle of
-   * the view when that would be out of sight).
+   * the view when that would be out of sight). Ignored in the middle of a
+   * gesture (a drag).
    *
    * @param at Where to put the pasted items.
    * @returns The ids of the new items.
    */
   public paste(at?: Point): string[] {
-    return this.clipboard.paste(at);
+    return this.inGesture() ? [] : this.clipboard.paste(at);
   }
 
   /**
    * Add a copy of the selected items next to them, and select it. Leaves the
-   * clipboard alone.
+   * clipboard alone. Ignored in the middle of a gesture.
    *
    * @returns The ids of the new items.
    */
   public duplicateSelection(): string[] {
-    return this.clipboard.duplicate();
+    return this.inGesture() ? [] : this.clipboard.duplicate();
   }
 
   // --- Editing ---------------------------------------------------------------
@@ -1653,10 +1686,12 @@ export class SimpleWhiteboard extends LitElement {
       this.commitHistory();
     }
     this.interacting = true;
+    this.batching++;
     try {
       changes();
     } finally {
       this.interacting = wasInteracting;
+      this.batching--;
     }
     if (!wasInteracting) {
       this.commitHistory();
@@ -1911,7 +1946,8 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
-   * Make the current state the new history baseline.
+   * Start a fresh undo history from the board as it is: every undo and redo
+   * step is forgotten.
    */
   public resetHistoryBaseline(): void {
     this.history.reset();

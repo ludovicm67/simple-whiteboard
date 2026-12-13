@@ -2,20 +2,36 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HistoryController } from "../src/controllers/history.ts";
 
-// A fake board holding exported items. It applies `putItem` /
+// A fake board holding exported items. It applies `putItem` / `patchItem` /
 // `removeItemById` / `applyItemsOrder` like the real store, and records the
 // events those emit, so the tests can check both the board and what peers
-// would receive.
+// would receive. An item is replaced by a new object whenever it changes, so
+// its state is the same object as long as it does not.
 
-type Item = { id: string; type: string; data: { v: number } };
+type Item = { id: string; type: string; data: { v: number; [key: string]: unknown } };
 
-const item = (id: string, v = 1): Item => ({ id, type: "rect", data: { v } });
+const item = (id: string, v = 1, more = {}): Item => ({
+  id,
+  type: "rect",
+  data: { v, ...more },
+});
 
 const makeHost = () => ({
   items: [] as Item[],
   events: [] as any[],
-  exportItems() {
-    return this.items.map((i) => structuredClone(i));
+  getOrder() {
+    return this.items.map((i) => i.id);
+  },
+  getItemState(id: string) {
+    return this.items.find((i) => i.id === id) ?? null;
+  },
+  patchItem(id: string, updates: object) {
+    const at = this.items.findIndex((i) => i.id === id);
+    if (at === -1) return false;
+    const next = this.items[at];
+    this.items[at] = { ...next, data: { ...next.data, ...updates } };
+    this.events.push({ type: "partial-update", itemId: id, updates });
+    return true;
   },
   putItem(next: Item, index?: number) {
     const at = this.items.findIndex((i) => i.id === next.id);
@@ -160,10 +176,71 @@ test("undo restores the previous version of an updated item", () => {
 
   history.undo();
   assert.deepEqual(host.items, [item("a", 1)]);
+  // Only the field that changed goes back, for peers too.
   assert.deepEqual(itemEvents(host).at(-1), {
-    type: "update",
+    type: "partial-update",
     itemId: "a",
-    item: item("a", 1),
+    updates: { v: 1 },
+  });
+});
+
+test("undo keeps a peer's later change to another field", () => {
+  const { host, history } = setup(item("a", 1, { text: "" }));
+  // This user moves it; a peer then types into it.
+  local(history, () => (host.items[0] = item("a", 2, { text: "" })));
+  remote(history, () => (host.items[0] = item("a", 2, { text: "hi" })), ["a"]);
+
+  history.undo();
+  assert.deepEqual(host.items, [item("a", 1, { text: "hi" })]);
+  history.redo();
+  assert.deepEqual(host.items, [item("a", 2, { text: "hi" })]);
+});
+
+test("undo keeps a peer's later change to the same field", () => {
+  const { host, history } = setup(item("a", 1, { text: "a" }));
+  local(history, () => (host.items[0] = item("a", 1, { text: "ab" })));
+  remote(history, () => (host.items[0] = item("a", 1, { text: "abc" })), ["a"]);
+
+  history.undo();
+  assert.equal(host.items[0].data.text, "abc");
+  // Nothing of this user's left to take back there.
+  assert.equal(history.canRedo(), false);
+});
+
+test("undo leaves options a peer changed since as the peer left them", () => {
+  const options = (stroke: string, fill: string) => ({ options: { stroke, fill } });
+  const { host, history } = setup(item("a", 1, options("red", "none")));
+  local(history, () => (host.items[0] = item("a", 2, options("red", "blue"))));
+  remote(history, () => (host.items[0] = item("a", 2, options("green", "blue"))), ["a"]);
+
+  history.undo();
+  assert.equal(host.items[0].data.v, 1);
+  assert.deepEqual(host.items[0].data.options, { stroke: "green", fill: "blue" });
+});
+
+test("undo takes away a field the change added, with a whole update", () => {
+  const { host, history } = setup(item("a", 1));
+  local(history, () => (host.items[0] = item("a", 1, { rotation: 90 })));
+
+  history.undo();
+  assert.deepEqual(host.items, [item("a", 1)]);
+  assert.equal(itemEvents(host).at(-1).type, "update");
+});
+
+test("steps share the states of items that did not change", () => {
+  const big = "x".repeat(1000);
+  const { host, history } = setup(item("p", 1, { src: big }), item("q"));
+  const before = host.items[0];
+  local(history, () => (host.items[1] = item("q", 2)));
+  local(history, () => (host.items[0] = { ...before, data: { ...before.data, v: 2 } }));
+  history.undo();
+  // The picture's source came back as the very same string, not a copy, and
+  // only its position was sent.
+  assert.equal(host.items[0].data.src, big);
+  assert.deepEqual(itemEvents(host).at(-1), {
+    type: "partial-update",
+    itemId: "p",
+    updates: { v: 1 },
   });
 });
 
@@ -217,6 +294,7 @@ test("an item the board refuses to put back is not taken as restored", () => {
   local(history, () => (host.items[0] = item("a", 2)));
   // The board now refuses the old version (say it no longer validates).
   host.putItem = () => false;
+  host.patchItem = () => false;
   history.undo();
   assert.equal(host.items[0].data.v, 2);
   // A step that changes nothing is dropped, rather than counted as undone.
@@ -272,7 +350,12 @@ test("undo and redo emit item events, never a whole-board 'set'", () => {
 
   const types = itemEvents(host).map((e) => e.type);
   assert.equal(types.includes("set"), false);
-  assert.deepEqual([...types].sort(), ["add", "remove", "update", "update"]);
+  assert.deepEqual([...types].sort(), [
+    "add",
+    "partial-update",
+    "partial-update",
+    "remove",
+  ]);
 });
 
 test("a fresh change after an undo discards the redo branch", () => {
@@ -288,9 +371,9 @@ test("an undo that throws does not stop history recording", () => {
   const { host, history } = setup(item("a", 1));
   local(history, () => (host.items[0] = item("a", 2)));
 
-  const putItem = host.putItem;
-  host.putItem = () => {
-    host.putItem = putItem;
+  const patchItem = host.patchItem;
+  host.patchItem = () => {
+    host.patchItem = patchItem;
     throw new Error("bad item");
   };
   assert.throws(() => history.undo(), /bad item/);
