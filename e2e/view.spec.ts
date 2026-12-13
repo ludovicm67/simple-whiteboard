@@ -1,5 +1,4 @@
-import { test } from "@playwright/test";
-import { openApp, expect } from "./helpers";
+import { test, openApp, animationsDone, expect } from "./helpers";
 
 const zoom = (page: import("@playwright/test").Page) =>
   page.evaluate(() =>
@@ -155,6 +154,8 @@ test("on a short board the zoom list stays inside the board and scrolls", async 
   await board.locator(".footer-tools .zoom-button").click();
   const list = board.locator(".footer-tools .dropdown");
   await expect(list).toBeVisible();
+  // Measured once it has popped in: mid-animation it is scaled down.
+  await animationsDone(list);
   const fits = await list.evaluate((el) => {
     let host: Node = el.getRootNode();
     while (host instanceof ShadowRoot && host.host.tagName !== "SIMPLE-WHITEBOARD") {

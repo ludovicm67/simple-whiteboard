@@ -1,10 +1,11 @@
-import { test, type Page } from "@playwright/test";
-import { openApp, expect } from "./helpers";
+import type { Page } from "@playwright/test";
+import { test, openApp, expect } from "./helpers";
 
 /**
  * Register the custom tool exactly as the API page shows it ("Custom tools"),
  * on the demo board. Its imports are handed in: the board's own module, and
- * the Lit the dev server serves to it.
+ * Lit's `html`, from a module the dev server resolves `lit` in as it does for
+ * the board (`fixtures/lit.ts`), so both share the same Lit.
  */
 const addDotTool = async (page: Page) => {
   await page.goto("/api.html");
@@ -13,10 +14,7 @@ const addDotTool = async (page: Page) => {
   await openApp(page);
   await page.evaluate(async (source) => {
     // Paths the dev server serves to the page, not modules of the tests.
-    const [libPath, litPath] = [
-      "/src/index.ts",
-      "/node_modules/.vite/deps/lit.js",
-    ];
+    const [libPath, litPath] = ["/src/index.ts", "/e2e/fixtures/lit.ts"];
     const lib = await import(/* @vite-ignore */ libPath);
     const { html } = await import(/* @vite-ignore */ litPath);
     const body = source!.replace(/^import .*$/gm, "");

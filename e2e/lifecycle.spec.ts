@@ -1,5 +1,4 @@
-import { test } from "@playwright/test";
-import { openApp, drawShape, itemCount, expect } from "./helpers";
+import { test, openApp, drawShape, itemCount, expect } from "./helpers";
 import type { Page } from "@playwright/test";
 
 /** Rectangle options that make its inside opaque, so it is easy to sample. */

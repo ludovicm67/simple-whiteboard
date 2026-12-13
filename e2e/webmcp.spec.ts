@@ -1,5 +1,12 @@
-import { test, type Page } from "@playwright/test";
-import { drawShape, expect, itemCount, openApp, trackErrors } from "./helpers";
+import type { Page } from "@playwright/test";
+import {
+  test,
+  drawShape,
+  expect,
+  itemCount,
+  openApp,
+  trackErrors,
+} from "./helpers";
 
 /**
  * The demo page's WebMCP tools (src/demo/webmcp.ts). Browsers do not ship

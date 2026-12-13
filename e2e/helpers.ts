@@ -1,4 +1,21 @@
-import { Page, expect } from "@playwright/test";
+import { test as base, Locator, Page, expect } from "@playwright/test";
+
+/**
+ * Playwright's `test`, failing any test whose page throws an uncaught error,
+ * even when the test itself checks something else. A test that expects one
+ * can read and empty `pageErrors`.
+ */
+export const test = base.extend<{ pageErrors: string[] }>({
+  pageErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(String(e)));
+      await use(errors);
+      expect(errors, "uncaught errors in the page").toEqual([]);
+    },
+    { auto: true },
+  ],
+});
 
 /** Open the whiteboard demo page and wait until all 12 tools are registered. */
 export async function openApp(page: Page, url = "/app.html"): Promise<void> {
@@ -107,6 +124,56 @@ export async function pressTab(page: Page): Promise<void> {
   const key =
     browser === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
   await page.keyboard.press(key);
+}
+
+/**
+ * Decode a PNG in the page: its size, and the RGBA colour at each point,
+ * given as fractions of the width and height (`[0, 0]` is the top-left
+ * pixel, `[0.5, 0.5]` the centre).
+ */
+export async function readPng(
+  page: Page,
+  png: Buffer,
+  points: Array<[number, number]> = []
+): Promise<{ width: number; height: number; pixels: number[][] }> {
+  return page.evaluate(
+    async ([b64, at]) => {
+      const blob = await (await fetch(`data:image/png;base64,${b64}`)).blob();
+      const bitmap = await createImageBitmap(blob);
+      const { width, height } = bitmap;
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(bitmap, 0, 0);
+      const pixels = at.map(([fx, fy]) =>
+        Array.from(
+          ctx.getImageData(
+            Math.min(width - 1, Math.floor(fx * width)),
+            Math.min(height - 1, Math.floor(fy * height)),
+            1,
+            1
+          ).data
+        )
+      );
+      return { width, height, pixels };
+    },
+    [png.toString("base64"), points] as const
+  );
+}
+
+/**
+ * Wait until an element's animations (and its descendants') have finished,
+ * e.g. a popup's pop-in, before measuring it.
+ */
+export async function animationsDone(locator: Locator): Promise<void> {
+  await locator.evaluate((el) =>
+    Promise.all(
+      el
+        .getAnimations({ subtree: true })
+        .map((animation) => animation.finished.catch(() => undefined))
+    )
+  );
 }
 
 /** Assert the page produced no uncaught errors during the test. */

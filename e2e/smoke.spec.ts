@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./helpers";
 
 test("app boots with the whiteboard element and its toolbar", async ({ page }) => {
   const errors: string[] = [];

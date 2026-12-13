@@ -1,5 +1,4 @@
-import { test } from "@playwright/test";
-import { openApp, pressTab, expect } from "./helpers";
+import { test, openApp, pressTab, expect } from "./helpers";
 
 const status = (page: import("@playwright/test").Page) =>
   page
@@ -542,6 +541,9 @@ test.describe("fixes from the fourth review", () => {
   test("moving with the arrow keys is announced once the keys stop", async ({
     page,
   }) => {
+    // A fake clock: the 500 ms "keys stopped" delay only passes when the test
+    // says so, however slow the runner is between two key presses.
+    await page.clock.install();
     await openApp(page);
     await page.evaluate(() => {
       const app = document.getElementById("app") as any;
@@ -555,34 +557,43 @@ test.describe("fixes from the fourth review", () => {
       app.setSelectedItemId("r");
     });
     await focusCanvas(page, "pointer");
-    const statuses: string[] = [];
-    await page.exposeFunction("recordStatus", (text: string) =>
-      statuses.push(text)
-    );
+    // Recorded in the page, so no message can be lost on the way out.
     await page.evaluate(() => {
       const app = document.getElementById("app") as any;
       const region = app.shadowRoot.querySelector('[role="status"]');
+      (window as any).said = [];
       new MutationObserver(() =>
-        (window as any).recordStatus(region.textContent.trim())
+        (window as any).said.push(region.textContent.trim())
       ).observe(region, {
         childList: true,
         characterData: true,
         subtree: true,
       });
     });
+    await page.clock.pauseAt(new Date(Date.now() + 60_000));
+    const said = () =>
+      page.evaluate(() =>
+        (window as any).said.map((s: string) => s.replace("\u200b", ""))
+      );
     // Held down: one message, after the last repeat.
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press("ArrowRight");
+      await page.clock.runFor(100);
     }
-    await expect.poll(() => status(page)).toBe("Selection moved");
+    expect(await said()).toEqual([]);
+    await page.clock.runFor(500);
+    await expect.poll(said).toEqual(["Selection moved"]);
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press("Alt+ArrowRight");
+      await page.clock.runFor(100);
     }
-    await expect.poll(() => status(page)).toMatch(/^Resized to \d+ × 60$/);
-    expect(statuses.map((s) => s.replace("​", ""))).toEqual([
-      "Selection moved",
-      expect.stringMatching(/^Resized to/),
-    ]);
+    await page.clock.runFor(500);
+    await expect
+      .poll(said)
+      .toEqual([
+        "Selection moved",
+        expect.stringMatching(/^Resized to \d+ × 60$/),
+      ]);
   });
 
   test("Delete only deletes from the board or the options panel, and keeps the focus", async ({
@@ -683,5 +694,86 @@ test.describe("fixes from the fourth review", () => {
     expect(box.width).toBeCloseTo(60);
     expect(box.height).toBeCloseTo(60);
     expect(box.x).toBeCloseTo(at.wx + 160);
+  });
+});
+
+test.describe("shortcuts", () => {
+  const loadTwo = (page: import("@playwright/test").Page) =>
+    page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      app.importItems(
+        ["a", "b"].map((id, i) => ({
+          id,
+          type: "rect",
+          data: { x1: i * 100, y1: 0, x2: i * 100 + 50, y2: 50, options: {} },
+        }))
+      );
+      app.setSelectedItemId("b");
+    });
+  const order = (page: import("@playwright/test").Page) =>
+    page.evaluate(() =>
+      (document.getElementById("app") as any)
+        .getItems()
+        .map((item: any) => item.getId())
+    );
+
+  test("Ctrl/Cmd+Y redoes", async ({ page }) => {
+    await openApp(page);
+    await loadTwo(page);
+    await focusCanvas(page, "pointer");
+    await page.keyboard.press("Delete");
+    await expect.poll(() => order(page)).toEqual(["a"]);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(() => order(page)).toEqual(["a", "b"]);
+    await page.keyboard.press("ControlOrMeta+y");
+    await expect.poll(() => order(page)).toEqual(["a"]);
+  });
+
+  test("the arrow keys move the selection by 1, or 10 with Shift", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await loadTwo(page);
+    await focusCanvas(page, "pointer");
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => selectedBox(page)).toMatchObject({ x: 101, y: 0 });
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => selectedBox(page)).toMatchObject({ x: 101, y: 1 });
+    await page.keyboard.press("Shift+ArrowLeft");
+    await expect.poll(() => selectedBox(page)).toMatchObject({ x: 91, y: 1 });
+    await page.keyboard.press("Shift+ArrowUp");
+    await expect.poll(() => selectedBox(page)).toMatchObject({ x: 91, y: -9 });
+  });
+
+  test("Ctrl/Cmd+[ sends backward, with Shift to the back", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      app.importItems(
+        ["a", "b", "c"].map((id, i) => ({
+          id,
+          type: "rect",
+          data: { x1: i * 100, y1: 0, x2: i * 100 + 50, y2: 50, options: {} },
+        }))
+      );
+      app.setSelectedItemId("c");
+    });
+    await focusCanvas(page, "pointer");
+    await page.keyboard.press("ControlOrMeta+[");
+    await expect.poll(() => order(page)).toEqual(["a", "c", "b"]);
+    await page.keyboard.press("ControlOrMeta+Shift+[");
+    await expect.poll(() => order(page)).toEqual(["c", "a", "b"]);
+  });
+
+  test("the context menu key opens the actions menu", async ({ page }) => {
+    await openApp(page);
+    await loadTwo(page);
+    await focusCanvas(page, "pointer");
+    await page.keyboard.press("ContextMenu");
+    const menu = page.locator("simple-whiteboard").locator(".context-menu");
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Delete" })).toBeVisible();
   });
 });

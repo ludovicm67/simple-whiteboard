@@ -1,5 +1,4 @@
-import { test } from "@playwright/test";
-import { openApp, setTool, worldToClient, expect } from "./helpers";
+import { test, openApp, setTool, worldToClient, expect } from "./helpers";
 import type { Page } from "@playwright/test";
 
 const rect = (id: string, x1: number, y1: number, x2: number, y2: number) => ({
@@ -128,6 +127,11 @@ test.describe("resizing without dragging", () => {
   test("stepping a field with a held arrow key is announced once it stops", async ({
     page,
   }) => {
+    // A fake clock (installed before the page loads, so it is opened again):
+    // the "keys stopped" delay only passes when the test says so, however
+    // slow the runner is between two key presses.
+    await page.clock.install();
+    await openApp(page);
     await load(page, [rect("a", 0, 0, 100, 60)]);
     await select(page, ["a"]);
     // Every message the live region gets.
@@ -146,15 +150,17 @@ test.describe("resizing without dragging", () => {
     });
     const angle = board(page).getByRole("spinbutton", { name: "Rotation (°)" });
     await angle.focus();
+    await page.clock.pauseAt(new Date(Date.now() + 60_000));
+    const said = () =>
+      page.evaluate(() => (window as any).said.filter((text: string) => text));
     for (let i = 0; i < 5; i++) {
       await angle.press("ArrowUp");
+      await page.clock.runFor(100);
     }
     await expect(angle).toHaveValue("5");
-    await expect.poll(() => status(page)).toMatch(/^Turned to 5°/);
-    const said = await page.evaluate(() =>
-      (window as any).said.filter((text: string) => text)
-    );
-    expect(said).toHaveLength(1);
+    expect(await said()).toEqual([]);
+    await page.clock.runFor(500);
+    await expect.poll(said).toEqual([expect.stringMatching(/^Turned to 5°/)]);
   });
 
   test("a size past the world's limits is capped", async ({ page }) => {

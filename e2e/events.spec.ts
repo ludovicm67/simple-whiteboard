@@ -1,5 +1,4 @@
-import { test } from "@playwright/test";
-import { openApp, drawShape, setTool, expect } from "./helpers";
+import { test, openApp, drawShape, setTool, expect } from "./helpers";
 import type { Page } from "@playwright/test";
 
 /**
@@ -40,7 +39,9 @@ test("dispatches ready and one tool-registered per tool on load", async ({ page 
   await openApp(page);
 
   const evs = await events(page);
-  expect(evs.filter((e) => e.type === "ready").length).toBeGreaterThanOrEqual(1);
+  const ready = evs.filter((e) => e.type === "ready");
+  expect(ready.length).toBeGreaterThanOrEqual(1);
+  expect(ready[0].detail).toEqual({ status: "ready" });
   expect(evs.filter((e) => e.type === "tool-registered").length).toBe(12);
 });
 
@@ -97,4 +98,29 @@ test("history-changed reports canUndo/canRedo across undo & redo", async ({ page
   // At some point undo was available, and at some point redo was available.
   expect(historyEvents.some((e) => e.detail?.canUndo === true)).toBe(true);
   expect(historyEvents.some((e) => e.detail?.canRedo === true)).toBe(true);
+});
+
+test("dispatches items-updated (reorder) with the moved item and the full order", async ({
+  page,
+}) => {
+  await recordEvents(page);
+  await openApp(page);
+  await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    app.importItems(
+      ["a", "b", "c"].map((id, i) => ({
+        id,
+        type: "rect",
+        data: { x1: i * 60, y1: 0, x2: i * 60 + 50, y2: 50, options: {} },
+      }))
+    );
+    app.bringItemToFront("a");
+  });
+
+  const reorders = (await events(page))
+    .filter((e) => e.type === "items-updated" && e.detail?.type === "reorder")
+    .map((e) => e.detail);
+  expect(reorders).toEqual([
+    { type: "reorder", itemId: "a", toIndex: 2, order: ["b", "c", "a"] },
+  ]);
 });

@@ -1,5 +1,4 @@
-import { test } from "@playwright/test";
-import { trackErrors, expect } from "./helpers";
+import { test, trackErrors, expect } from "./helpers";
 
 test.describe("landing page (index.html)", () => {
   test("loads without errors and shows the hero", async ({ page }) => {

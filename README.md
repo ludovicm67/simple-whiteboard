@@ -292,6 +292,9 @@ The whiteboard is designed to stay light on the CPU:
 
 ## Development
 
+Development needs Node.js 22.18 or later, which runs the TypeScript unit tests
+as they are.
+
 ```sh
 npm install        # install the dependencies
 npm run dev        # start the dev server
@@ -309,7 +312,8 @@ component in a browser — drawing, editing, undo/redo, export, the menu, i18n,
 cross-tab sync and the site pages (`npm run test:e2e`, which starts the dev
 server automatically). They run in Chromium, Firefox and WebKit; the first run
 needs the browsers (`npx playwright install chromium firefox webkit`), and
-`npm run test:e2e -- --project=chromium` runs a single one.
+`npm run test:e2e -- --project=chromium` runs a single one. The tests of the
+built package (`e2e/dist.spec.ts`) are skipped until `npm run build` has run.
 
 The dev server serves four pages:
 
