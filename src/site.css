@@ -790,6 +790,9 @@ a:hover {
   align-items: flex-start;
   gap: 11px;
   color: var(--ink-soft);
+  /* A file name may break, rather than widen a narrow page. */
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .usage-list svg {
   flex: none;
