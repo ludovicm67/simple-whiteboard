@@ -9,5 +9,3 @@ Small polish before 0.8.0:
   of the undo history: undo no longer brings back an invisible empty text.
   New `discardItem(id)` method for the same purpose.
 - A mouse wheel over a toolbar that does not fit scrolls it sideways.
-- The chosen colour swatch carries a check mark, in black or white
-  depending on the colour, so it no longer looks like the focus ring.

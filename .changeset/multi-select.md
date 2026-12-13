@@ -22,7 +22,8 @@ New methods: `setSelectedItemIds()`, `getSelectedItemIds()`,
 `getSelectedItems()`, `isItemSelected()`, `removeItemsByIds()`,
 `arrangeItems()` and `batch()`, to run several changes as one undo step. Items
 can implement `canResizeToBox()` to be resized as part of a group. Tools get a
-`handleMouseDown(e)` hook, called with the event before `handleDrawingStart`.
+`handleMouseDown(e)` hook, called with the event of a press of the main button
+before `handleDrawingStart`.
 
 `getSelectedItemId()` and `getSelectedItem()` now return `null` while several
 items are selected.

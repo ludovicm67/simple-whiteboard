@@ -11,7 +11,7 @@ Fix pictures:
 - A picture that cannot be loaded is shown as a placeholder (so it can still be
   selected and deleted) and is requested once, instead of on every frame.
 - **Breaking:** pictures only load `data:` URLs of PNG, JPEG, GIF and WebP
-  images and `blob:` URLs, which is what the picture tool itself stores (see
+  images (which is what the picture tool itself stores) and `blob:` URLs (see
   also the robustness entry for the size checks). Anything else is shown as a
   placeholder instead: a remote `https:` picture (which 0.7.1 loaded), a
   relative URL,

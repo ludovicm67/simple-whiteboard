@@ -10,8 +10,9 @@ Refresh the look of the whiteboard's panels:
   filled with the accent colour. On a narrow board it starts after the menu
   button and fades at its edge to show it scrolls; narrow layouts now follow
   the board's own width rather than the window's.
-- In the options panel: section labels, round colour swatches with a ring
-  around the selected one, a slim slider, the Arrange buttons as one segmented
+- In the options panel: section labels, round colour swatches (the selected
+  one ringed, with a check mark in black or white depending on the colour, so
+  it does not look like the focus ring), a slim slider, the Arrange buttons as one segmented
   control, and a quieter Delete button with a trash icon, the same in every
   tool.
 - Undo/redo and zoom sit in a floating footer like the other panels, instead

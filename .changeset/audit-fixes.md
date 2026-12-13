@@ -21,7 +21,8 @@ Fixes from the pre-release reviews:
   menu's Delete, except while their editor is open.
 - The text and sticky-note editors take the focus once, when editing starts,
   instead of pulling it back at every redraw. Escape ends editing and gives
-  the focus back to the board, with the item still selected.
+  the focus back to the board, with the item still selected (unless it is a
+  text left empty, which is removed).
 - A picture that finishes loading during a drag waits for the drag to end,
   instead of joining its undo step and switching tools.
 - A cancelled touch (a system gesture, palm rejection) ends the gesture.

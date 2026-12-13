@@ -8,9 +8,9 @@ Stop bundling the dependencies into the package's main file:
   and uuid instead of carrying its own copy of each. Your bundler installs and
   dedupes them like any other dependency: an app that already uses Lit loads it
   only once (and gets Lit's development build while developing). The main file
-  is about 70 kB gzipped, before your bundler adds the dependencies you don't
-  already have (0.7.1's, with all of them inside, was 72 kB, for fewer
-  features).
+  is about 72 kB gzipped, the same as 0.7.1's, which had all of them inside:
+  this release's new features take the room they leave. Your bundler adds the
+  dependencies you don't already have.
 - A new `dist/standalone.js` (about 100 kB gzipped) keeps everything in one
   minified file, for pages
   without a bundler that load the component from a CDN with

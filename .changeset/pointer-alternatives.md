@@ -2,12 +2,20 @@
 "@ludovicm67/simple-whiteboard": minor
 ---
 
-Everything that takes a drag can now be done without one, and what the
-keyboard reaches stays in view:
+Most of what takes a drag can now be done without one, and what the keyboard
+reaches stays in view. (Freehand drawing and erasing still trace a path, and
+turning several items together to an angle other than a quarter turn still
+takes the rotation handle.)
 
 - The options panel shows the width and height of the selection, to type or
-  step through: resizing without dragging a handle. `getSelectionSize()` and
-  `resizeSelectionTo(width, height)` do the same from code.
+  step through: resizing without dragging a handle. What is being typed is
+  kept while the board redraws (a hover, a peer's change) and only applies to
+  the selection it was typed for; a value below 1 is announced as refused,
+  and a horizontal line has no height to set (nor a vertical one a width).
+  The selection keeps its top-left corner in place, also when it keeps its
+  proportions (a circle, a text), as with Alt and the arrow keys.
+  `getSelectionSize()` and `resizeSelectionTo(width, height)` do the same from
+  code.
 - A click with the rectangle, circle, line or arrow tool adds the shape at
   the size it gets from the keyboard, rather than an empty one.
 - A click with the move tool brings that point to the middle of the view, and
@@ -28,4 +36,3 @@ keyboard reaches stays in view:
   `I18nContext.itemLabel(type)`; a custom tool without one keeps its tool's
   name. Where a language makes words agree with the item, the messages are
   worded so they always do ("Élément ajouté : Flèche").
-- Turning the selection from the context menu is announced.
