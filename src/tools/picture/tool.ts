@@ -162,7 +162,7 @@ export class PictureTool extends WhiteboardTool<PictureItem> {
     whiteboard.setSelectedItemId(newItem.getId());
     const i18n = whiteboard.getI18nContext();
     whiteboard.announce(
-      i18n.t("whiteboard-added", { name: i18n.toolLabel(PICTURE_TOOL_NAME) })
+      i18n.t("whiteboard-added", { name: i18n.itemLabel(PICTURE_TOOL_NAME) })
     );
   }
 

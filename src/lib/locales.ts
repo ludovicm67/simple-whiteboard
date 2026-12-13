@@ -81,6 +81,20 @@ export class I18nContext {
     return label;
   }
 
+  /**
+   * The name of an item's kind, as announced: its `item-<type>` translation
+   * ("Drawing" for a pen stroke, where the tool is "Draw"), or the name of
+   * its tool (see `toolLabel()`) for a custom tool without one.
+   *
+   * @param type The item's type.
+   * @returns The name to announce.
+   */
+  public itemLabel(type: string): string {
+    const key = `item-${type}`;
+    const label = this.t(key);
+    return label && label !== key ? label : this.toolLabel(type);
+  }
+
   public async setLocale(lng: string): Promise<TFunction> {
     return this.instance.changeLanguage(lng);
   }

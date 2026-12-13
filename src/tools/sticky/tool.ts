@@ -90,6 +90,8 @@ export class StickyTool extends WhiteboardTool<StickyItem> {
 
     this.lastSelectedItemId = item.getId();
     item.setEditing(true);
+    // Shown clear of the options panel, which may cover it on a narrow board.
+    void whiteboard.scrollItemsIntoView([item.getId()]);
   }
 
   public override canEditItem(_item: StickyItem): boolean {
@@ -108,6 +110,8 @@ export class StickyTool extends WhiteboardTool<StickyItem> {
     whiteboard.setSelectedItemId(item.getId());
     this.lastSelectedItemId = item.getId();
     item.setEditing(true);
+    // Shown clear of the options panel, which may cover it on a narrow board.
+    void whiteboard.scrollItemsIntoView([item.getId()]);
     whiteboard.requestUpdate();
   }
 

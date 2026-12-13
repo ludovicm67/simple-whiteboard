@@ -1,5 +1,6 @@
 import { html, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import { live } from "lit/directives/live.js";
 import { getIconSvg } from "../lib/icons";
 import { WhiteboardItem, WhiteboardItemType } from "../lib/item";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
@@ -43,6 +44,7 @@ export function renderToolsOptions(
         ${unsafeHTML(getIconSvg("Trash2"))}
         <span>${i18n.t("tool-options-delete")}</span>
       </button>
+      ${renderSizeControls(board)}
       ${renderGroupLayerControls(board, selectedItems)}
     </div>`;
   }
@@ -64,7 +66,63 @@ export function renderToolsOptions(
   if (!options && !layerControls) {
     return null;
   }
-  return html`<div class="tools-options">${options}${layerControls}</div>`;
+  const sizeControls = selectedItem ? renderSizeControls(board) : null;
+  return html`<div class="tools-options">
+    ${options}${sizeControls}${layerControls}
+  </div>`;
+}
+
+/**
+ * The width and height of the selection, to type or step through: resizing
+ * without dragging a handle.
+ */
+function renderSizeControls(board: SimpleWhiteboard): TemplateResult | null {
+  const size = board.getSelectionSize();
+  if (!size) {
+    return null;
+  }
+  const i18n = board.getI18nContext();
+  const field = (side: "width" | "height") => {
+    const value = Math.round(size[side]);
+    return html`<label class="size-field">
+      <span>${i18n.t(`tool-options-${side}`)}</span>
+      <input
+        type="number"
+        inputmode="numeric"
+        min="1"
+        step="1"
+        .value=${live(String(value))}
+        @change=${(e: Event) => {
+          const input = e.currentTarget as HTMLInputElement;
+          const typed = input.valueAsNumber;
+          if (!Number.isFinite(typed) || typed < 1 || typed === value) {
+            // Back to the actual size.
+            input.value = String(value);
+            return;
+          }
+          if (
+            board.resizeSelectionTo(
+              side === "width" ? typed : null,
+              side === "height" ? typed : null
+            )
+          ) {
+            const now = board.getSelectionSize();
+            if (now) {
+              board.announce(
+                i18n.t("whiteboard-resized", {
+                  width: Math.round(now.width),
+                  height: Math.round(now.height),
+                })
+              );
+            }
+          }
+          board.requestUpdate();
+        }}
+      />
+    </label>`;
+  };
+  return html`<p>${i18n.t("tool-options-dimensions")}</p>
+    <div class="size-fields">${field("width")} ${field("height")}</div>`;
 }
 
 /**

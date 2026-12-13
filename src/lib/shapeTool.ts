@@ -30,6 +30,9 @@ export interface ShapeToolConfig {
   fill: boolean;
 }
 
+/** How far (in pixels) the pointer may move for a press to count as a click. */
+const CLICK_TOLERANCE = 4;
+
 /**
  * Base class for the tools that draw a Rough.js shape by dragging (rectangle,
  * circle, line, arrow): press to start a shape, drag to size it, release to
@@ -41,6 +44,9 @@ export abstract class ShapeTool<
 > extends WhiteboardTool<ItemType> {
   private currentItemId: string | null = null;
   private currentOptions: RoughCanvasOptions;
+  // Where the press started, in the view, until the pointer moves away from
+  // it: a click (no drag) gives the shape its default size.
+  private pressedAt: Point | null = null;
 
   constructor(
     simpleWhiteboardInstance: SimpleWhiteboard,
@@ -105,12 +111,19 @@ export abstract class ShapeTool<
       this.startShape(this.toWorld(x, y), { ...this.getCurrentOptions() })
     );
     this.currentItemId = item.getId();
+    this.pressedAt = { x, y };
     this.getSimpleWhiteboardInstance().addItem(item);
   }
 
   public override handleDrawingMove(x: number, y: number): void {
     if (!this.currentItemId) {
       return;
+    }
+    if (
+      this.pressedAt &&
+      Math.hypot(x - this.pressedAt.x, y - this.pressedAt.y) > CLICK_TOLERANCE
+    ) {
+      this.pressedAt = null;
     }
     const whiteboard = this.getSimpleWhiteboardInstance();
     const item = whiteboard.getItemById(this.currentItemId);
@@ -126,6 +139,18 @@ export abstract class ShapeTool<
   public override handleDrawingEnd(): void {
     if (!this.currentItemId) {
       return;
+    }
+    // A click, rather than a drag: the shape gets the size it gets from the
+    // keyboard, from the point clicked. Drawing then needs no dragging.
+    const pressedAt = this.pressedAt;
+    this.pressedAt = null;
+    const gesture = pressedAt ? this.keyboardGesture(pressedAt) : null;
+    if (pressedAt && gesture) {
+      const [from, to] = gesture;
+      this.handleDrawingMove(
+        pressedAt.x + to.x - from.x,
+        pressedAt.y + to.y - from.y
+      );
     }
     const whiteboard = this.getSimpleWhiteboardInstance();
     whiteboard.setCurrentTool(whiteboard.getDefaultToolName());

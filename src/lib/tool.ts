@@ -145,7 +145,7 @@ export abstract class WhiteboardTool<
         whiteboard.removeItemById(item.getId(), true);
         whiteboard.announce(
           i18n.t("whiteboard-removed", {
-            name: i18n.toolLabel(item.getType()),
+            name: i18n.itemLabel(item.getType()),
           })
         );
         // The button goes with the item: the focus stays on the board.

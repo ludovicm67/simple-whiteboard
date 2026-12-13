@@ -486,6 +486,10 @@ export class SimpleWhiteboardMenu extends LitElement {
       });
     }
     this.isMenuOpen = false;
+    this.setSubmenu(null);
+    // The area is picked on the board: from the keyboard, Enter there
+    // exports the selection or the view.
+    this.instance?.getCanvasElement()?.focus({ preventScroll: true });
   }
 
   /**

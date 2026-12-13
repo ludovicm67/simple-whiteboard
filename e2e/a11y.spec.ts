@@ -269,7 +269,8 @@ test.describe("accessibility", () => {
     await pressTab(page);
     await expect(menuButton).toHaveAttribute("aria-expanded", "false");
 
-    // The zoom list opens on the current level; Home picks the first.
+    // The zoom list opens on the current level; Home goes to "Fit to
+    // content", the first entry, and the lowest level comes next.
     const zoomButton = page.locator(
       "simple-whiteboard-zoom-select .zoom-button"
     );
@@ -279,6 +280,10 @@ test.describe("accessibility", () => {
       page.locator("simple-whiteboard-zoom-select .zoom-item.active")
     ).toBeFocused();
     await page.keyboard.press("Home");
+    await expect(
+      page.locator("simple-whiteboard-zoom-select .zoom-fit")
+    ).toBeFocused();
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     expect(
       await page.evaluate(() =>
