@@ -24,7 +24,8 @@ Drawing:
 - A note with the default text colour gets light text on a dark custom paper,
   and a paper colour that cannot be read is drawn with the default paper,
   rather than black.
-- A rectangle or circle smaller than its stroke no longer grows past its box.
+- A rectangle or circle smaller than its stroke no longer grows past its box:
+  it shows as a solid block (or disc) of the stroke's colour that fills it.
 - The box of a pen or eraser stroke holds all of its ink, so the stroke is not
   cut off at the edge of the view or of an exported area, and is picked
   wherever its ink is.

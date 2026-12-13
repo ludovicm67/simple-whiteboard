@@ -5,6 +5,7 @@ import {
   drawRough,
   fillOptions,
   MAX_FILL_LINES,
+  strokeInside,
   themeColor,
 } from "../src/lib/canvas.ts";
 import type { DrawingContext } from "../src/lib/types.ts";
@@ -106,4 +107,16 @@ test("a missing colour is drawn as it is in the dark theme", () => {
   const { context } = recordingContext(() => "#ffffff");
   assert.equal(themeColor(context, undefined as unknown as string), undefined);
   assert.equal(themeColor(context, "#000000"), "#ffffff");
+});
+
+test("a stroke stays inside a box too small for it, and still shows", () => {
+  // Room enough: the stroke as it is.
+  assert.equal(strokeInside(4, 100), 4);
+  // Half of the smallest side: the stroke fills the box, solid.
+  assert.equal(strokeInside(30, 4), 2);
+  assert.equal(strokeInside(30, 40), 20);
+  // A flat box still gets a hairline, no wider than the stroke.
+  assert.equal(strokeInside(30, 0), 1);
+  assert.equal(strokeInside(0.5, 0), 0.5);
+  assert.equal(strokeInside(0, 10), 0);
 });

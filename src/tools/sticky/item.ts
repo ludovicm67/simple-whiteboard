@@ -377,21 +377,6 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
     return true;
   }
 
-  public override relativeResizeOperation(
-    dx: number,
-    dy: number,
-    name: string
-  ): Partial<StickyItemType> | null {
-    switch (name) {
-      case "point-1":
-        return { x1: this.x1 + dx, y1: this.y1 + dy };
-      case "point-2":
-        return { x2: this.x2 + dx, y2: this.y2 + dy };
-      default:
-        return null;
-    }
-  }
-
   public override resizesAsBox(): boolean {
     return true;
   }

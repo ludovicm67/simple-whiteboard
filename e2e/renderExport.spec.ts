@@ -308,16 +308,37 @@ test.describe("on a right-to-left page", () => {
 });
 
 test.describe("shapes and strokes", () => {
-  test("a shape smaller than its stroke stays around its box", async ({
+  test("a shape smaller than its stroke shows as a block inside its box", async ({
     page,
   }) => {
+    await page.evaluate(
+      () => ((document.getElementById("app") as any).dottedBackground = false)
+    );
     await importItems(page, [
       { id: "r", type: "rect", data: { x1: 0, y1: 0, x2: 4, y2: 4, options: { strokeWidth: 30, roughness: 0 } } },
+      { id: "c", type: "circle", data: { x: 100, y: 2, diameter: 6, options: { strokeWidth: 30, roughness: 0 } } },
     ]);
-    // The stroke, centred on the box, reaches 15 units around its middle at
-    // most; turned inside out, it reached 26 units past its sides.
-    expect(await alphaAtWorld(page, -22, 2)).toBe(0);
-    expect(await alphaAtWorld(page, 26, 2)).toBe(0);
+    await page.evaluate(() => (document.getElementById("app") as any).setZoom(4));
+    // Ink fills the box…
+    expect(await alphaAtWorld(page, 2, 2)).toBeGreaterThan(200);
+    expect(await alphaAtWorld(page, 0.5, 0.5)).toBeGreaterThan(0);
+    expect(await alphaAtWorld(page, 100, 2)).toBeGreaterThan(200);
+    // …and none is outside it.
+    expect(await inkInWorld(page, -20, -20, 24, -1)).toBe(0);
+    expect(await inkInWorld(page, -20, 5, 24, 24)).toBe(0);
+    expect(await inkInWorld(page, -20, -1, -1, 5)).toBe(0);
+    expect(await inkInWorld(page, 5, -1, 24, 5)).toBe(0);
+    expect(await inkInWorld(page, 80, -20, 120, -2)).toBe(0);
+    expect(await inkInWorld(page, 80, 6, 120, 24)).toBe(0);
+
+    // Picked where it shows.
+    await setTool(page, "pointer");
+    const p = await worldToClient(page, 2, 2);
+    await page.mouse.click(p.x, p.y);
+    expect(await selectedId(page)).toBe("r");
+    const q = await worldToClient(page, 100, 2);
+    await page.mouse.click(q.x, q.y);
+    expect(await selectedId(page)).toBe("c");
   });
 
   test("a stroke's box holds all of its ink", async ({ page }) => {

@@ -10,7 +10,12 @@ import {
   RoughCanvasOptions,
 } from "../../lib/types";
 import type { Drawable } from "roughjs/bin/core";
-import { drawInWorld, drawRough, fillOptions } from "../../lib/canvas";
+import {
+  drawInWorld,
+  drawRough,
+  fillOptions,
+  strokeInside,
+} from "../../lib/canvas";
 import { distance } from "../../lib/geometry";
 import {
   optional,
@@ -145,14 +150,18 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
    */
   public override draw(context: DrawingContext): void {
     if (!this.drawable) {
-      // Keep the stroke inside the bounding box.
-      const strokeWidth = this.options.strokeWidth || 0;
+      // Keep the stroke inside the bounding box, centred on a circle inset
+      // by half of it (see `strokeInside`).
+      const strokeWidth = strokeInside(
+        this.options.strokeWidth ?? 1,
+        this.diameter
+      );
       const diameter = Math.max(0, this.diameter - strokeWidth);
       this.drawable = context.roughCanvas.generator.circle(
         this.x,
         this.y,
         diameter,
-        fillOptions(this.options, diameter, diameter)
+        { ...fillOptions(this.options, diameter, diameter), strokeWidth }
       );
     }
     const drawable = this.drawable;
@@ -240,38 +249,6 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
    */
   public isResizable(): boolean {
     return true;
-  }
-
-  /**
-   * Return the relative resize operation of the item.
-   * The operation is the partial update that needs to be done to resize the item.
-   *
-   * @param dx The amount to move in the x direction.
-   * @param _dy The amount to move in the y direction.
-   * @param name The resize handle name.
-   *
-   * @returns the partial update to perform if the item can be moved, `null` otherwise.
-   */
-  public override relativeResizeOperation(
-    dx: number,
-    _dy: number,
-    name: string
-  ): Partial<CircleItemType> | null {
-    switch (name) {
-      case "diameter":
-        const diameter = this.diameter + dx * 2;
-        if (diameter < 0) {
-          return {
-            diameter: Math.abs(diameter),
-            x: this.x + dx,
-          };
-        }
-        return {
-          diameter: diameter,
-        };
-      default:
-        return null;
-    }
   }
 
   public override resizesAsBox(): boolean {
