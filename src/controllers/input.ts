@@ -17,8 +17,9 @@ const TAP_SLOP = 10;
 /**
  * Handles pointer input for the whiteboard: mouse drawing, middle-click panning,
  * one-finger drawing, two-finger pan + pinch-to-zoom, and wheel pan/zoom. On
- * touch, a long press opens the context menu and a double tap edits an item:
- * they are a right-click and a double-click on the canvas.
+ * touch, with the selection and move tools, a long press opens the context
+ * menu; a double tap edits an item. They are a right-click and a
+ * double-click on the canvas.
  *
  * It is a Lit {@link ReactiveController} so it can clean up an in-progress pan
  * (which listens on the window) when the host is detached. The component keeps
@@ -216,10 +217,8 @@ export class PointerInputController implements ReactiveController {
     if (touches.length >= 2) {
       this.cancelPress();
       this.rememberPinch(touches);
-      if (this.touchDrawing) {
-        this.touchDrawing = false;
-        this.host.handleDrawingCancel();
-      }
+      this.touchDrawing = false;
+      this.host.handleDrawingCancel();
       this.pinching = true;
       return;
     }
@@ -231,7 +230,12 @@ export class PointerInputController implements ReactiveController {
     const point = this.touchPoint(touch);
     this.touchDrawing = true;
     this.press = { x: touch.clientX, y: touch.clientY };
-    this.pressTimer = setTimeout(() => this.longPress(), LONG_PRESS_DELAY);
+    // A long press only opens the menu with the tools that draw nothing on a
+    // press (selecting, moving the view): with the others, a finger resting
+    // before a stroke goes on drawing. No tool says so itself: by name.
+    if (/^(pointer|move)$/.test(this.host.getCurrentTool())) {
+      this.pressTimer = setTimeout(() => this.longPress(), LONG_PRESS_DELAY);
+    }
     this.host.handleDrawingStart(point.x, point.y);
   }
 
@@ -259,16 +263,14 @@ export class PointerInputController implements ReactiveController {
 
       // Zoom anchored on the pinch center so the content scales around
       // fingers. Fingers that were (or are) on the same point give no
-      // spread to compare (a zoom of 0, infinite or not a number, which
-      // `setZoomAtPoint()` ignores): only the pan applies.
+      // spread to compare: a zoom infinite or not a number (0 made one),
+      // which `setZoomAtPoint()` ignores, and only the pan applies.
       const spread = distance(touchA, touchB);
       const zoom = (coords.getZoom() * spread) / this.lastDistance;
       this.lastOrigin = origin;
       this.lastDistance = spread;
       this.host.draw();
-      if (zoom > 0) {
-        this.host.setZoomAtPoint(zoom, origin.x, origin.y);
-      }
+      this.host.setZoomAtPoint(zoom || NaN, origin.x, origin.y);
       return;
     }
 

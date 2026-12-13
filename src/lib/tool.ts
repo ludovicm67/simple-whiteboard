@@ -405,7 +405,8 @@ export abstract class WhiteboardTool<
   /**
    * Called instead of `handleDrawingEnd()` when the gesture turns out not to
    * be a drawing: a second finger touching the board makes it a pinch to
-   * pan and zoom, a long press opens the context menu, or Escape takes it
+   * pan and zoom, a long press opens the context menu (with the selection
+   * and move tools, which draw nothing on a press), or Escape takes it
    * back. Called on the tool the gesture started with, which is
    * chosen again afterwards. By default it ends the drawing like a release
    * would; a tool can reset what it keeps of the drawing instead. Whatever

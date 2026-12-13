@@ -369,7 +369,26 @@ test.describe("touch", () => {
       await openApp(page);
     });
 
-    test("opens the context menu under the finger, drawing nothing", async ({
+    for (const tool of ["pointer", "move"]) {
+      test(`with the ${tool} tool, opens the context menu under the finger`, async ({
+        page,
+      }) => {
+        await setTool(page, tool);
+        await touch(page, [
+          { type: "touchstart", down: [[0, 300, 300]], changed: [0] },
+        ]);
+        await page.clock.fastForward(600);
+        await expect(menu(page)).toBeVisible();
+        const box = await menu(page).boundingBox();
+        const at = await canvasToClient(page, 300, 300);
+        expect(Math.abs(box!.x - at.x)).toBeLessThan(5);
+        await touch(page, [{ type: "touchend", down: [], changed: [0] }]);
+        await expect(menu(page)).toBeVisible();
+        expect(await isInteracting(page)).toBe(false);
+      });
+    }
+
+    test("with the pen, a finger held still leaves a dot, and no menu", async ({
       page,
     }) => {
       await setTool(page, "pen");
@@ -377,14 +396,9 @@ test.describe("touch", () => {
         { type: "touchstart", down: [[0, 300, 300]], changed: [0] },
       ]);
       await page.clock.fastForward(600);
-      await expect(menu(page)).toBeVisible();
-      const box = await menu(page).boundingBox();
-      const at = await canvasToClient(page, 300, 300);
-      expect(Math.abs(box!.x - at.x)).toBeLessThan(5);
       await touch(page, [{ type: "touchend", down: [], changed: [0] }]);
-      await expect(menu(page)).toBeVisible();
-      expect(await itemCount(page)).toBe(0);
-      expect(await isInteracting(page)).toBe(false);
+      await expect(menu(page)).toHaveCount(0);
+      expect(await itemTypes(page)).toEqual(["pen"]);
     });
 
     for (const [name, steps] of [
@@ -418,7 +432,7 @@ test.describe("touch", () => {
       ],
     ] as const) {
       test(`not with ${name}`, async ({ page }) => {
-        await setTool(page, "pen");
+        await setTool(page, "pointer");
         await touch(page, steps as any);
         await page.clock.fastForward(600);
         await expect(menu(page)).toHaveCount(0);

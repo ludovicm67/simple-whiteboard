@@ -190,7 +190,8 @@ whiteboard.getItemById("a").getRotation(); // 90
 
 Right-click an item (or the selection) for a menu to edit its text, cut, copy,
 paste, duplicate, turn, arrange or delete it; right-click the empty board to
-paste or select everything. On a touch screen, a long press opens it. From the
+paste or select everything. On a touch screen, a long press opens it with
+the selection or move tool. From the
 keyboard, the context menu key or `Shift`+`F10` opens it. Double-clicking (or
 double-tapping) a text or a sticky note edits it.
 

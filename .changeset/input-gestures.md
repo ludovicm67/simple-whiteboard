@@ -15,8 +15,9 @@ Pointer, touch and keyboard input fixes.
   fingers draw where they are when the page scales the board with a CSS
   transform. A tap gives the board the focus, and a finger can drag an item
   it was not on before.
-- Touch: a long press opens the context menu, and a double tap on a text or a
-  sticky note edits it.
+- Touch: with the selection or move tool, a long press opens the context menu
+  (the drawing tools keep drawing under a finger held still), and a double tap
+  on a text or a sticky note edits it.
 - Shortcuts work while a slider or a colour field of the options panel has
   the focus (the arrow keys stay the slider's), on layouts without Latin
   letters (`Ctrl`+`Z` with a Cyrillic layout), and for `[` and `]` typed with

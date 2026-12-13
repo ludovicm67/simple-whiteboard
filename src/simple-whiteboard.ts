@@ -520,8 +520,6 @@ export class SimpleWhiteboard extends LitElement {
     if (!tool) {
       return;
     }
-    // A gesture whose end never came ends first.
-    this.handleDrawingEnd();
     // Flush any pending change (e.g. text being typed) as its own history step
     // before starting a new interaction.
     this.commitHistory();
@@ -678,7 +676,7 @@ export class SimpleWhiteboard extends LitElement {
     return (
       this.exporter.isSelectingArea &&
       !this.input.pinching &&
-      e.targetTouches.length < 2
+      !e.targetTouches[1]
     );
   }
 
@@ -694,9 +692,9 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
-   * A right-click (or a long press) on the canvas opens the context menu
-   * instead of the browser's own. Not during a drag: a right-click then does
-   * nothing. Nor when the menu is open: a press elsewhere would have closed
+   * A right-click (or, with the selection or move tool, a long press) on the
+   * canvas opens the context menu instead of the browser's own. Not during a
+   * drag: a right-click then does nothing. Nor when the menu is open: a press elsewhere would have closed
    * it first, so the menu key opened it, and its own event (on Windows)
    * leaves it, and the selection, as they are.
    *
