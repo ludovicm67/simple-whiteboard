@@ -27,9 +27,11 @@ export const RESIZE_HANDLE_SIZE = 8;
 
 /**
  * How far from a side of the selection box (in canvas pixels) the pointer
- * grabs that side to resize the item along one axis.
+ * grabs that side to resize the item along one axis: a band 24 pixels
+ * thick, as large as the corner targets (on a small box, it narrows to leave
+ * the middle free to move the item).
  */
-export const EDGE_HIT_TOLERANCE = 5;
+export const EDGE_HIT_TOLERANCE = 12;
 
 /** The smallest size (in canvas pixels) a resized item can get. */
 export const MIN_RESIZE_SIZE = 4;

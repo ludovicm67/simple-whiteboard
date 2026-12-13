@@ -10,6 +10,8 @@ export class ToolbarTooltip {
   private getRoot: () => ShadowRoot | null;
   private element: HTMLElement | null = null;
   private currentTarget: HTMLElement | null = null;
+  // A pending `hideSoon()`, if any.
+  private hideTimer: ReturnType<typeof setTimeout> | null = null;
 
   /**
    * @param getRoot A getter returning the shadow root that contains the
@@ -26,8 +28,27 @@ export class ToolbarTooltip {
     if (!this.element) {
       this.element =
         this.getRoot()?.querySelector<HTMLElement>("#tools-tooltip") ?? null;
+      // The pointer can move onto the tooltip without it going away.
+      this.element?.addEventListener("mouseenter", () => this.cancelHide());
+      this.element?.addEventListener("mouseleave", () => this.hideSoon());
     }
     return this.element;
+  }
+
+  private cancelHide(): void {
+    if (this.hideTimer !== null) {
+      clearTimeout(this.hideTimer);
+      this.hideTimer = null;
+    }
+  }
+
+  /**
+   * Hide the tooltip once the pointer has left its button, unless it moves
+   * onto the tooltip in the meantime (to read it, or to zoom on it).
+   */
+  public hideSoon(delay = 300): void {
+    this.cancelHide();
+    this.hideTimer = setTimeout(() => this.hide(), delay);
   }
 
   /**
@@ -51,10 +72,11 @@ export class ToolbarTooltip {
   /**
    * Show the tooltip for the button related to the given event target.
    *
-   * @param eventTarget The target of the `mouseover` event.
+   * @param eventTarget The target of the `mouseover` (or `focus`) event.
    * @param text The text to display in the tooltip.
    */
   public show(eventTarget: EventTarget | null, text: string): void {
+    this.cancelHide();
     const tooltip = this.getElement();
     if (!tooltip) {
       return;
@@ -91,6 +113,7 @@ export class ToolbarTooltip {
    * Hide the tooltip.
    */
   public hide(): void {
+    this.cancelHide();
     this.currentTarget = null;
     if (this.element) {
       this.element.textContent = "";

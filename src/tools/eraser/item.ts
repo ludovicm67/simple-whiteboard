@@ -9,16 +9,14 @@ import { drawInWorld, themeColor } from "../../lib/canvas";
 import { getSvgPathFromStroke } from "../../lib/svg";
 import { pointsBounds, type Rect } from "../../lib/geometry";
 import {
-  arrayOf,
-  MAX_POINTS,
   number,
   object,
   optional,
-  point,
   string,
   type Validator,
   pick,
   pointsOf,
+  strokePath,
 } from "../../lib/validate";
 
 export const ERASER_ITEM_TYPE = "eraser";
@@ -28,7 +26,7 @@ export const ERASER_ITEM_TYPE = "eraser";
  * board (an import, a peer's change) before it is built.
  */
 export const ERASER_DATA: Validator = object({
-  path: arrayOf(point, MAX_POINTS, 1),
+  path: strokePath,
   options: object({
     color: optional(string()),
     size: optional(number(0, 500)),

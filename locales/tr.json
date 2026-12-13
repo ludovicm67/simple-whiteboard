@@ -57,6 +57,7 @@
   "tool-options-delete": "Kaldır",
   "tool-options-fill": "Dolgu",
   "tool-options-height": "Yükseklik",
+  "tool-options-size-invalid": "En az 1 olan bir boyut girin",
   "tool-options-select-picture": "Fotoğraf seç",
   "tool-options-selected-count": "{{count}} öğe seçildi",
   "tool-options-size": "Boyut",

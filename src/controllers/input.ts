@@ -21,7 +21,12 @@ export class PointerInputController implements ReactiveController {
   private panLast: Point = { x: 0, y: 0 };
   private cursorBeforePan = "default";
 
-  // Two-finger pinch/zoom state.
+  // Whether a one-finger touch is being drawn with.
+  private touchDrawing = false;
+
+  // Two-finger pinch/zoom state: whether fingers are pinching (until the
+  // last one is lifted), and where they were.
+  private pinching = false;
   private lastDistance = 0;
   private lastOrigin: Point = { x: 0, y: 0 };
 
@@ -37,6 +42,9 @@ export class PointerInputController implements ReactiveController {
   hostDisconnected(): void {
     // Make sure no pan gesture keeps window listeners alive after detaching.
     this.endPan();
+    // The board ends a drawing cut short itself; touches start afresh.
+    this.touchDrawing = false;
+    this.pinching = false;
   }
 
   // --- Mouse -----------------------------------------------------------------
@@ -161,16 +169,23 @@ export class PointerInputController implements ReactiveController {
 
     const rect = canvas.getBoundingClientRect();
 
-    // Remember the pinch center and finger spacing for a two-finger gesture.
-    if (e.touches.length === 2) {
-      const touchA = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-      const touchB = { x: e.touches[1].clientX, y: e.touches[1].clientY };
-      const center = midpoint(touchA, touchB);
-      this.lastOrigin = { x: center.x - rect.left, y: center.y - rect.top };
-      this.lastDistance = distance(touchA, touchB);
+    // Two fingers or more: a pinch to pan and zoom, not a drawing. What the
+    // first finger started is taken back, and the extra fingers draw nothing.
+    if (e.touches.length >= 2) {
+      this.rememberPinch(e, rect);
+      if (this.touchDrawing) {
+        this.touchDrawing = false;
+        this.host.handleDrawingCancel();
+      }
+      this.pinching = true;
+      return;
+    }
+    if (this.pinching) {
+      return;
     }
 
     const touch = e.touches[0];
+    this.touchDrawing = true;
     this.host.handleDrawingStart(
       touch.clientX - rect.left,
       touch.clientY - rect.top
@@ -213,6 +228,11 @@ export class PointerInputController implements ReactiveController {
       return;
     }
 
+    // The finger left from a pinch (or a third one) draws nothing.
+    if (this.pinching || !this.touchDrawing) {
+      return;
+    }
+
     const touch = e.touches[0];
     this.host.handleDrawingMove(
       touch.clientX - rect.left,
@@ -220,15 +240,43 @@ export class PointerInputController implements ReactiveController {
     );
   }
 
-  touchEnd(): void {
-    this.host.handleDrawingEnd();
+  touchEnd(e: TouchEvent): void {
+    this.liftTouch(e);
   }
 
-  touchCancel(): void {
+  touchCancel(e: TouchEvent): void {
     // A cancelled touch (a system gesture, palm rejection, …) still ends the
     // gesture: otherwise the board would stay "interacting", and later changes
     // would be merged into its undo step.
-    this.host.handleDrawingEnd();
+    this.liftTouch(e);
+  }
+
+  /** A finger leaves the board: the gesture ends with the last one. */
+  private liftTouch(e: TouchEvent): void {
+    if (e.touches.length === 2) {
+      // Back to two fingers: the pinch goes on from where they are now.
+      const canvas = this.host.getCanvasElement();
+      if (canvas) {
+        this.rememberPinch(e, canvas.getBoundingClientRect());
+      }
+    }
+    if (e.touches.length > 0) {
+      return;
+    }
+    this.pinching = false;
+    if (this.touchDrawing) {
+      this.touchDrawing = false;
+      this.host.handleDrawingEnd();
+    }
+  }
+
+  /** The pinch center and finger spacing, to follow a two-finger gesture. */
+  private rememberPinch(e: TouchEvent, rect: DOMRect): void {
+    const touchA = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    const touchB = { x: e.touches[1].clientX, y: e.touches[1].clientY };
+    const center = midpoint(touchA, touchB);
+    this.lastOrigin = { x: center.x - rect.left, y: center.y - rect.top };
+    this.lastDistance = distance(touchA, touchB);
   }
 
   // --- Wheel -----------------------------------------------------------------

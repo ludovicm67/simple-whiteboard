@@ -561,3 +561,107 @@ test("a cancelled touch ends the gesture", async ({ page, browserName }) => {
   });
   expect(interacting).toEqual([true, false]);
 });
+
+test.describe("a second finger makes it a pinch", () => {
+  test.skip(
+    ({ browserName }) => browserName !== "chromium",
+    "touch events are built in Chromium only"
+  );
+
+  /**
+   * Run touch steps on the canvas: each step lists the fingers down (id and
+   * canvas position) and which of them changed.
+   */
+  const touches = (
+    page: import("@playwright/test").Page,
+    tool: string,
+    steps: [string, [number, number, number][], number[]][],
+    zoom?: number
+  ) =>
+    page.evaluate(
+      ({ tool, steps, zoom }) => {
+        const app = document.getElementById("app") as any;
+        app.setCurrentTool(tool);
+        if (zoom) {
+          app.setZoom(zoom);
+        }
+        const before = app.getCoordsContext().getCoords();
+        const canvas = app.getCanvasElement() as HTMLCanvasElement;
+        const rect = canvas.getBoundingClientRect();
+        const last = new Map<number, Touch>();
+        for (const [type, down, changed] of steps) {
+          const list = down.map(([id, x, y]) => {
+            const t = new Touch({
+              identifier: id,
+              target: canvas,
+              clientX: rect.left + x,
+              clientY: rect.top + y,
+            });
+            last.set(id, t);
+            return t;
+          });
+          canvas.dispatchEvent(
+            new TouchEvent(type, {
+              touches: list,
+              targetTouches: list,
+              changedTouches: changed.map((id) => last.get(id)!),
+              bubbles: true,
+              cancelable: true,
+            })
+          );
+        }
+        return {
+          items: app.exportItems().length,
+          tool: app.getCurrentTool(),
+          interacting: app.isInteracting(),
+          pan: {
+            x: app.getCoordsContext().getCoords().x - before.x,
+            y: app.getCoordsContext().getCoords().y - before.y,
+          },
+          zoom: app.getCoordsContext().getZoom(),
+        };
+      },
+      { tool, steps, zoom }
+    );
+
+  for (const tool of ["rect", "pen"]) {
+    test(`with the ${tool} tool, a pinch draws nothing`, async ({ page }) => {
+      const result = await touches(page, tool, [
+        ["touchstart", [[0, 600, 400]], [0]],
+        ["touchstart", [[0, 600, 400], [1, 700, 400]], [1]],
+        ["touchmove", [[0, 560, 400], [1, 760, 400]], [0, 1]],
+        ["touchend", [[1, 760, 400]], [0]],
+        ["touchmove", [[1, 700, 300]], [1]],
+        ["touchend", [], [1]],
+      ]);
+      expect(result.items).toBe(0);
+      expect(result.tool).toBe(tool);
+      expect(result.interacting).toBe(false);
+      expect(result.zoom).toBeGreaterThan(1);
+      // Nothing to undo either.
+      expect(
+        await page.evaluate(() => (document.getElementById("app") as any).canUndo())
+      ).toBe(false);
+    });
+  }
+
+  test("with the move tool, a two-finger pan does not jump on release", async ({
+    page,
+  }) => {
+    // At the zoom limit, where the pinch leaves the zoom as it was.
+    const result = await touches(
+      page,
+      "move",
+      [
+        ["touchstart", [[0, 600, 400], [1, 700, 400]], [0, 1]],
+        ["touchmove", [[0, 650, 400], [1, 750, 400]], [0, 1]],
+        ["touchmove", [[0, 700, 400], [1, 800, 400]], [0, 1]],
+        ["touchend", [], [0, 1]],
+      ],
+      4
+    );
+    expect(result.zoom).toBe(4);
+    expect(result.pan.x).toBeCloseTo(100, 0);
+    expect(result.pan.y).toBeCloseTo(0, 0);
+  });
+});

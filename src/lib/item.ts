@@ -293,6 +293,17 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
   }
 
   /**
+   * Whether `resizeToBox()` changes the item's size along an axis. True by
+   * default; false for a flat line along the other one (a horizontal line
+   * has no height to stretch), which only moves when its box grows that way.
+   *
+   * @param _axis `"x"` for the width, `"y"` for the height.
+   */
+  public canStretchAlong(_axis: "x" | "y"): boolean {
+    return true;
+  }
+
+  /**
    * Whether resizing the item with its selection box always keeps its
    * proportions (a circle stays round, text keeps its shape). Any item keeps
    * them while Shift is held.

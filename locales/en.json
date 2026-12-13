@@ -57,6 +57,7 @@
   "tool-options-delete": "Delete",
   "tool-options-fill": "Fill",
   "tool-options-height": "Height",
+  "tool-options-size-invalid": "Enter a size of at least 1",
   "tool-options-select-picture": "Select picture",
   "tool-options-selected-count": "{{count}} items selected",
   "tool-options-size": "Size",

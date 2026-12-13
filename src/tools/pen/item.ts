@@ -16,16 +16,14 @@ import {
 } from "../../lib/geometry";
 import {
   angle,
-  arrayOf,
-  MAX_POINTS,
   number,
   object,
   optional,
-  point,
   string,
   type Validator,
   pick,
   pointsOf,
+  strokePath,
 } from "../../lib/validate";
 
 export const PEN_ITEM_TYPE = "pen";
@@ -36,7 +34,7 @@ export const PEN_ITEM_TYPE = "pen";
  */
 export const PEN_DATA: Validator = object({
   rotation: optional(angle),
-  path: arrayOf(point, MAX_POINTS, 1),
+  path: strokePath,
   options: object({
     color: optional(string()),
     size: optional(number(0, 500)),

@@ -468,6 +468,22 @@ export class SimpleWhiteboard extends LitElement {
     this.commitHistory();
   }
 
+  /**
+   * End a gesture that turned out not to be a drawing (a second finger made
+   * it a pinch): the tool takes back what it started.
+   */
+  handleDrawingCancel() {
+    const tool = this.registeredTools.get(this.currentTool);
+    if (!this.interacting || !tool) {
+      this.interacting = false;
+      return;
+    }
+    tool.handleDrawingCancel();
+    this.interacting = false;
+    this.draw();
+    this.commitHistory();
+  }
+
   // --- Pointer input ---------------------------------------------------------
   //
   // The gesture logic (mouse drawing, middle-click pan, touch pan/pinch, wheel)
@@ -505,9 +521,12 @@ export class SimpleWhiteboard extends LitElement {
     this.input.mouseMove(e);
   }
 
-  handleMouseUp() {
+  handleMouseUp(e: MouseEvent) {
     if (this.exporter.isSelectingArea) {
-      this.exporter.pointerUp();
+      // Only the main button picks corners, as it does on the way down.
+      if (e.button === 0) {
+        this.exporter.pointerUp();
+      }
       return;
     }
     this.input.mouseUp();
@@ -529,16 +548,16 @@ export class SimpleWhiteboard extends LitElement {
     this.input.touchMove(e);
   }
 
-  handleTouchEnd() {
+  handleTouchEnd(e: TouchEvent) {
     if (this.exporter.isSelectingArea) {
       this.exporter.pointerUp();
       return;
     }
-    this.input.touchEnd();
+    this.input.touchEnd(e);
   }
 
-  handleTouchCancel() {
-    this.input.touchCancel();
+  handleTouchCancel(e: TouchEvent) {
+    this.input.touchCancel(e);
   }
 
   handleWheel(e: WheelEvent) {
@@ -809,8 +828,10 @@ export class SimpleWhiteboard extends LitElement {
 
   /**
    * Resize the selection, from its top-left corner, as one undo step. An
-   * item that keeps its proportions (a circle, a picture) follows the side
-   * given; several items resize together, like their box.
+   * item that keeps its proportions (a circle, a text) follows the side
+   * given, and so does a group holding one; several items resize together,
+   * like their box. A side that cannot grow (the height of a horizontal
+   * line) is left as it is.
    *
    * @param width The new width, in world units, or `null` to keep it.
    * @param height The new height, in world units, or `null` to keep it.

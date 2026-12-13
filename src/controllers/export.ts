@@ -46,7 +46,7 @@ const MAX_EXPORT_DIMENSION = 4096;
  * selection/hover boxes or tool overlays.
  */
 export class ExportController {
-  // Area-selection gesture state (canvas pixels).
+  // Area-selection gesture state (world coordinates).
   private selecting = false;
   private start: Point | null = null;
   private current: Point | null = null;
@@ -155,13 +155,16 @@ export class ExportController {
    * its opposite corner.
    */
   pointerDown(x: number, y: number): void {
+    // Kept in world coordinates: the view may pan or zoom between two
+    // clicks, to reach the far corner.
+    const at = this.host.getCoordsContext().convertFromCanvas(x, y);
     if (this.anchored && this.start) {
-      this.current = { x, y };
+      this.current = at;
       this.host.draw();
       return;
     }
-    this.start = { x, y };
-    this.current = { x, y };
+    this.start = at;
+    this.current = at;
     this.host.draw();
   }
 
@@ -173,7 +176,7 @@ export class ExportController {
     if (!this.start) {
       return;
     }
-    this.current = { x, y };
+    this.current = this.host.getCoordsContext().convertFromCanvas(x, y);
     this.host.draw();
   }
 
@@ -195,23 +198,16 @@ export class ExportController {
     const x2 = Math.max(start.x, current.x);
     const y2 = Math.max(start.y, current.y);
 
-    if (x2 - x1 < 4 || y2 - y1 < 4) {
+    // Too small on screen to be meant: a click.
+    const zoom = this.host.getCoordsContext().getZoom();
+    if ((x2 - x1) * zoom < 4 || (y2 - y1) * zoom < 4) {
       this.anchored = true;
       this.host.draw();
       return;
     }
     this.exitAreaExport();
-
-    const coords = this.host.getCoordsContext();
-    const topLeft = coords.convertFromCanvas(x1, y1);
-    const bottomRight = coords.convertFromCanvas(x2, y2);
     void this.downloadRegion(
-      {
-        x: topLeft.x,
-        y: topLeft.y,
-        width: bottomRight.x - topLeft.x,
-        height: bottomRight.y - topLeft.y,
-      },
+      { x: x1, y: y1, width: x2 - x1, height: y2 - y1 },
       options
     );
   }
@@ -252,10 +248,13 @@ export class ExportController {
       return;
     }
 
-    const rx = Math.min(this.start.x, this.current.x);
-    const ry = Math.min(this.start.y, this.current.y);
-    const rw = Math.abs(this.current.x - this.start.x);
-    const rh = Math.abs(this.current.y - this.start.y);
+    const coords = this.host.getCoordsContext();
+    const start = coords.convertToCanvas(this.start.x, this.start.y);
+    const current = coords.convertToCanvas(this.current.x, this.current.y);
+    const rx = Math.min(start.x, current.x);
+    const ry = Math.min(start.y, current.y);
+    const rw = Math.abs(current.x - start.x);
+    const rh = Math.abs(current.y - start.y);
 
     // Dim everything around the selection (four bands), leaving it clear.
     context.fillStyle = backdrop;

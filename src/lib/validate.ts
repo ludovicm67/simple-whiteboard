@@ -15,6 +15,14 @@ export const MAX_COORDINATE = 1_000_000;
 /** Most points in a freehand stroke. */
 export const MAX_POINTS = 100_000;
 
+/**
+ * Most times a freehand stroke may cross any one horizontal or vertical line.
+ * Filling a stroke costs about that many edges on each row of pixels, so a
+ * zigzag of a few thousand points could take seconds on every redraw; a real
+ * stroke, even shading back and forth, stays far below.
+ */
+export const MAX_STROKE_CROSSINGS = 1000;
+
 /** Longest text content (text items and sticky notes). */
 export const MAX_TEXT_LENGTH = 100_000;
 
@@ -143,6 +151,67 @@ export const pick = <T extends object>(
 
 /** A point in world coordinates. */
 export const point: Validator = object({ x: coordinate, y: coordinate });
+
+/**
+ * The most times a path crosses one line across an axis (`x = c` or
+ * `y = c`), checking lines every 2 world units: finer zigzags only span a
+ * few rows of pixels, even zoomed in. Linear in the number of points.
+ */
+export const maxCrossings = (
+  path: readonly { x: number; y: number }[],
+  axis: "x" | "y"
+): number => {
+  if (path.length < 2) {
+    return 0;
+  }
+  const step = 2;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const p of path) {
+    min = Math.min(min, p[axis]);
+    max = Math.max(max, p[axis]);
+  }
+  // Line k sits at min + k * step; a segment crosses those strictly past its
+  // lower end, up to its higher one.
+  const lines = Math.floor((max - min) / step);
+  if (lines < 1) {
+    return 0;
+  }
+  const starts = new Int32Array(lines + 2);
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1][axis];
+    const b = path[i][axis];
+    const first = Math.floor((Math.min(a, b) - min) / step) + 1;
+    const last = Math.floor((Math.max(a, b) - min) / step);
+    if (first <= last) {
+      starts[first]++;
+      starts[last + 1]--;
+    }
+  }
+  let crossing = 0;
+  let most = 0;
+  for (let k = 1; k <= lines; k++) {
+    crossing += starts[k];
+    most = Math.max(most, crossing);
+  }
+  return most;
+};
+
+/**
+ * The points of a freehand stroke: at least one, at most `MAX_POINTS`, and
+ * not crossing any line more than `MAX_STROKE_CROSSINGS` times.
+ */
+export const strokePath: Validator = (value, path) => {
+  const problem = arrayOf(point, MAX_POINTS, 1)(value, path);
+  if (problem) {
+    return problem;
+  }
+  const points = value as { x: number; y: number }[];
+  return maxCrossings(points, "x") > MAX_STROKE_CROSSINGS ||
+    maxCrossings(points, "y") > MAX_STROKE_CROSSINGS
+    ? `${path} must not cross a line more than ${MAX_STROKE_CROSSINGS} times`
+    : null;
+};
 
 /**
  * A copy of a list of points with only their coordinates: a point may carry

@@ -1,4 +1,4 @@
-import { html, TemplateResult } from "lit";
+import { html, noChange, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { live } from "lit/directives/live.js";
 import { getIconSvg } from "../lib/icons";
@@ -73,6 +73,16 @@ export function renderToolsOptions(
 }
 
 /**
+ * A size being typed, per board: which field, and the selection it is for.
+ * While it is pending, the field keeps what was typed through re-renders (a
+ * hover, a remote change), and it only applies to that same selection.
+ */
+const typing = new WeakMap<
+  SimpleWhiteboard,
+  { side: "width" | "height"; selection: string }
+>();
+
+/**
  * The width and height of the selection, to type or step through: resizing
  * without dragging a handle.
  */
@@ -82,8 +92,15 @@ function renderSizeControls(board: SimpleWhiteboard): TemplateResult | null {
     return null;
   }
   const i18n = board.getI18nContext();
+  const selectedItems = board.getSelectedItems();
+  const selection = selectedItems.map((item) => item.getId()).join(" ");
   const field = (side: "width" | "height") => {
     const value = Math.round(size[side]);
+    const axis = side === "width" ? "x" : "y";
+    // A horizontal line has no height to set (and a vertical one no width).
+    const fixed = selectedItems.every((item) => !item.canStretchAlong(axis));
+    const pending = typing.get(board);
+    const isTyping = pending?.side === side && pending.selection === selection;
     return html`<label class="size-field">
       <span>${i18n.t(`tool-options-${side}`)}</span>
       <input
@@ -91,31 +108,57 @@ function renderSizeControls(board: SimpleWhiteboard): TemplateResult | null {
         inputmode="numeric"
         min="1"
         step="1"
-        .value=${live(String(value))}
+        ?disabled=${fixed}
+        .value=${isTyping ? noChange : live(String(value))}
+        @input=${() => typing.set(board, { side, selection })}
+        @blur=${() => {
+          // Left without a change (typed back to the same number).
+          if (typing.delete(board)) {
+            board.requestUpdate();
+          }
+        }}
         @change=${(e: Event) => {
           const input = e.currentTarget as HTMLInputElement;
+          const typedFor = typing.get(board);
+          typing.delete(board);
+          const current = board
+            .getSelectedItems()
+            .map((item) => item.getId())
+            .join(" ");
+          const now = board.getSelectionSize();
+          const actual = now ? Math.round(now[side]) : value;
           const typed = input.valueAsNumber;
-          if (!Number.isFinite(typed) || typed < 1 || typed === value) {
-            // Back to the actual size.
-            input.value = String(value);
+          // Typed for a selection that has changed since: dropped.
+          if (typedFor && typedFor.selection !== current) {
+            input.value = String(actual);
+            board.requestUpdate();
+            return;
+          }
+          if (!Number.isFinite(typed) || typed < 1) {
+            input.value = String(actual);
+            board.announce(i18n.t("tool-options-size-invalid"));
             return;
           }
           if (
+            typed !== actual &&
             board.resizeSelectionTo(
               side === "width" ? typed : null,
               side === "height" ? typed : null
             )
           ) {
-            const now = board.getSelectionSize();
-            if (now) {
+            const resized = board.getSelectionSize();
+            if (resized) {
               board.announce(
                 i18n.t("whiteboard-resized", {
-                  width: Math.round(now.width),
-                  height: Math.round(now.height),
+                  width: Math.round(resized.width),
+                  height: Math.round(resized.height),
                 })
               );
             }
           }
+          // Back to the actual size, if it did not change (or was rounded).
+          const after = board.getSelectionSize();
+          input.value = String(after ? Math.round(after[side]) : actual);
           board.requestUpdate();
         }}
       />

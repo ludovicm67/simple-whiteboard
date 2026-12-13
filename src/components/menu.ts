@@ -12,9 +12,7 @@ export class SimpleWhiteboardMenu extends LitElement {
       color: var(--sw-text);
     }
 
-    menu {
-      padding: 0;
-      margin: 0;
+    .menu-root {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -156,6 +154,26 @@ export class SimpleWhiteboardMenu extends LitElement {
       box-sizing: border-box;
       overflow-y: auto;
       scrollbar-width: thin;
+    }
+
+    /*
+     * A narrow board has no room beside the menu: submenus open inside it,
+     * below their row, rather than off the edge of the board.
+     */
+    @container (max-width: 560px) {
+      .submenu {
+        position: static;
+        min-width: 0;
+        margin: 2px 0 4px 18px;
+        padding: 0 0 0 4px;
+        background: none;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        box-shadow: none;
+        border: none;
+        border-left: 1px solid var(--sw-border);
+        border-radius: 0;
+      }
     }
 
     .submenu-item.active {
@@ -503,7 +521,16 @@ export class SimpleWhiteboardMenu extends LitElement {
       return;
     }
     const board = this.instance.getBoundingClientRect();
-    const room = board.bottom - entry.getBoundingClientRect().top - 8;
+    // The list starts level with its row beside it, or below it when it
+    // opens inside the menu (on a narrow board).
+    const row = entry.querySelector(".menu-item") as HTMLElement | null;
+    const list = entry.querySelector(".submenu");
+    const below =
+      list !== null && getComputedStyle(list).position === "static";
+    const top =
+      entry.getBoundingClientRect().top +
+      (below && row ? row.offsetHeight + 2 : 0);
+    const room = board.bottom - top - 8;
     this.style.setProperty(
       "--sw-submenu-space",
       `${Math.max(80, Math.floor(room))}px`
@@ -518,7 +545,7 @@ export class SimpleWhiteboardMenu extends LitElement {
     const i18nContext = this.instance.getI18nContext();
 
     return html`
-      <menu>
+      <div class="menu-root">
         <div class="btn-container">
           <button
             class="menu-button ${this.isMenuOpen ? "active" : ""}"
@@ -622,7 +649,7 @@ export class SimpleWhiteboardMenu extends LitElement {
           </li>
           ${this.renderLocaleSelect()}
         </ul>
-      </menu>
+      </div>
     `;
   }
 }

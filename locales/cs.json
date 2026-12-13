@@ -57,6 +57,7 @@
   "tool-options-delete": "Odstranit",
   "tool-options-fill": "Vyplnit",
   "tool-options-height": "Výška",
+  "tool-options-size-invalid": "Zadejte velikost alespoň 1",
   "tool-options-select-picture": "Vyberte obrázek",
   "tool-options-selected-count": "Vybrané položky: {{count}}",
   "tool-options-size": "Velikost",

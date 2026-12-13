@@ -108,6 +108,67 @@ test.describe("resizing without dragging", () => {
     await width.press("Enter");
     await expect(width).toHaveValue("100");
     expect(await selectionSize(page)).toMatchObject({ width: 100, height: 60 });
+    await expect.poll(() => status(page)).toBe("Enter a size of at least 1");
+  });
+
+  test("what is typed stays while the board redraws, for that selection only", async ({
+    page,
+  }) => {
+    await load(page, [
+      rect("a", -300, -50, -200, 50),
+      rect("b", 200, -50, 300, 50),
+    ]);
+    await select(page, ["a"]);
+    const width = board(page).getByRole("spinbutton", { name: "Width" });
+    await width.fill("250");
+    // A peer's change and a hover both redraw the panel.
+    await page.evaluate(() =>
+      (document.getElementById("app") as any).partialItemUpdateById(
+        "b",
+        { x1: 210 },
+        false
+      )
+    );
+    const b = await worldToClient(page, 250, 0);
+    await page.mouse.move(b.x, b.y);
+    await expect(width).toHaveValue("250");
+    await width.press("Enter");
+    await expect
+      .poll(() => selectionSize(page))
+      .toMatchObject({ width: 250, height: 100 });
+
+    // Typed, then another item selected before Enter: nothing is resized.
+    await width.fill("400");
+    await select(page, ["b"]);
+    await width.press("Enter");
+    await expect(width).toHaveValue("90");
+    const widths = await page.evaluate(() =>
+      (document.getElementById("app") as any)
+        .getItems()
+        .map((item: any) => Math.round(item.getBoundingBox().width))
+    );
+    expect(widths).toEqual([250, 90]);
+  });
+
+  test("a flat line has no height to set", async ({ page }) => {
+    await load(page, [
+      {
+        id: "l",
+        type: "line",
+        data: { x1: 0, y1: 0, x2: 160, y2: 0, options: {} },
+      },
+    ]);
+    await select(page, ["l"]);
+    const height = board(page).getByRole("spinbutton", { name: "Height" });
+    await expect(height).toBeDisabled();
+    // Nor do Alt and the arrow keys move it instead.
+    await focusCanvas(page);
+    await page.keyboard.press("Alt+ArrowDown");
+    const data = await page.evaluate(
+      () =>
+        (document.getElementById("app") as any).getItemById("l").export().data
+    );
+    expect([data.y1, data.y2]).toEqual([0, 0]);
   });
 
   test("a circle keeps its proportions, and several items resize together", async ({
@@ -124,11 +185,20 @@ test.describe("resizing without dragging", () => {
     ]);
     await select(page, ["c"]);
     const width = board(page).getByRole("spinbutton", { name: "Width" });
+    const before = await page.evaluate(() =>
+      (document.getElementById("app") as any).getItemById("c").getBoundingBox()
+    );
     await width.fill("120");
     await width.press("Enter");
     await expect
       .poll(() => selectionSize(page))
       .toMatchObject({ width: 120, height: 120 });
+    // From its top-left corner, which stays where it was.
+    const after = await page.evaluate(() =>
+      (document.getElementById("app") as any).getItemById("c").getBoundingBox()
+    );
+    expect(after.x).toBeCloseTo(before.x, 5);
+    expect(after.y).toBeCloseTo(before.y, 5);
 
     await select(page, ["a", "b"]);
     await expect(width).toHaveValue("300");
@@ -238,6 +308,40 @@ test.describe("drawing and panning without dragging", () => {
       page.mouse.click(b.x, b.y),
     ]);
     expect(download.suggestedFilename()).toMatch(/^whiteboard-area-.*\.png$/);
+  });
+
+  test("the first corner stays put if the view moves before the second click", async ({
+    page,
+  }) => {
+    await load(page, [rect("a", -50, -50, 50, 50)]);
+    await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      (window as any).regions = [];
+      app.exporter.downloadRegion = (region: object) =>
+        (window as any).regions.push(region);
+      app.startAreaExport();
+    });
+    const a = await worldToClient(page, -80, -80);
+    await page.mouse.click(a.x, a.y);
+    // A right click picks no corner.
+    await page.mouse.click(a.x + 40, a.y + 40, { button: "right" });
+    await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      if (!app.exporter.isSelectingArea) {
+        throw new Error("the right click left the mode");
+      }
+    });
+    await page.mouse.wheel(0, 100);
+    const b = await worldToClient(page, 80, 80);
+    await page.mouse.click(b.x, b.y);
+    const regions = await page.evaluate(() => (window as any).regions);
+    expect(regions).toHaveLength(1);
+    const [region] = regions;
+    // To the pixel the pointer lands on.
+    expect(Math.abs(region.x + 80)).toBeLessThanOrEqual(1);
+    expect(Math.abs(region.y + 80)).toBeLessThanOrEqual(1);
+    expect(Math.abs(region.width - 160)).toBeLessThanOrEqual(2);
+    expect(Math.abs(region.height - 160)).toBeLessThanOrEqual(2);
   });
 });
 

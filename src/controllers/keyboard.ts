@@ -8,7 +8,7 @@ import {
   scaleTurnedBox,
 } from "../lib/group";
 import { resizeRotatedBox } from "../lib/rotation";
-import { mapBox, resizeBox } from "../lib/selectionBox";
+import { mapBox, resizeBox, type BoxHandle } from "../lib/selectionBox";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
 
 /**
@@ -47,6 +47,26 @@ const RESIZE: Record<string, ["e" | "s", number, number]> = {
   ArrowUp: ["s", 0, -1],
   ArrowDown: ["s", 0, 1],
 };
+
+/**
+ * The handle and offsets that move one side of a box, keeping its top-left
+ * corner in place: a box that keeps its proportions grows from the bottom
+ * right corner, where its edge handle would grow around the middle.
+ */
+function fromTopLeft(
+  box: { width: number; height: number },
+  handle: "e" | "s",
+  dx: number,
+  dy: number,
+  keepAspect: boolean,
+): [BoxHandle, number, number] {
+  if (!keepAspect || box.width <= 0 || box.height <= 0) {
+    return [handle, dx, dy];
+  }
+  return handle === "e"
+    ? ["se", dx, (dx * box.height) / box.width]
+    : ["se", (dy * box.width) / box.height, dy];
+}
 
 /**
  * Keyboard shortcuts, and the live region that says what they did.
@@ -455,6 +475,12 @@ export class KeyboardController implements ReactiveController {
     if (items.length === 0) {
       return false;
     }
+    // Nothing grows along this axis (a horizontal line has no height): a
+    // resize would only move the selection.
+    const axis = handle === "e" ? "x" : "y";
+    if (items.every((item) => !item.canStretchAlong(axis))) {
+      return false;
+    }
     const zoom = board.getCoordsContext().getZoom();
     const minSize = MIN_RESIZE_SIZE / zoom;
     const updates: {
@@ -468,10 +494,12 @@ export class KeyboardController implements ReactiveController {
         return false;
       }
       const rotation = single.getRotation();
-      const resized = resizeBox(box, handle, dx, dy, {
-        keepAspect: single.keepsAspectRatio(),
-        minSize,
-      });
+      const keepAspect = single.keepsAspectRatio();
+      const resized = resizeBox(
+        box,
+        ...fromTopLeft(box, handle, dx, dy, keepAspect),
+        { keepAspect, minSize },
+      );
       const update = single.resizeToBox(
         rotation === 0 ? resized : resizeRotatedBox(box, resized, rotation),
       );
@@ -483,10 +511,12 @@ export class KeyboardController implements ReactiveController {
       if (!from) {
         return false;
       }
-      const to = resizeBox(from, handle, dx, dy, {
-        keepAspect: groupKeepsAspectRatio(items),
-        minSize,
-      });
+      const keepAspect = groupKeepsAspectRatio(items);
+      const to = resizeBox(
+        from,
+        ...fromTopLeft(from, handle, dx, dy, keepAspect),
+        { keepAspect, minSize },
+      );
       for (const item of items) {
         const box = item.getBoundingBox();
         const update = box

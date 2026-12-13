@@ -331,6 +331,50 @@ test("a stroke without points is refused, so boxes stay finite", async ({
   expect(result).toEqual(["r"]);
 });
 
+test("a stroke zigzagging so much that filling it would freeze is refused", async ({
+  page,
+}) => {
+  const result = await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    const error = console.error;
+    console.error = () => {};
+    const zigzag = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        x: -500 + (i * 1000) / count,
+        y: i % 2 ? 1e6 : -1e6,
+      }));
+    const options = { size: 4, streamline: 0, smoothing: 0, thinning: 0 };
+    try {
+      app.importItems([
+        { id: "p", type: "pen", data: { path: zigzag(20000), options } },
+        { id: "e", type: "eraser", data: { path: zigzag(20000), options } },
+        { id: "ok", type: "pen", data: { path: zigzag(200), options } },
+      ]);
+    } finally {
+      console.error = error;
+    }
+    return app.getItems().map((item: any) => item.getId());
+  });
+  expect(result).toEqual(["ok"]);
+});
+
+test("tools that draw nothing take no items", async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    const error = console.error;
+    console.error = () => {};
+    try {
+      for (const type of ["pointer", "move", "clear"]) {
+        app.importItem({ id: type, type, data: {} });
+      }
+    } finally {
+      console.error = error;
+    }
+    return app.exportItems();
+  });
+  expect(result).toEqual([]);
+});
+
 test("a stroke with very many points has a box", async ({ page }) => {
   const box = await page.evaluate(() => {
     const app = document.getElementById("app") as any;

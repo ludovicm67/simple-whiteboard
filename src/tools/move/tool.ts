@@ -40,6 +40,11 @@ export class MoveTool extends WhiteboardTool<MoveItem> {
     return MOVE_TOOL_NAME;
   }
 
+  /** The tool draws no items: one claiming to be of its type is refused. */
+  public override validateData(_data: unknown): string | null {
+    return "the move tool draws no items";
+  }
+
   public override handleDrawingStart(x: number, y: number): void {
     // A second finger joining in makes it a pinch, not a click.
     const pressed = this.originX !== null;
@@ -105,6 +110,12 @@ export class MoveTool extends WhiteboardTool<MoveItem> {
         y + (area.top + area.bottom) / 2 - at.y
       );
     }
+  }
+
+  /** A pinch, not a click: the view stays where the pinch left it. */
+  public override handleDrawingCancel(): void {
+    this.pressedAt = null;
+    this.handleDrawingEnd();
   }
 
   public override onToolSelected(): void {

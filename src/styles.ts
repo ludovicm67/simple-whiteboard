@@ -320,7 +320,6 @@ export const styles = css`
     font-size: 12px;
     font-weight: 500;
     border-radius: var(--sw-radius-sm);
-    pointer-events: none;
     /* One line per line of text: the label, then any keyboard hint. */
     white-space: pre;
   }

@@ -57,6 +57,7 @@
   "tool-options-delete": "Excluir",
   "tool-options-fill": "Preenchimento",
   "tool-options-height": "Altura",
+  "tool-options-size-invalid": "Digite um tamanho de pelo menos 1",
   "tool-options-select-picture": "Selecione imagem",
   "tool-options-selected-count": "{{count}} itens selecionados",
   "tool-options-size": "Tamanho",

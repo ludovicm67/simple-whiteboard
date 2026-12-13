@@ -222,7 +222,7 @@ export class ToolbarController implements ReactiveController {
           aria-pressed=${tool.isAction?.() ? nothing : isActive}
           tabindex=${index === activeIndex ? 0 : -1}
           @mouseover=${(e: MouseEvent) => this.tooltip.show(e.target, label)}
-          @mouseout=${() => this.tooltip.hide()}
+          @mouseout=${() => this.tooltip.hideSoon()}
           @focus=${(e: FocusEvent) =>
             this.tooltip.show(e.target, this.focusLabel(toolName, tool))}
           @blur=${() => this.tooltip.hide()}

@@ -158,6 +158,16 @@ export abstract class ShapeTool<
     this.currentItemId = null;
   }
 
+  /** A pinch, not a drawing: the shape started by the first finger goes. */
+  public override handleDrawingCancel(): void {
+    const id = this.currentItemId;
+    this.currentItemId = null;
+    this.pressedAt = null;
+    if (id) {
+      this.getSimpleWhiteboardInstance().removeItemById(id, true);
+    }
+  }
+
   public getCurrentOptions(): RoughCanvasOptions {
     return this.currentOptions;
   }

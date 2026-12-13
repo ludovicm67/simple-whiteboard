@@ -65,6 +65,17 @@ test("a side of the box resizes along its own axis only", async ({ page }) => {
   expect(await data(page)).toMatchObject({ x1: -100, y1: -90, x2: 160, y2: 50 });
 });
 
+test("a side is a target 24 pixels thick, like the corners", async ({
+  page,
+}) => {
+  await selectOnly(page, RECT);
+  // 10 pixels outside the right side, then 10 inside the bottom one.
+  await drag(page, [100 + PAD + 10, 0], [150 + PAD + 10, 0]);
+  expect(await data(page)).toMatchObject({ x1: -100, x2: 150 });
+  await drag(page, [0, 50 + PAD - 10], [0, 80 + PAD - 10]);
+  expect(await data(page)).toMatchObject({ y1: -50, y2: 80 });
+});
+
 test("a corner moves both sides, and keeps the opposite corner", async ({
   page,
 }) => {
