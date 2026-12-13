@@ -144,3 +144,28 @@ test("panning with the move tool survives a window resize", async ({
   await page.setViewportSize({ width: 1000, height: 700 });
   await expect.poll(() => coords(page)).toEqual(panned);
 });
+
+test("on a short board the zoom list stays inside the board and scrolls", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    (document.getElementById("app") as HTMLElement).style.height = "220px";
+  });
+  const board = page.locator("simple-whiteboard");
+  await board.locator(".footer-tools .zoom-button").click();
+  const list = board.locator(".footer-tools .dropdown");
+  await expect(list).toBeVisible();
+  const fits = await list.evaluate((el) => {
+    let host: Node = el.getRootNode();
+    while (host instanceof ShadowRoot && host.host.tagName !== "SIMPLE-WHITEBOARD") {
+      host = host.host.getRootNode();
+    }
+    const box = (host as ShadowRoot).host.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return { inside: r.top >= box.top, scrolls: el.scrollHeight > el.clientHeight };
+  });
+  expect(fits).toEqual({ inside: true, scrolls: true });
+  // The last level can still be reached.
+  await board.locator(".footer-tools .zoom-item").last().scrollIntoViewIfNeeded();
+  await expect(board.locator(".footer-tools .zoom-item").last()).toBeInViewport();
+});

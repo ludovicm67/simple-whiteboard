@@ -444,3 +444,55 @@ for (const theme of ["light", "dark"] as const) {
     ).toEqual([]);
   });
 }
+
+test.describe("on a short board", () => {
+  test("the menu stays inside the board and scrolls", async ({ page }) => {
+    await load(page);
+    await page.evaluate(() => {
+      (document.getElementById("app") as HTMLElement).style.height = "220px";
+    });
+    // Wait for the board to have followed its new size.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (document.getElementById("app") as any).shadowRoot.querySelector("canvas").clientHeight
+        )
+      )
+      .toBe(220);
+    await select(page, ["b"]);
+    const b = await worldToClient(page, 50, 0);
+    await page.mouse.click(b.x, b.y, { button: "right" });
+    await expect(menu(page)).toBeVisible();
+    const fits = await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      const m = app.shadowRoot.querySelector(".context-menu") as HTMLElement;
+      // Layout offsets: the pop-in animation scales the painted box.
+      const room = (m.offsetParent as HTMLElement).clientHeight;
+      return {
+        inside: m.offsetTop >= 0 && m.offsetTop + m.offsetHeight <= room,
+        scrolls: m.scrollHeight > m.clientHeight,
+      };
+    });
+    expect(fits).toEqual({ inside: true, scrolls: true });
+  });
+
+  test("opened from the keyboard with nothing to do, the menu takes the focus and Escape closes it", async ({
+    page,
+  }) => {
+    await focusCanvas(page);
+    await page.keyboard.press("Shift+F10");
+    await expect(menu(page)).toBeVisible();
+    const focused = await page.evaluate(() => {
+      const active = (document.getElementById("app") as any).shadowRoot.activeElement;
+      return active?.classList.contains("context-menu") || !!active?.closest(".context-menu");
+    });
+    expect(focused).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(menu(page)).toBeHidden();
+    expect(
+      await page.evaluate(
+        () => (document.getElementById("app") as any).shadowRoot.activeElement?.tagName
+      )
+    ).toBe("CANVAS");
+  });
+});

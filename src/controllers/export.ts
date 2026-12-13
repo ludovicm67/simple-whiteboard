@@ -28,6 +28,10 @@ export interface ExportHost {
   setCursor(cursor: string): void;
 }
 
+/** The marquee's colours when the theme's tokens cannot be read. */
+const DEFAULT_ACCENT = "#135aa0";
+const DEFAULT_BACKDROP = "rgba(15, 23, 42, 0.28)";
+
 /** Largest side (in pixels) an exported image may reach. */
 const MAX_EXPORT_DIMENSION = 4096;
 
@@ -131,6 +135,18 @@ export class ExportController {
   }
 
   /**
+   * Export a region chosen without dragging (Enter, from the keyboard), and
+   * leave the mode.
+   *
+   * @param worldRect The region, in world coordinates.
+   */
+  exportArea(worldRect: BoundingRect): void {
+    const options = this.options;
+    this.exitAreaExport();
+    void this.downloadRegion(worldRect, options);
+  }
+
+  /**
    * Begin the marquee at a canvas-space point.
    */
   pointerDown(x: number, y: number): void {
@@ -202,12 +218,24 @@ export class ExportController {
     }
 
     context.save();
+    // The theme's colours, so the mode shows on the dark board too.
+    const style = getComputedStyle(context.canvas);
+    const accent =
+      style.getPropertyValue("--sw-accent").trim() || DEFAULT_ACCENT;
+    const backdrop =
+      style.getPropertyValue("--sw-backdrop").trim() || DEFAULT_BACKDROP;
+    context.strokeStyle = accent;
+    context.lineWidth = 1.5;
+    context.setLineDash([6, 4]);
 
-    // Before the first drag, dim the whole canvas as a hint that a region is
-    // expected.
+    // Before the first drag, dim the whole canvas and frame it, as a hint
+    // that a region is expected.
     if (!this.start || !this.current) {
-      context.fillStyle = "rgba(15, 23, 42, 0.18)";
+      context.globalAlpha = 0.65;
+      context.fillStyle = backdrop;
       context.fillRect(0, 0, width, height);
+      context.globalAlpha = 1;
+      context.strokeRect(4.5, 4.5, width - 9, height - 9);
       context.restore();
       return;
     }
@@ -218,16 +246,13 @@ export class ExportController {
     const rh = Math.abs(this.current.y - this.start.y);
 
     // Dim everything around the selection (four bands), leaving it clear.
-    context.fillStyle = "rgba(15, 23, 42, 0.28)";
+    context.fillStyle = backdrop;
     context.fillRect(0, 0, width, ry);
     context.fillRect(0, ry + rh, width, height - (ry + rh));
     context.fillRect(0, ry, rx, rh);
     context.fillRect(rx + rw, ry, width - (rx + rw), rh);
 
     // Dashed accent border around the selection.
-    context.strokeStyle = "#135aa0";
-    context.lineWidth = 1.5;
-    context.setLineDash([6, 4]);
     context.strokeRect(rx + 0.5, ry + 0.5, rw, rh);
 
     context.restore();

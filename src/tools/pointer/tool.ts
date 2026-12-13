@@ -558,7 +558,18 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
   ): ResizeHandle | null {
     const whiteboard = this.getSimpleWhiteboardInstance();
     const zoom = whiteboard.getCoordsContext().getZoom();
-    const halfHandleSize = RESIZE_HANDLE_HIT_SIZE / 2 / zoom;
+    // Handles close together (a short line) leave room between them to move
+    // the item by.
+    let closest = Infinity;
+    resizeHandles.forEach((a, i) =>
+      resizeHandles
+        .slice(i + 1)
+        .forEach((b) => (closest = Math.min(closest, distance(a, b))))
+    );
+    const halfHandleSize = Math.min(
+      RESIZE_HANDLE_HIT_SIZE / 2 / zoom,
+      closest / 3
+    );
 
     for (const handle of resizeHandles) {
       const { x: handleX, y: handleY } = handle;

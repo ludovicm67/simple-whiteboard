@@ -406,3 +406,28 @@ test("a picture too large to decode safely is shown as a placeholder", async ({
     .poll(() => warnings.join("\n"))
     .toMatch(/Picture big: not loaded, as it is too large \(30000 × 30000 pixels\)/);
 });
+
+test("a picture source behind an invisible character is refused without a request", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on("request", (r) => r.url().includes("/api/") && requests.push(r.url()));
+  const warnings: string[] = [];
+  page.on("console", (m) => m.type() === "warning" && warnings.push(m.text()));
+  await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    app.importItems([
+      {
+        id: "feff",
+        type: "picture",
+        // URL parsing strips U+FEFF, so this would resolve to the page's origin.
+        data: { x1: 0, y1: 0, x2: 100, y2: 100, src: "\uFEFFblob:/../../../api/x?y=1" },
+      },
+    ]);
+  });
+  const status = () =>
+    page.evaluate(() => (document.getElementById("app") as any).getItemById("feff")?.status);
+  await expect.poll(status).toBe("error");
+  await page.waitForTimeout(200);
+  expect(requests).toEqual([]);
+});

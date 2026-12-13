@@ -77,3 +77,28 @@ test("pressing Escape cancels the area-export selection", async ({ page }) => {
   await page.waitForTimeout(300);
   expect(downloaded).toBe(false);
 });
+
+test.describe("area export from the keyboard", () => {
+  const liveText = async (page: Page) =>
+    (
+      await page.locator("simple-whiteboard").locator('[role="status"]').textContent()
+    )?.trim();
+
+  test("the mode is announced, and Enter exports the view", async ({ page }) => {
+    await openExport(page, "Selected area");
+    await expect.poll(() => liveText(page)).toMatch(/^Drag over the area to export/);
+    await page.locator("simple-whiteboard").locator("canvas").focus();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.keyboard.press("Enter"),
+    ]);
+    await expectPng(download, /^whiteboard-area-.*\.png$/);
+  });
+
+  test("Escape announces the cancellation", async ({ page }) => {
+    await openExport(page, "Selected area");
+    await page.locator("simple-whiteboard").locator("canvas").focus();
+    await page.keyboard.press("Escape");
+    await expect.poll(() => liveText(page)).toBe("Export cancelled");
+  });
+});

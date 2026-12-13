@@ -74,13 +74,17 @@ export class ToolbarTooltip {
 
     tooltip.textContent = text;
 
-    // Center the tooltip horizontally below the hovered button.
+    // Center the tooltip horizontally below the hovered button, in the
+    // board it is placed in (which need not be at the page's left edge), and
+    // keep it inside the board.
     const rect = target.getBoundingClientRect();
     tooltip.style.display = "block";
     const width = tooltip.offsetWidth;
-    tooltip.style.left = `${
-      rect.left + window.scrollX - width / 2 + rect.width / 2
-    }px`;
+    const board = tooltip.offsetParent as HTMLElement | null;
+    const origin = board?.getBoundingClientRect().left ?? 0;
+    const room = board?.clientWidth ?? Infinity;
+    const left = rect.left - origin + rect.width / 2 - width / 2;
+    tooltip.style.left = `${Math.max(4, Math.min(left, room - width - 4))}px`;
   }
 
   /**

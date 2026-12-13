@@ -14,7 +14,6 @@ test("image data URLs and blob: URLs are allowed", () => {
     "data:image/jpeg;base64,/9j/4AAQ",
     "data:image/svg+xml,%3Csvg%3E%3C/svg%3E",
     "DATA:IMAGE/WEBP;base64,UklGRg==",
-    "  data:image/gif;base64,R0lGOD==",
     "blob:https://example.com/0b6c-4e2f",
   ]) {
     assert.equal(isAllowedPictureSrc(src), true, src);
@@ -32,6 +31,25 @@ test("remote and relative URLs are refused", () => {
   ]) {
     assert.equal(isAllowedPictureSrc(src), false, src);
   }
+});
+
+test("a source behind a space is refused, as the browser reads it as relative", () => {
+  for (const src of [
+    "  data:image/gif;base64,R0lGOD==",
+    " blob:/../../api/account/delete",
+    "\uFEFFblob:/../../api/account/delete",
+    "\u3000blob:/../api/x",
+    "\u2028data:image/png;base64,iVBORw0KGgo=",
+    "\ufeffdata:image/png;base64,iVBORw0KGgo=",
+  ]) {
+    assert.equal(isAllowedPictureSrc(src), false, JSON.stringify(src));
+  }
+  // As the browser reads it: a URL on the page's own site.
+  assert.equal(
+    new URL("\uFEFFblob:/../../api/x", "https://app.example/team/42/board")
+      .origin,
+    "https://app.example"
+  );
 });
 
 test("anything that is not an image URL is refused", () => {
@@ -80,8 +98,12 @@ const png = (width: number, height: number) =>
     0,
     0,
   ]);
-const dataUrl = (type: string, bytes: Uint8Array) =>
-  `data:image/${type};base64,${Buffer.from(bytes).toString("base64")}`;
+const dataUrl = (type: string, bytes: Uint8Array, wrap = false) => {
+  const base64 = Buffer.from(bytes).toString("base64");
+  return `data:image/${type};base64,${
+    wrap ? base64.replace(/(.{20})/g, "$1\r\n") : base64
+  }`;
+};
 
 test("reads the size of PNG, GIF, WebP and JPEG images", () => {
   assert.deepEqual(imageSize(png(640, 480)), { width: 640, height: 480 });
@@ -165,6 +187,20 @@ test("only reasonable PNG, JPEG, GIF and WebP data URLs are loaded", () => {
   assert.match(
     pictureSrcProblem("data:image/png;base64,****")!,
     /not valid base64/
+  );
+  // Line-wrapped base64, `image/jpg` and parameters, as other apps write them.
+  const wrapped = dataUrl("png", png(640, 480), true);
+  assert.equal(pictureSrcProblem(wrapped), null);
+  const named = dataUrl("png", png(64, 48)).replace(
+    "image/png",
+    "image/png;name=a.png"
+  );
+  assert.equal(pictureSrcProblem(named), null);
+  assert.equal(pictureSrcProblem(dataUrl("jpg", png(64, 48))), null);
+  // Still refused when too large, wrapped or not.
+  assert.match(
+    pictureSrcProblem(dataUrl("png", png(30_000, 30_000), true))!,
+    /too large/
   );
   assert.equal(pictureSizeProblem(7000, 7000), null);
   assert.notEqual(pictureSizeProblem(MAX_PICTURE_SIDE + 1, 1), null);

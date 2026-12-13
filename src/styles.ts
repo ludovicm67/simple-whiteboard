@@ -39,7 +39,14 @@ export const styles = css`
    * These custom properties can be overridden from the outside to theme the
    * whiteboard (e.g. \`simple-whiteboard { --sw-accent: #7c3aed; }\`).
    */
+  :host([hidden]) {
+    display: none;
+  }
   :host {
+    /* A block filling its container, as the board always has: a width and
+       a height set on the element apply too. */
+    display: block;
+    height: 100%;
     color-scheme: light;
     --sw-board: #fcfcff;
     --sw-surface: #ffffff;
@@ -66,7 +73,7 @@ export const styles = css`
     --sw-tooltip: #1f2933;
     --sw-tooltip-text: #ffffff;
     /* A hairline that keeps light swatches visible on the panels. */
-    --sw-swatch-outline: rgba(15, 23, 42, 0.45);
+    --sw-swatch-outline: rgba(15, 23, 42, 0.5);
     /* The squares of the "no fill" swatch. */
     --sw-checker: #d5d8dd;
     /* The dotted background, drawn on the canvas. */
@@ -435,15 +442,16 @@ export const styles = css`
     background: transparent;
     cursor: pointer;
   }
+  /* The track shares the swatch outline: at least 3:1 against the panel. */
   .tools-options input[type="range"]::-webkit-slider-runnable-track {
     height: 4px;
     border-radius: 999px;
-    background-color: var(--sw-pressed);
+    background-color: var(--sw-swatch-outline);
   }
   .tools-options input[type="range"]::-moz-range-track {
     height: 4px;
     border-radius: 999px;
-    background-color: var(--sw-pressed);
+    background-color: var(--sw-swatch-outline);
   }
   .tools-options input[type="range"]::-moz-range-progress {
     height: 4px;
@@ -602,6 +610,11 @@ export const styles = css`
     position: absolute;
     z-index: 20;
     min-width: 220px;
+    /* On a short board, it scrolls rather than being cut off. */
+    max-height: calc(100% - 16px);
+    box-sizing: border-box;
+    overflow-y: auto;
+    scrollbar-width: thin;
     padding: 4px;
     display: flex;
     flex-direction: column;

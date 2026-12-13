@@ -62,7 +62,8 @@ export const isCorner = (handle: BoxHandle): boolean => handle.length === 2;
 /**
  * The handle under the point, if any. Corners are grabbed within a square of
  * `cornerSize` around them; edges anywhere along the side, within
- * `edgeTolerance` of it. Corners win where the two overlap.
+ * `edgeTolerance` of it. Corners win where the two overlap. On a small box,
+ * both shrink to leave its middle free, so the item can still be moved.
  */
 export const boxHandleAt = (
   box: Box,
@@ -71,7 +72,8 @@ export const boxHandleAt = (
   cornerSize: number,
   edgeTolerance: number
 ): BoxHandle | null => {
-  const half = cornerSize / 2;
+  const half = Math.min(cornerSize / 2, box.width / 3, box.height / 3);
+  edgeTolerance = Math.min(edgeTolerance, box.width / 4, box.height / 4);
   for (const corner of CORNERS) {
     const p = handlePosition(box, corner);
     if (Math.abs(x - p.x) <= half && Math.abs(y - p.y) <= half) {

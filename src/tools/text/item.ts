@@ -23,6 +23,15 @@ export const TEXT_ITEM_TYPE = "text";
 
 const TEXTAREA_EDIT_ID = "simple-whiteboard-text-tool-edit-zone";
 
+/**
+ * How many times web fonts have finished loading: a text measured before its
+ * font arrived is measured again after.
+ */
+let fontLoads = 0;
+if (typeof document !== "undefined" && document.fonts) {
+  document.fonts.addEventListener("loadingdone", () => fontLoads++);
+}
+
 /** Horizontal padding kept around the measured text, in world units. */
 const PADDING_X = 10;
 
@@ -368,6 +377,7 @@ export class TextItem extends WhiteboardItem<TextItemType> {
     content: string;
     fontSize: number;
     fontFamily: string;
+    fontLoads: number;
     lines: number;
     textWidth: number;
     ascent: number;
@@ -391,7 +401,8 @@ export class TextItem extends WhiteboardItem<TextItemType> {
       cached &&
       cached.content === this.content &&
       cached.fontSize === fontSize &&
-      cached.fontFamily === fontFamily
+      cached.fontFamily === fontFamily &&
+      cached.fontLoads === fontLoads
     ) {
       return cached;
     }
@@ -399,6 +410,7 @@ export class TextItem extends WhiteboardItem<TextItemType> {
       content: this.content,
       fontSize,
       fontFamily,
+      fontLoads,
       ...this.measureAt(fontSize),
     };
     return this.measured;

@@ -419,3 +419,186 @@ test.describe("drawing from the toolbar", () => {
     expect(await count()).toBe(0);
   });
 });
+
+test.describe("fixes from the fourth review", () => {
+  test("Alt+arrow keys never leave the page, even when nothing can be resized", async ({
+    page,
+  }) => {
+    await openApp(page);
+    // An eraser stroke from an older board cannot be resized.
+    await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      app.importItems([
+        {
+          id: "e",
+          type: "eraser",
+          data: {
+            path: [
+              { x: 0, y: 0 },
+              { x: 50, y: 20 },
+            ],
+            options: {},
+          },
+        },
+      ]);
+      app.setSelectedItemId("e");
+      (window as any).prevented = [];
+      document.addEventListener("keydown", (e) =>
+        (window as any).prevented.push(e.defaultPrevented)
+      );
+    });
+    await focusCanvas(page, "pointer");
+    await page.keyboard.press("Alt+ArrowLeft");
+    // The arrow's keydown (the first one is Alt's own).
+    expect(await page.evaluate(() => (window as any).prevented.at(-1))).toBe(
+      true
+    );
+    expect(page.url()).toContain("/app.html");
+  });
+
+  test("moving with the arrow keys is announced once the keys stop", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      app.importItems([
+        {
+          id: "r",
+          type: "rect",
+          data: { x1: 0, y1: 0, x2: 100, y2: 60, options: {} },
+        },
+      ]);
+      app.setSelectedItemId("r");
+    });
+    await focusCanvas(page, "pointer");
+    const statuses: string[] = [];
+    await page.exposeFunction("recordStatus", (text: string) =>
+      statuses.push(text)
+    );
+    await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      const region = app.shadowRoot.querySelector('[role="status"]');
+      new MutationObserver(() =>
+        (window as any).recordStatus(region.textContent.trim())
+      ).observe(region, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    });
+    // Held down: one message, after the last repeat.
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press("ArrowRight");
+    }
+    await expect.poll(() => status(page)).toBe("Selection moved");
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press("Alt+ArrowRight");
+    }
+    await expect.poll(() => status(page)).toMatch(/^Resized to \d+ × 60$/);
+    expect(statuses.map((s) => s.replace("​", ""))).toEqual([
+      "Selection moved",
+      expect.stringMatching(/^Resized to/),
+    ]);
+  });
+
+  test("Delete only deletes from the board or the options panel, and keeps the focus", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      app.importItems([
+        {
+          id: "r",
+          type: "rect",
+          data: { x1: 0, y1: 0, x2: 100, y2: 60, options: {} },
+        },
+      ]);
+      app.setCurrentTool("pointer");
+      app.setSelectedItemId("r");
+    });
+    const board = page.locator("simple-whiteboard");
+    const count = () =>
+      page.evaluate(
+        () => (document.getElementById("app") as any).getItems().length
+      );
+
+    // From the toolbar or the menu button: nothing is deleted.
+    await board.getByRole("toolbar").getByRole("button").first().focus();
+    await page.keyboard.press("Delete");
+    await page.locator("simple-whiteboard-menu .menu-button").focus();
+    await page.keyboard.press("Delete");
+    expect(await count()).toBe(1);
+
+    // From a swatch in the options panel: deleted, and the focus goes to the
+    // board rather than to the page.
+    await board
+      .getByRole("radiogroup")
+      .first()
+      .getByRole("radio")
+      .first()
+      .focus();
+    await page.keyboard.press("Delete");
+    expect(await count()).toBe(0);
+    await expect(board.locator("canvas")).toBeFocused();
+
+    // Undo brings it back; cutting it from the panel keeps the focus too.
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.evaluate(() =>
+      (document.getElementById("app") as any).setSelectedItemId("r")
+    );
+    await board
+      .getByRole("radiogroup")
+      .first()
+      .getByRole("radio")
+      .first()
+      .focus();
+    await page.keyboard.press("Backspace");
+    await expect(board.locator("canvas")).toBeFocused();
+  });
+
+  test("a small selected item can still be moved by its middle", async ({
+    page,
+  }) => {
+    await openApp(page);
+    // 60 units at 25% is 15 pixels, in the middle of the view.
+    const at = await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      app.setZoom(0.25);
+      const size = app.getViewSize();
+      const c = app
+        .getCoordsContext()
+        .convertFromCanvas(size.width / 2, size.height / 2);
+      app.importItems([
+        {
+          id: "r",
+          type: "rect",
+          data: {
+            x1: c.x - 30,
+            y1: c.y - 30,
+            x2: c.x + 30,
+            y2: c.y + 30,
+            options: {},
+          },
+        },
+      ]);
+      app.setCurrentTool("pointer");
+      app.setSelectedItemId("r");
+      const r = app.getCanvasElement().getBoundingClientRect();
+      return {
+        x: r.left + size.width / 2,
+        y: r.top + size.height / 2,
+        wx: c.x - 30,
+      };
+    });
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 40, at.y + 20, { steps: 4 });
+    await page.mouse.up();
+    const box = (await selectedBox(page))!;
+    expect(box.width).toBeCloseTo(60);
+    expect(box.height).toBeCloseTo(60);
+    expect(box.x).toBeCloseTo(at.wx + 160);
+  });
+});

@@ -151,7 +151,9 @@ export class SimpleWhiteboardMenu extends LitElement {
       animation: menu-pop 0.13s ease;
     }
     .submenu-scroll {
-      max-height: 260px;
+      /* At most the room left below it in the board (see \`updated()\`). */
+      max-height: min(260px, var(--sw-submenu-space, 260px));
+      box-sizing: border-box;
       overflow-y: auto;
       scrollbar-width: thin;
     }
@@ -484,6 +486,24 @@ export class SimpleWhiteboardMenu extends LitElement {
       });
     }
     this.isMenuOpen = false;
+  }
+
+  /**
+   * Fit the open language list in the room below it, inside the board, so a
+   * short board (or a big zoom of the page) scrolls it rather than cutting it
+   * off.
+   */
+  protected updated(): void {
+    const entry = this.shadowRoot?.querySelector('[data-submenu="language"]');
+    if (this.openSubmenu !== "language" || !this.instance || !entry) {
+      return;
+    }
+    const board = this.instance.getBoundingClientRect();
+    const room = board.bottom - entry.getBoundingClientRect().top - 8;
+    this.style.setProperty(
+      "--sw-submenu-space",
+      `${Math.max(80, Math.floor(room))}px`
+    );
   }
 
   render() {

@@ -6,6 +6,7 @@ import { PictureItem, PICTURE_DATA } from "./item";
 import { validate } from "../../lib/validate";
 import type { Point } from "../../lib/types";
 import { whenIdle } from "../../lib/dom";
+import { pictureSizeProblem } from "../../lib/pictureSrc";
 
 export const PICTURE_TOOL_NAME = "picture";
 
@@ -64,6 +65,20 @@ const decodeImageFile = (file: File): Promise<HTMLImageElement> =>
     const image = new Image();
     image.onload = () => {
       URL.revokeObjectURL(url);
+      // Drawing it, even scaled down, decodes all of it: a file small on
+      // disk can hold far more pixels than the tab can take.
+      const problem = pictureSizeProblem(
+        image.naturalWidth,
+        image.naturalHeight
+      );
+      if (problem) {
+        reject(
+          new Error(
+            `The picture "${file.name}" is not inserted, as ${problem}.`
+          )
+        );
+        return;
+      }
       resolve(image);
     };
     image.onerror = () => {
@@ -105,6 +120,9 @@ export class PictureTool extends WhiteboardTool<PictureItem> {
       resized = resizeImage(image, this.maxWidth, this.maxHeight, file.type);
     } catch (error) {
       console.error(error);
+      whiteboard.announce(
+        whiteboard.getI18nContext().t("whiteboard-picture-failed")
+      );
       return;
     }
     // Decoding takes a while: not in the middle of a gesture, and not on a
@@ -142,6 +160,10 @@ export class PictureTool extends WhiteboardTool<PictureItem> {
     whiteboard.addItem(newItem);
     whiteboard.setCurrentTool(whiteboard.getDefaultToolName() ?? "");
     whiteboard.setSelectedItemId(newItem.getId());
+    const i18n = whiteboard.getI18nContext();
+    whiteboard.announce(
+      i18n.t("whiteboard-added", { name: i18n.toolLabel(PICTURE_TOOL_NAME) })
+    );
   }
 
   /** A pasted picture (the first one, if there are several) is inserted. */

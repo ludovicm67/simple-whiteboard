@@ -166,6 +166,8 @@ export class ToolbarController implements ReactiveController {
       return;
     }
     if (!this.drawsFromKeyboard(tool)) {
+      // As a click does: picking it again runs it again (an action tool).
+      board.setCurrentTool(toolName);
       return;
     }
     // Focused first: a text editor takes the focus over once it is drawn.
