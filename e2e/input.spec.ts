@@ -164,6 +164,13 @@ test.describe("a tool picked during a drag", () => {
 
 test.describe("a drag never stays stuck", () => {
   test("when the middle button is pressed during it", async ({ page }) => {
+    // On Linux, a middle-button release pastes the primary selection, which
+    // a test before may have filled: that paste is not what this checks.
+    await page.evaluate(() =>
+      window.addEventListener("paste", (e) => e.stopImmediatePropagation(), {
+        capture: true,
+      })
+    );
     await setTool(page, "pen");
     const a = await canvasToClient(page, 300, 300);
     await page.mouse.move(a.x, a.y);
