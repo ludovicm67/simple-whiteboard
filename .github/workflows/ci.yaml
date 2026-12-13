@@ -21,6 +21,7 @@ jobs:
   test:
     name: Type-check, build and unit tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     defaults:
       run:
@@ -46,12 +47,18 @@ jobs:
       - name: Type-check the published declarations
         run: npm run check:types
 
+      # The site as GitHub Pages gets it, so a page that does not build fails
+      # here rather than after the merge.
+      - name: Build the site
+        run: npm run build:site
+
       - name: Run unit tests
         run: npm test
 
   e2e:
     name: E2E (${{ matrix.browser }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     strategy:
       fail-fast: false
@@ -76,8 +83,30 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
+      # The browser builds only change with Playwright's own version.
+      - name: Get the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Playwright browser
+        id: browser-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ steps.playwright.outputs.version }}
+
       - name: Install Playwright browser
+        if: steps.browser-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      # A cached browser still needs its system libraries.
+      - name: Install the browser's system dependencies
+        if: steps.browser-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps ${{ matrix.browser }}
+
+      # The package itself, which the tests also load (e2e/dist.spec.ts).
+      - name: Build the package
+        run: npm run build
 
       - name: Run end-to-end tests
         run: npm run test:e2e -- --project=${{ matrix.browser }}

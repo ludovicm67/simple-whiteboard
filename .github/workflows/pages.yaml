@@ -1,5 +1,7 @@
 name: Deploy on GitHub Pages
 
+# Every push to `main` is deployed (the site is the live preview of `main`),
+# once that commit passes CI.
 on:
   push:
     branches:
@@ -15,9 +17,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yaml
+    permissions:
+      contents: read
+
   build:
     name: Build the site
+    needs: ci
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     permissions:
       contents: read
@@ -59,6 +69,7 @@ jobs:
     name: Deploy
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     permissions:
       pages: write

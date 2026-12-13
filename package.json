@@ -77,6 +77,9 @@
     "a11y"
   ],
   "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
   "publishConfig": {
     "access": "public",
     "provenance": true

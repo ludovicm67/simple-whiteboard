@@ -24,6 +24,7 @@ jobs:
     name: Build
     needs: ci
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
 
@@ -57,6 +58,7 @@ jobs:
     # Never open the release PR or publish from a commit that fails CI.
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     permissions:
       contents: write
