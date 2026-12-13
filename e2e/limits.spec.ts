@@ -17,15 +17,6 @@ test.beforeEach(async ({ page }) => {
   await openApp(page);
 });
 
-/** What the board last announced to assistive technology. */
-const status = async (page: Page) =>
-  (
-    await page
-      .locator("simple-whiteboard")
-      .locator('[role="status"]')
-      .textContent()
-  )?.trim();
-
 /** What each tool says is wrong with each item on the board (`null`: fine). */
 const problems = (page: Page) =>
   page.evaluate(() => {
@@ -292,10 +283,13 @@ test("a board holds at most 10,000 items", async ({ page }) => {
     warnings.some((text) => text.includes(`at most ${MAX_ITEMS} items`))
   ).toBe(true);
 
-  // Drawing on a full board adds nothing, and says why.
+  // Drawing on a full board adds nothing, and warns as an import does.
+  warnings.length = 0;
   await drawShape(page, "rect", -100, -50, 50, 40);
   expect(await itemCount(page)).toBe(MAX_ITEMS);
-  await expect.poll(() => status(page)).toBe("The board is full");
+  await expect
+    .poll(() => warnings.some((text) => text.includes(`at most ${MAX_ITEMS}`)))
+    .toBe(true);
 });
 
 test("a blob: picture is only loaded when it holds a PNG, JPEG, GIF or WebP image", async ({

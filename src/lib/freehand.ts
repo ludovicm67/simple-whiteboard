@@ -109,7 +109,7 @@ export const fillableStroke =
     );
     // Checked first: sorting millions of edges takes seconds on its own.
     if (outline.length > MAX_OUTLINE_POINTS) {
-      return `${path}.path must not fill an outline of over ${MAX_OUTLINE_POINTS} points`;
+      return `${path}.path outline has over ${MAX_OUTLINE_POINTS} points`;
     }
     return mostEdgesAcross(outline, 0) > MAX_OUTLINE_CROSSINGS ||
       mostEdgesAcross(outline, 1) > MAX_OUTLINE_CROSSINGS

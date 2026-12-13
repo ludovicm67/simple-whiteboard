@@ -6,8 +6,8 @@ import {
 import { BoundingRect, DrawingContext, ResizeHandle } from "../../lib/types";
 import { fitPointsToBox } from "../../lib/selectionBox";
 import {
-  blobPictureProblem,
   isAllowedPictureSrc,
+  isLoadablePicture,
   pictureSizeProblem,
   pictureSrcProblem,
 } from "../../lib/pictureSrc";
@@ -149,8 +149,8 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
     });
     // What a `blob:` URL holds is only known once read: an SVG image there
     // would be drawn too, however long it takes. Refused, it fails to load.
-    void blobPictureProblem(src).then((problem) =>
-      problem ? image.onerror?.(problem) : (image.src = src)
+    void isLoadablePicture(src).then((loadable) =>
+      loadable ? (image.src = src) : image.onerror?.("")
     );
   }
 

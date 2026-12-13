@@ -600,10 +600,7 @@ export class ClipboardController implements ReactiveController {
       board.setCurrentTool(board.getDefaultToolName());
     }
     board.batch(() => items.forEach((item) => board.addItem(item, true)));
-    // A full board takes no more (see `MAX_ITEMS`).
-    const ids = items
-      .map((item) => item.getId())
-      .filter((id) => board.getItemById(id));
+    const ids = items.map((item) => item.getId());
     board.setSelectedItemIds(ids);
     board.draw();
     return ids;

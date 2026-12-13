@@ -182,7 +182,7 @@ export class ItemStore {
   /**
    * Replace every item with the given exported ones. Malformed entries and
    * entries of an unknown type are skipped (or throw, with `shouldThrow`), and
-   * later duplicates of an id replace earlier ones. A list of more than
+   * of several items with one id, the last one is kept. A list of more than
    * `MAX_ITEMS` items is refused as a whole.
    *
    * @returns Whether the items were loaded.
@@ -191,10 +191,7 @@ export class ItemStore {
     items: ExportedWhiteboardItem<WhiteboardItemType>[],
     shouldThrow = false
   ): boolean {
-    if (!Array.isArray(items)) {
-      return false;
-    }
-    if (items.length > MAX_ITEMS) {
+    if (!Array.isArray(items) || items.length > MAX_ITEMS) {
       if (shouldThrow) {
         throw new Error(FULL);
       }
@@ -202,31 +199,25 @@ export class ItemStore {
       return false;
     }
     // Built aside first, so a throw half-way leaves the board untouched.
-    const built: WhiteboardItem<WhiteboardItemType>[] = [];
-    for (const item of items) {
-      const newItem = this.buildItem(item, shouldThrow);
-      if (newItem) {
-        built.push(newItem);
-      }
-    }
-    return this.setItems(built);
+    return this.setItems(
+      items
+        .map((item) => this.buildItem(item, shouldThrow))
+        .filter((item) => item !== null)
+    );
   }
 
   /**
-   * Replace every item with the given live ones. Later items with the id of
-   * an earlier one replace it; a list of more than `MAX_ITEMS` items is
+   * Replace every item with the given live ones. Of several items with one
+   * id, the last one is kept (where the first one was); a list of more than `MAX_ITEMS` items is
    * refused as a whole.
    *
    * @returns Whether the items were set.
    */
   setItems(items: WhiteboardItem<WhiteboardItemType>[]): boolean {
-    const given = Array.isArray(items) ? items.filter(isLiveItem) : null;
-    const byId = new Map<string, WhiteboardItem<WhiteboardItemType>>();
-    given?.forEach((item) => {
-      byId.delete(item.getId());
-      byId.set(item.getId(), item);
-    });
-    if (!given || byId.size > MAX_ITEMS) {
+    const given = Array.isArray(items) ? items.filter(isLiveItem) : [];
+    // In the place of the first one, the last one.
+    const byId = new Map(given.map((item) => [item.getId(), item]));
+    if (!Array.isArray(items) || byId.size > MAX_ITEMS) {
       console.warn(FULL);
       return false;
     }

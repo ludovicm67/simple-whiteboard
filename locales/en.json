@@ -93,7 +93,6 @@
   "whiteboard-cut": "Cut",
   "whiteboard-duplicated": "Duplicated",
   "whiteboard-empty": "The board is empty",
-  "whiteboard-full": "The board is full",
   "whiteboard-hint": "Press Enter to move through the items, {{selectAll}} to select them all, arrow keys to move the selection or pan the board, Backspace to delete it, Escape to deselect, Shift+F10 for more actions. With a drawing tool, Enter adds its shape in the middle of the view; Alt+arrow keys resize the selection.",
   "whiteboard-label": "Whiteboard drawing area",
   "whiteboard-moved": "Selection moved",

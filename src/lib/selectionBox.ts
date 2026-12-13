@@ -318,17 +318,18 @@ export const moveWithinWorld = (
     ? [moveWithin(dx, box.x, box.width), moveWithin(dy, box.y, box.height)]
     : [dx, dy];
 
+/** A point moved to the nearest one within the limits of the world. */
+export const inWorld = (x: number, y: number) => ({
+  x: moveWithin(x, 0, 0),
+  y: moveWithin(y, 0, 0),
+});
+
 /** `box` cut to the limits of the world (see `moveWithin`). */
-export const clipToWorld = (box: Box): Box => {
-  const x = moveWithin(box.x, 0, 0);
-  const y = moveWithin(box.y, 0, 0);
-  return {
-    x,
-    y,
-    width: Math.max(0, moveWithin(box.x + box.width, 0, 0) - x),
-    height: Math.max(0, moveWithin(box.y + box.height, 0, 0) - y),
-  };
-};
+export const clipToWorld = (box: Box): Box =>
+  boxFromPoints(
+    inWorld(box.x, box.y),
+    inWorld(box.x + box.width, box.y + box.height)
+  );
 
 /**
  * Whether the boxes, turned by any angle about `pivot`, stay within the

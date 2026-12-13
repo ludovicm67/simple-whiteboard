@@ -93,7 +93,6 @@
   "whiteboard-cut": "Kesildi",
   "whiteboard-duplicated": "Çoğaltıldı",
   "whiteboard-empty": "Tahta boş",
-  "whiteboard-full": "Tahta dolu",
   "whiteboard-hint": "Ögeler arasında geçmek için Enter'a, tümünü seçmek için {{selectAll}} tuşlarına, seçimi veya tahtayı taşımak için ok tuşlarına, silmek için Geri tuşuna, seçimi kaldırmak için Escape tuşuna, daha fazla işlem için Shift+F10 tuşlarına basın. Bir çizim aracıyla Enter, şeklini görünümün ortasına ekler; Alt+ok tuşları seçimi yeniden boyutlandırır.",
   "whiteboard-label": "Beyaz tahta çizim alanı",
   "whiteboard-moved": "Seçim taşındı",

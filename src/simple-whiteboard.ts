@@ -34,7 +34,7 @@ import { ClipboardController } from "./controllers/clipboard";
 import { ContextMenuController } from "./controllers/contextMenu";
 import { HIT_TOLERANCE } from "./lib/canvas";
 import { isApple, defineElement } from "./lib/dom";
-import { MAX_COORDINATE, MAX_ITEMS } from "./lib/validate";
+import { MAX_COORDINATE } from "./lib/validate";
 import { styles } from "./styles";
 
 import "./components/menu";
@@ -1225,12 +1225,7 @@ export class SimpleWhiteboard extends LitElement {
     item: WhiteboardItem<WhiteboardItemType>,
     sendEvent: boolean = true,
   ) {
-    if (!this.store.addItem(item, sendEvent)) {
-      // No room left (see `MAX_ITEMS`): said to the user who drew it.
-      if (sendEvent && this.getItems().length >= MAX_ITEMS) {
-        this.announce(this.i18nContext.t("whiteboard-full"));
-      }
-    } else if (!sendEvent) {
+    if (this.store.addItem(item, sendEvent) && !sendEvent) {
       this.history.absorb([item.getId()]);
     }
   }

@@ -93,7 +93,6 @@
   "whiteboard-cut": "Recortado",
   "whiteboard-duplicated": "Duplicado",
   "whiteboard-empty": "O quadro está vazio",
-  "whiteboard-full": "O quadro está cheio",
   "whiteboard-hint": "Pressione Enter para percorrer os itens, {{selectAll}} para selecionar todos, as setas para mover a seleção ou o quadro, Backspace para excluí-la, Escape para desmarcar e Shift+F10 para mais ações. Com uma ferramenta de desenho, Enter adiciona sua forma no centro da visualização; Alt+setas redimensiona a seleção.",
   "whiteboard-label": "Área de desenho do quadro branco",
   "whiteboard-moved": "Seleção movida",

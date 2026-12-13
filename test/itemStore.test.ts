@@ -556,7 +556,8 @@ test("setItems keeps one item per id, the last one", () => {
   const store = new ItemStore(host as any);
   const [a1, b, a2] = [makeItem("a"), makeItem("b"), makeItem("a")];
   store.setItems([a1, b, a2, null] as any);
-  assert.deepEqual(store.getItems(), [b, a2]);
+  // Where the first one was.
+  assert.deepEqual(store.getItems(), [a2, b]);
   assert.equal(a1.removed, true);
   assert.equal(a2.removed, false);
 });

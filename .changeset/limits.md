@@ -21,8 +21,8 @@ item can freeze a tab:
   browser cannot write WebP), smaller if need be, rather than being refused
   by other boards.
 - A board holds at most 10,000 items: further items are skipped, with a
-  console warning, and drawing on a full board says so. `importItems()` and
-  `setItems()` refuse a longer list as a whole.
+  console warning. `importItems()` and `setItems()` refuse a longer list as
+  a whole.
 - A `blob:` picture is only shown when it holds a PNG, JPEG, GIF or WebP
   image, like `data:` pictures.
 - `addItem()` with the id of an item already on the board replaces it (and

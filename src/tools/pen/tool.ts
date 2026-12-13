@@ -6,8 +6,8 @@ import { PenItem, PenItemOptions, PEN_DATA } from "./item";
 
 import "../../components/colorSelect";
 import { STROKE_COLORS } from "../../lib/palette";
-import { MAX_COORDINATE, strokePath, validate } from "../../lib/validate";
-import { clamp } from "../../lib/geometry";
+import { strokePath, validate } from "../../lib/validate";
+import { inWorld } from "../../lib/selectionBox";
 import type { Point } from "../../lib/types";
 
 export const PEN_TOOL_NAME = "pen";
@@ -59,10 +59,7 @@ export class PenTool extends WhiteboardTool<PenItem> {
     const point = this.getSimpleWhiteboardInstance()
       .getCoordsContext()
       .convertFromCanvas(x, y);
-    return {
-      x: clamp(point.x, -MAX_COORDINATE, MAX_COORDINATE),
-      y: clamp(point.y, -MAX_COORDINATE, MAX_COORDINATE),
-    };
+    return inWorld(point.x, point.y);
   }
 
   /** Add a stroke made of these points, and go on drawing it. */
@@ -128,10 +125,10 @@ export class PenTool extends WhiteboardTool<PenItem> {
 
   /** A pinch, not a drawing: the stroke started by the first finger goes. */
   public override handleDrawingCancel(): void {
-    cancelAnimationFrame(this.frame);
-    this.frame = 0;
     const id = this.currentItemId;
     this.currentItemId = null;
+    // With no stroke, this only drops the points still waiting.
+    this.flush();
     if (id) {
       this.getSimpleWhiteboardInstance().removeItemById(id, true);
     }
