@@ -358,6 +358,50 @@ test("a stroke zigzagging so much that filling it would freeze is refused", asyn
   expect(result).toEqual(["ok"]);
 });
 
+test("a stroke whose round corners would pile up is refused, however small", async ({
+  page,
+}) => {
+  const result = await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    const error = console.error;
+    console.error = () => {};
+    // Back and forth within 2 units: the points cross no line the points
+    // check looks at, but each sharp turn adds a round cap to the outline.
+    const tiny = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        x: i * 0.001,
+        y: i % 2 ? 1.9 : 0,
+      }));
+    const sharp = { size: 16, streamline: 0, smoothing: 0, thinning: 0 };
+    const started = performance.now();
+    try {
+      app.importItems([
+        { id: "p", type: "pen", data: { path: tiny(20000), options: sharp } },
+        {
+          id: "e",
+          type: "eraser",
+          data: { path: tiny(5000), options: { ...sharp, size: 50 } },
+        },
+        {
+          id: "dot",
+          type: "pen",
+          data: { path: tiny(50000), options: { ...sharp, size: 0.5 } },
+        },
+        { id: "ok", type: "pen", data: { path: tiny(200), options: sharp } },
+      ]);
+    } finally {
+      console.error = error;
+    }
+    return {
+      ids: app.getItems().map((item: any) => item.getId()),
+      ms: performance.now() - started,
+    };
+  });
+  expect(result.ids).toEqual(["ok"]);
+  // Checking costs one outline each, not seconds per frame.
+  expect(result.ms).toBeLessThan(5000);
+});
+
 test("tools that draw nothing take no items", async ({ page }) => {
   const result = await page.evaluate(() => {
     const app = document.getElementById("app") as any;

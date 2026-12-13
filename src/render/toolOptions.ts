@@ -5,6 +5,7 @@ import { getIconSvg } from "../lib/icons";
 import { WhiteboardItem, WhiteboardItemType } from "../lib/item";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
 import { arrangeOrder, type Placement } from "../lib/arrange";
+import { MAX_COORDINATE } from "../lib/validate";
 
 /**
  * The floating tool-options panel (top-left): the selected tool's own options
@@ -115,6 +116,7 @@ function renderSizeControls(board: SimpleWhiteboard): TemplateResult | null {
         type="number"
         inputmode="numeric"
         min="1"
+        max=${MAX_COORDINATE}
         step="1"
         ?disabled=${fixed}
         .value=${isTyping ? noChange : live(String(value))}

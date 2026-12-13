@@ -70,10 +70,10 @@ jobs:
           # This makes GitHub Actions fetch all Git history so that Changesets can generate changelogs with the correct commits
           fetch-depth: 0
 
+      # No npm cache: it is shared with jobs that run every dev dependency.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "lts/*"
-          cache: "npm"
 
       # No install scripts: this job can publish, so no dependency code runs
       # at install time.

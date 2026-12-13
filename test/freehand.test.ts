@@ -1,0 +1,98 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  MAX_OUTLINE_CROSSINGS,
+  fillableStroke,
+  mostEdgesAcross,
+} from "../src/lib/freehand.ts";
+import {
+  MAX_STROKE_CROSSINGS,
+  object,
+  strokePath,
+  validate,
+} from "../src/lib/validate.ts";
+
+const STROKE = fillableStroke(
+  object({ path: strokePath, options: object({}) })
+);
+
+const zigzag = (count: number, amplitude: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    x: i,
+    y: i % 2 ? amplitude : -amplitude,
+  }));
+
+test("edges across a line are counted exactly, at any scale", () => {
+  assert.equal(mostEdgesAcross([], 1), 0);
+  // A square: each horizontal line through it crosses its two sides.
+  const square = [
+    [0, 0],
+    [10, 0],
+    [10, 10],
+    [0, 10],
+  ];
+  assert.equal(mostEdgesAcross(square, 1), 2);
+  assert.equal(mostEdgesAcross(square, 0), 2);
+  // Edges that only touch at a corner do not count twice.
+  const bowtie = [
+    [0, 0],
+    [1, 1],
+    [2, 0],
+    [3, 1],
+    [4, 0],
+  ];
+  assert.equal(mostEdgesAcross(bowtie, 1), 4);
+  // A tiny zigzag still counts every edge, however small.
+  const tiny = Array.from({ length: 1000 }, (_, i) => [
+    i * 1e-3,
+    i % 2 ? 1e-3 : 0,
+  ]);
+  assert.equal(mostEdgesAcross(tiny, 1), 1000);
+});
+
+test("a freehand stroke may not fill an outline that freezes the board", () => {
+  const options = { size: 16, smoothing: 0.5, thinning: 0.5, streamline: 0.5 };
+  // Real strokes: a spiral, and shading back and forth 300 times.
+  const spiral = Array.from({ length: 20000 }, (_, i) => ({
+    x: Math.cos(i / 50) * (10 + i / 20),
+    y: Math.sin(i / 50) * (10 + i / 20),
+  }));
+  assert.equal(validate({ path: spiral, options }, STROKE), null);
+  const shading = [];
+  for (let row = 0; row < 300; row++) {
+    for (let k = 0; k <= 150; k++) {
+      shading.push({ x: row % 2 ? 300 - 2 * k : 2 * k, y: row * 3 });
+    }
+  }
+  assert.equal(validate({ path: shading, options }, STROKE), null);
+  // The widest zigzag the points check lets through still fills fine.
+  for (const size of [4, 500]) {
+    const path = zigzag(MAX_STROKE_CROSSINGS + 1, 400);
+    const sharp = { size, smoothing: 0, thinning: 0, streamline: 0 };
+    assert.equal(validate({ path, options: sharp }, STROKE), null);
+  }
+  // Points that zigzag within 2 units cross none of the points check's lines,
+  // but each sharp turn adds a round cap to the outline.
+  for (const [count, size] of [
+    [5000, 50],
+    [20000, 0.5],
+  ]) {
+    const path = Array.from({ length: count }, (_, i) => ({
+      x: i * 0.001,
+      y: i % 2 ? 1.9 : 0,
+    }));
+    assert.equal(validate(path, strokePath), null);
+    const sharp = { size, smoothing: 0, thinning: 0, streamline: 0 };
+    assert.match(
+      validate({ path, options: sharp }, STROKE)!,
+      new RegExp(`crosses a line more than ${MAX_OUTLINE_CROSSINGS} times`)
+    );
+  }
+  // The data check still runs first.
+  assert.match(validate({ path: [], options }, STROKE)!, /at least 1/);
+  assert.match(validate(null, STROKE)!, /must be an object/);
+});
+
+test("the outline limit follows the points limit", () => {
+  assert.equal(MAX_OUTLINE_CROSSINGS, 4 * MAX_STROKE_CROSSINGS);
+});
