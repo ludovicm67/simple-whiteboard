@@ -199,6 +199,12 @@ const REGION_SCHEMA = {
 /** How long `wait_for_changes` waits at most, in milliseconds. */
 const MAX_WAIT_MS = 300_000;
 
+/** How many of the user's changes `wait_for_changes` can catch up on. */
+const MAX_LOGGED_CHANGES = 2000;
+
+/** How many `wait_for_changes` cursors stay valid. */
+const MAX_CURSORS = 8;
+
 /** Largest side of a snapshot, in pixels. */
 const MAX_SNAPSHOT_SIDE = 2048;
 
@@ -236,11 +242,19 @@ export const createWhiteboardTools = (board: SimpleWhiteboard): DemoTool[] => {
   };
   type Detail = { type?: string; item?: Exported; itemId?: string };
   const userChangeListeners = new Set<(detail: Detail) => void>();
+  // The user's recent changes, numbered, so `wait_for_changes` can pick up
+  // from a `cursor` it returned and miss nothing made between two calls.
+  let revision = 0;
+  const changeLog: { revision: number; at: number; detail: Detail }[] = [];
   board.addEventListener("items-updated", (event) => {
     if (agentDepth > 0) {
       return;
     }
     const detail = (event as CustomEvent<Detail>).detail ?? {};
+    changeLog.push({ revision: ++revision, at: Date.now(), detail });
+    if (changeLog.length > MAX_LOGGED_CHANGES) {
+      changeLog.shift();
+    }
     userChangeListeners.forEach((listener) => listener(detail));
   });
 
@@ -471,25 +485,64 @@ export const createWhiteboardTools = (board: SimpleWhiteboard): DemoTool[] => {
 
   // --- wait_for_changes -------------------------------------------------------
 
-  const waitForChanges = (
-    region: BoundingRect | null,
-    timeoutMs: number,
-    quietMs: number,
-    ignore: Set<string>,
-    signal?: AbortSignal
-  ): Promise<unknown> => {
-    const before = new Map<string, { json: string; type: string }>();
-    const lastBounds = new Map<string, BoundingRect>();
+  /** The board as `wait_for_changes` compares it, at one moment. */
+  interface BoardState {
+    items: Map<string, { json: string; type: string }>;
+    bounds: Map<string, BoundingRect>;
+  }
+
+  const boardState = (): BoardState => {
+    const state: BoardState = { items: new Map(), bounds: new Map() };
     board.getItems().forEach((item) => {
-      before.set(item.getId(), {
+      state.items.set(item.getId(), {
         json: JSON.stringify(item.export()),
         type: item.getType(),
       });
       const box = boundsOf(item);
       if (box) {
-        lastBounds.set(item.getId(), box);
+        state.bounds.set(item.getId(), box);
       }
     });
+    return state;
+  };
+
+  /** The board as each recent cursor left it, oldest first. */
+  const cursors = new Map<number, BoardState>();
+
+  /** Remember the board now, and return a cursor to pick up from here. */
+  const saveCursor = (): number => {
+    cursors.delete(revision);
+    cursors.set(revision, boardState());
+    if (cursors.size > MAX_CURSORS) {
+      cursors.delete(cursors.keys().next().value as number);
+    }
+    return revision;
+  };
+
+  const waitForChanges = (
+    region: BoundingRect | null,
+    timeoutMs: number,
+    quietMs: number,
+    ignore: Set<string>,
+    since: number | null,
+    signal?: AbortSignal
+  ): Promise<unknown> => {
+    // From a cursor: the board as it was then, and the user's changes since.
+    const from = since ?? -1;
+    const saved = cursors.get(from);
+    const known =
+      saved !== undefined &&
+      (from === revision || (changeLog[0]?.revision ?? Infinity) <= from + 1);
+    const start = known ? saved : boardState();
+    const before = start.items;
+    const lastBounds = new Map(start.bounds);
+    const missed = known
+      ? changeLog.filter((change) => change.revision > from)
+      : [];
+    const note =
+      since !== null && !known
+        ? "Unknown or expired cursor: only changes from now on count."
+        : undefined;
     const relevant = new Set<string>();
     const started = Date.now();
 
@@ -525,7 +578,12 @@ export const createWhiteboardTools = (board: SimpleWhiteboard): DemoTool[] => {
         clearTimeout(deadline);
         userChangeListeners.delete(onChange);
         signal?.removeEventListener("abort", onAbort);
-        resolve({ ...result, waitedMs: Date.now() - started });
+        resolve({
+          ...result,
+          waitedMs: Date.now() - started,
+          cursor: saveCursor(),
+          ...(note ? { note } : {}),
+        });
       };
 
       const report = (changes: ReturnType<typeof diff>) => {
@@ -542,7 +600,7 @@ export const createWhiteboardTools = (board: SimpleWhiteboard): DemoTool[] => {
           itemsInRegion: inRegion,
           hint:
             "Call snapshot_region on the same region to see the drawing, " +
-            "then wait_for_changes again to keep listening.",
+            "then wait_for_changes again with `since: cursor` to keep listening.",
         });
       };
 
@@ -606,6 +664,15 @@ export const createWhiteboardTools = (board: SimpleWhiteboard): DemoTool[] => {
 
       const onAbort = () => finish({ status: "cancelled" });
 
+      // Changes made since the cursor count as if they had just been made;
+      // they settle as soon as the user has been quiet for `quietMs`.
+      missed.forEach((change) => onChange(change.detail));
+      if (quiet !== undefined) {
+        const idle = Date.now() - missed[missed.length - 1].at;
+        clearTimeout(quiet);
+        quiet = setTimeout(settle, Math.max(0, quietMs - idle));
+      }
+
       userChangeListeners.add(onChange);
       signal?.addEventListener("abort", onAbort);
       deadline = setTimeout(() => {
@@ -625,7 +692,7 @@ export const createWhiteboardTools = (board: SimpleWhiteboard): DemoTool[] => {
           message:
             "The user changed nothing" +
             (region ? " in the region" : "") +
-            " in time. Call wait_for_changes again to keep listening.",
+            " in time. Call wait_for_changes again with `since: cursor` to keep listening.",
         });
       }, timeoutMs);
     });
@@ -1074,9 +1141,11 @@ export const createWhiteboardTools = (board: SimpleWhiteboard): DemoTool[] => {
         "(added/updated items with bounds, data and grid cell), or " +
         '{ status: "timeout" } after `timeoutMs` (default 60000, max ' +
         "300000) with no change. Changes made by these tools (add_items, …) " +
-        "are ignored, as are items listed in `ignoreIds`. Only changes made " +
-        "after the call count: call it right after your own move. Typical " +
-        "loop: wait_for_changes → snapshot_region → react → wait again.",
+        "are ignored, as are items listed in `ignoreIds`. Every result has a " +
+        "`cursor`: pass it as `since` on the next call so changes made in " +
+        "between count too (without it, only changes made after the call " +
+        "count). Typical loop: wait_for_changes → snapshot_region → react → " +
+        "wait again with `since`.",
       inputSchema: {
         type: "object",
         properties: {
@@ -1095,6 +1164,11 @@ export const createWhiteboardTools = (board: SimpleWhiteboard): DemoTool[] => {
             items: { type: "string" },
             description: "Item ids whose changes are ignored (e.g. a frame).",
           },
+          since: {
+            type: "number",
+            description:
+              "The `cursor` of an earlier result: changes made since then count too.",
+          },
         },
       },
       annotations: { readOnlyHint: true },
@@ -1109,8 +1183,19 @@ export const createWhiteboardTools = (board: SimpleWhiteboard): DemoTool[] => {
         );
         const quietMs = num(input.quietMs, "quietMs", 1500, 300, 10_000);
         const ignore = new Set(stringList(input.ignoreIds, "ignoreIds"));
+        const since =
+          input.since === undefined
+            ? null
+            : num(input.since, "since", undefined, 0, Number.MAX_SAFE_INTEGER);
         return ok(
-          await waitForChanges(region, timeoutMs, quietMs, ignore, signal)
+          await waitForChanges(
+            region,
+            timeoutMs,
+            quietMs,
+            ignore,
+            since,
+            signal
+          )
         );
       },
     },

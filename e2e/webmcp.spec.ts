@@ -392,6 +392,44 @@ test.describe("WebMCP (demo page)", () => {
     expect(answer.waitedMs).toBeGreaterThanOrEqual(550);
   });
 
+  test("wait_for_changes catches up from a cursor", async ({ page }) => {
+    await openWithWebMCP(page);
+    const first = await callJson(page, "wait_for_changes", { timeoutMs: 300 });
+    expect(first.status).toBe("timeout");
+    expect(typeof first.cursor).toBe("number");
+
+    // The user draws between two calls.
+    await drawShape(page, "rect", -60, -40, 60, 40);
+    await expect.poll(() => itemCount(page)).toBe(1);
+
+    // Without a cursor, only later changes count, as before.
+    const fresh = await callJson(page, "wait_for_changes", { timeoutMs: 300 });
+    expect(fresh.status).toBe("timeout");
+
+    // From the cursor, the drawing counts, and the next cursor follows on.
+    const caught = await callJson(page, "wait_for_changes", {
+      since: first.cursor,
+      quietMs: 300,
+      timeoutMs: 5000,
+    });
+    expect(caught.status).toBe("changed");
+    expect(caught.added.map((i: any) => i.type)).toEqual(["rect"]);
+    expect(caught.cursor).toBeGreaterThan(first.cursor);
+    const after = await callJson(page, "wait_for_changes", {
+      since: caught.cursor,
+      timeoutMs: 300,
+    });
+    expect(after.status).toBe("timeout");
+
+    // An unknown cursor falls back to waiting for new changes.
+    const unknown = await callJson(page, "wait_for_changes", {
+      since: 123456,
+      timeoutMs: 300,
+    });
+    expect(unknown.status).toBe("timeout");
+    expect(unknown.note).toMatch(/cursor/);
+  });
+
   test("draw_diagram lays out boxes, labels and arrows", async ({ page }) => {
     const errors = trackErrors(page);
     await openWithWebMCP(page);

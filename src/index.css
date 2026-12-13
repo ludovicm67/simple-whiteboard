@@ -59,6 +59,8 @@ footer {
   justify-content: center;
   align-items: center;
   flex-wrap: wrap;
+  /* Spacing, not separators: nothing dangles where a row wraps. */
+  column-gap: 8px;
   min-height: 4svh;
   padding: 2px 0;
   background-color: light-dark(#f8f9fb, #1b1d22);
@@ -77,15 +79,15 @@ footer a {
 }
 
 /* Demo page: shown once WebMCP tools are registered (src/demo/webmcp.ts). */
-footer .webmcp-note span {
-  display: inline-block;
+footer .webmcp-note {
   padding: 0 8px;
 }
 
 @media screen and (max-width: 450px) {
   footer {
     min-height: 3svh;
-    font-size: 0.7rem;
+    column-gap: 0;
+    font-size: 0.8rem;
   }
 }
 
@@ -128,6 +130,6 @@ footer .webmcp-note span {
 
 /* Focus must stay visible on every interactive element. */
 :focus-visible {
-  outline: 2px solid #135aa0;
+  outline: 2px solid light-dark(#135aa0, #7ab4ff);
   outline-offset: 2px;
 }

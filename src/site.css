@@ -1331,3 +1331,37 @@ tbody td:first-child {
   border: 1px solid var(--border);
   color: var(--muted);
 }
+
+/* =================================================================== PRINT */
+
+/* Paper: light, no navigation, and code that wraps instead of being cut. */
+@media print {
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+  }
+  .nav,
+  .docs-nav,
+  .skip-link,
+  .code-copy {
+    display: none;
+  }
+  .docs {
+    display: block;
+    padding-block: 0;
+  }
+  /* The code blocks are dark: keep their background, or the text vanishes. */
+  .code {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    box-shadow: none;
+  }
+  pre,
+  .code pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .table-wrap {
+    overflow: visible;
+  }
+}

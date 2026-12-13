@@ -28,6 +28,7 @@
  * - Chrome guide: https://developer.chrome.com/docs/modern-web-guidance/guides/webmcp/webmcp
  */
 import type { SimpleWhiteboard } from "../simple-whiteboard";
+import { whenBoardReady } from "./boardReady";
 import { createWhiteboardTools, type DemoTool } from "./whiteboardTools";
 
 // --- Adapter: the only code that knows the WebMCP API ------------------------
@@ -124,19 +125,6 @@ export const registerTools = async (
 };
 
 // --- The demo page -------------------------------------------------------------
-
-/** Wait until the board and its tools are ready to be used. */
-const whenBoardReady = async (board: SimpleWhiteboard): Promise<void> => {
-  await customElements.whenDefined("simple-whiteboard");
-  await board.updateComplete;
-  // Tools register themselves on their element's first update.
-  const elements = [...board.querySelectorAll("*")].filter(
-    (el): el is HTMLElement & { updateComplete: Promise<unknown> } =>
-      el.localName.startsWith("simple-whiteboard--tool-") &&
-      "updateComplete" in el
-  );
-  await Promise.all(elements.map((el) => el.updateComplete));
-};
 
 const start = async (): Promise<void> => {
   const modelContext = getModelContext();
