@@ -1,9 +1,10 @@
 import { html, css, LitElement } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { getIconSvg } from "../lib/icons";
 import { SimpleWhiteboard } from "../simple-whiteboard";
 import { isClickWithoutPointer, notePointerPress } from "../lib/dom";
+import { defineElement } from "../lib/dom";
 
 /** Zoom levels offered by the picker, as ratios (1 = 100%). */
 const ZOOM_LEVELS = [0.25, 0.5, 0.75, 1, 1.5, 2, 4];
@@ -24,7 +25,7 @@ const ACTIVE_TOLERANCE = 0.005;
  * row). Unlike a `<select>`, it can also display the exact current zoom level
  * — including the in-between values produced by wheel or pinch zooming.
  */
-@customElement("simple-whiteboard-zoom-select")
+@defineElement("simple-whiteboard-zoom-select")
 export class SimpleWhiteboardZoomSelect extends LitElement {
   static styles = css`
     :host {

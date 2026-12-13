@@ -1,5 +1,5 @@
 import { LitElement, PropertyDeclaration, PropertyValues, html } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 import { I18nContext } from "./lib/locales";
 import { WhiteboardTool } from "./lib/tool";
 import {
@@ -33,13 +33,13 @@ import { clearArea, panToReveal, type ViewRect } from "./lib/clearArea";
 import { ClipboardController } from "./controllers/clipboard";
 import { ContextMenuController } from "./controllers/contextMenu";
 import { HIT_TOLERANCE } from "./lib/canvas";
-import { isApple } from "./lib/dom";
+import { isApple, defineElement } from "./lib/dom";
 import { MAX_COORDINATE } from "./lib/validate";
 import { styles } from "./styles";
 
 import "./components/menu";
 
-@customElement("simple-whiteboard")
+@defineElement("simple-whiteboard")
 export class SimpleWhiteboard extends LitElement {
   @property({ type: Boolean })
   debug = false;
@@ -249,6 +249,11 @@ export class SimpleWhiteboard extends LitElement {
 
   @state() private currentTool: string = "";
   @state() private previousTool: string = "";
+  // Whether the tool elements in the board at its first render have
+  // registered (`ready` has fired). Until then, `setCurrentTool()` only
+  // remembers the tool asked for, in `pendingTool`.
+  private toolsRegistered = false;
+  private pendingTool = "";
 
   static styles = styles;
 
@@ -267,13 +272,51 @@ export class SimpleWhiteboard extends LitElement {
     // Establish the initial history baseline (usually an empty board).
     this.history.reset();
 
-    // Just send a ready event ; the whiteboard element is available
-    const readyEvent = new CustomEvent("ready", {
-      detail: {
-        status: "ready",
-      },
+    // `ready` waits for the tool elements, so that items can be imported in
+    // its listener; the tool asked for (or the default one) is active by then.
+    void this.whenToolsRegistered().then(() => {
+      this.toolsRegistered = true;
+      if (this.pendingTool) {
+        this.setCurrentTool(this.pendingTool);
+      }
+      this.selectDefaultTool();
+      this.dispatchEvent(
+        new CustomEvent("ready", { detail: { status: "ready" } })
+      );
     });
-    this.dispatchEvent(readyEvent);
+  }
+
+  /**
+   * Wait until the tool elements in the board have registered. They do as
+   * soon as they are connected and defined, which can be later than the board
+   * (a separate module), and some are only rendered by another element
+   * (`simple-whiteboard--tool-defaults`): wait for each element in the tools
+   * slot to be defined, and for each element's first render, until no new
+   * element shows up.
+   */
+  private async whenToolsRegistered(): Promise<void> {
+    let count = -1;
+    let elements;
+    while ((elements = this.querySelectorAll("*")).length !== count) {
+      count = elements.length;
+      await Promise.allSettled(
+        [...elements].map(async (el) => {
+          if (el.slot === "tools") {
+            await customElements.whenDefined(el.localName);
+          }
+          await (el as { updateComplete?: unknown }).updateComplete;
+        })
+      );
+    }
+  }
+
+  /** Activate the default tool when no registered tool is active. */
+  private selectDefaultTool(): void {
+    const tools = this.registeredTools;
+    const name = this.getDefaultToolName();
+    if (!tools.has(this.currentTool) && tools.has(name)) {
+      this.setCurrentTool(name);
+    }
   }
 
   // Whether the focus was in the options panel before this render.
@@ -402,12 +445,18 @@ export class SimpleWhiteboard extends LitElement {
    * Ask the user to confirm an action, in a modal dialog rendered inside the
    * whiteboard. Tools use it before doing something destructive.
    *
-   * @param options The wording of the dialog.
+   * @param options The wording of the dialog. The buttons say "OK" and
+   * "Cancel" (in the board's language) unless given.
    * @returns A promise resolving to `true` when confirmed, `false` when the
-   * user cancelled (including with Escape or by dismissing the dialog).
+   * user cancelled (including with Escape or by dismissing the dialog), or
+   * when the board is not, or no longer, in the page.
    */
-  public confirm(options: ConfirmOptions): Promise<boolean> {
-    return this.confirmation.ask(options);
+  public confirm({
+    confirmLabel = "OK",
+    cancelLabel = this.i18nContext.t("clear-confirm-cancel"),
+    ...options
+  }: ConfirmOptions): Promise<boolean> {
+    return this.confirmation.ask({ ...options, confirmLabel, cancelLabel });
   }
 
   /** @internal */
@@ -662,6 +711,9 @@ export class SimpleWhiteboard extends LitElement {
 
     const toolName = tool.getName();
     this.registeredTools.set(toolName, tool);
+    if (this.toolsRegistered) {
+      this.selectDefaultTool();
+    }
     this.draw();
     this.requestUpdate();
 
@@ -672,6 +724,31 @@ export class SimpleWhiteboard extends LitElement {
       },
     });
     this.dispatchEvent(toolRegistered);
+  }
+
+  /**
+   * Remove a tool added with `registerTool()`, as a tool element does when it
+   * is taken out of the board. When it was the active tool, the default tool
+   * takes over. The items it drew stay on the board.
+   *
+   * @param tool The tool to remove; nothing happens when it is not the one
+   * registered under its name.
+   */
+  public unregisterTool(
+    tool: WhiteboardTool<WhiteboardItem<WhiteboardItemType>>,
+  ): void {
+    const name = tool.getName();
+    if (this.registeredTools.get(name) !== tool) {
+      return;
+    }
+    if (this.currentTool === name) {
+      tool.onToolUnselected();
+      this.currentTool = "";
+    }
+    this.registeredTools.delete(name);
+    this.selectDefaultTool();
+    this.draw();
+    this.requestUpdate();
   }
 
   requestUpdate(
@@ -825,17 +902,18 @@ export class SimpleWhiteboard extends LitElement {
 
   /**
    * Zoom and pan so every item shows, clear of the panels, without zooming
-   * in past 100%. With no item, go back to the starting view.
+   * in past 100%. With no item, go back to the starting view. A board with
+   * no size yet (not in the page, or hidden) is left as it is.
    */
   public fitToContent(): void {
     const coords = this.coordsContext;
     const box = groupBox(this.getItems());
+    const area = this.getClearViewRect();
+    const width = area.right - area.left;
+    const height = area.bottom - area.top;
     if (!box) {
       coords.reset();
-    } else {
-      const area = this.getClearViewRect();
-      const width = area.right - area.left;
-      const height = area.bottom - area.top;
+    } else if (width > 0 && height > 0) {
       coords.setZoom(
         clamp(
           Math.min(
@@ -1253,27 +1331,47 @@ export class SimpleWhiteboard extends LitElement {
     return this.currentTool;
   }
 
-  public setCurrentTool(tool: string, updatePreviousTool = true) {
-    const previousToolInstance = this.registeredTools.get(this.currentTool);
-    if (previousToolInstance) {
-      previousToolInstance.onToolUnselected();
+  /**
+   * Activate a tool by its name (e.g. `"pen"`), and fire `tool-updated`. The
+   * active tool picked again changes nothing. An action tool (see
+   * `WhiteboardTool.isAction()`, like Clear) runs, and the active tool stays.
+   * Before the tool elements have registered (before `ready`), the tool is
+   * activated once they have.
+   *
+   * @param tool The name of the tool.
+   * @param updatePreviousTool Whether the tool active until now becomes the
+   * one `getPreviousTool()` gives (by default).
+   * @returns `false`, with a warning, when no tool has that name.
+   */
+  public setCurrentTool(tool: string, updatePreviousTool = true): boolean {
+    if (!this.toolsRegistered) {
+      this.pendingTool = tool;
+      return true;
     }
+    const toolInstance = this.registeredTools.get(tool);
+    if (!toolInstance) {
+      console.warn(`simple-whiteboard: no tool is named "${tool}".`);
+      return false;
+    }
+    // A one-off action is not a mode: the active tool stays, and so does
+    // what it was doing (the selection, a text being edited).
+    if (toolInstance.isAction?.()) {
+      toolInstance.onToolSelected();
+      return true;
+    }
+    if (tool === this.currentTool) {
+      return true;
+    }
+    this.registeredTools.get(this.currentTool)?.onToolUnselected();
     if (updatePreviousTool) {
       this.previousTool = this.currentTool;
     }
     this.currentTool = tool;
-
-    const toolInstance = this.registeredTools.get(tool);
-    if (toolInstance) {
-      toolInstance.onToolSelected();
-      const toolUpdatedEvent = new CustomEvent("tool-updated", {
-        detail: {
-          type: "select",
-          name: toolInstance.getName(),
-        },
-      });
-      this.dispatchEvent(toolUpdatedEvent);
-    }
+    toolInstance.onToolSelected();
+    this.dispatchEvent(
+      new CustomEvent("tool-updated", { detail: { type: "select", name: tool } })
+    );
+    return true;
   }
 
   /** @internal */

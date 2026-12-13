@@ -1,4 +1,8 @@
-import { html, type ReactiveControllerHost } from "lit";
+import {
+  html,
+  type ReactiveController,
+  type ReactiveControllerHost,
+} from "lit";
 
 /**
  * The wording of a confirmation dialog.
@@ -6,8 +10,10 @@ import { html, type ReactiveControllerHost } from "lit";
 export interface ConfirmOptions {
   title: string;
   message: string;
-  confirmLabel: string;
-  cancelLabel: string;
+  /** The confirm button; "OK" when not given. */
+  confirmLabel?: string;
+  /** The cancel button; "Cancel", in the board's language, when not given. */
+  cancelLabel?: string;
 }
 
 /**
@@ -15,15 +21,16 @@ export interface ConfirmOptions {
  */
 export type ConfirmHost = ReactiveControllerHost & {
   readonly shadowRoot: ShadowRoot | null;
+  readonly isConnected: boolean;
 };
 
 /**
  * The modal confirmation dialog rendered inside the whiteboard, which tools use
  * before doing something destructive. See `SimpleWhiteboard.confirm()`.
  */
-export class ConfirmController {
+export class ConfirmController implements ReactiveController {
   // The confirmation currently being asked, if any.
-  private pending: (ConfirmOptions & {
+  private pending: (Required<ConfirmOptions> & {
     resolve: (confirmed: boolean) => void;
   }) | null = null;
 
@@ -32,7 +39,14 @@ export class ConfirmController {
   // dragging a text selection out of the dialog does not cancel it.
   private pressedBackdrop = false;
 
-  constructor(private readonly host: ConfirmHost) {}
+  constructor(private readonly host: ConfirmHost) {
+    host.addController(this);
+  }
+
+  /** Taken out of the page, the board can no longer be answered: cancelled. */
+  hostDisconnected(): void {
+    this.settle(false);
+  }
 
   /** Whether a confirmation is currently being asked. */
   get isOpen(): boolean {
@@ -45,16 +59,25 @@ export class ConfirmController {
    * @returns A promise resolving to `true` when confirmed, `false` when the
    * user cancelled (including with Escape or by dismissing the dialog).
    */
-  ask(options: ConfirmOptions): Promise<boolean> {
+  ask(options: Required<ConfirmOptions>): Promise<boolean> {
     // A second request would strand the first promise: settle it as cancelled.
     this.pending?.resolve(false);
+    // Out of the page, no dialog can show, and nobody can answer it.
+    if (!this.host.isConnected) {
+      return Promise.resolve(false);
+    }
 
     return new Promise<boolean>((resolve) => {
-      this.pending = { ...options, resolve };
+      const pending = (this.pending = { ...options, resolve });
       this.host.requestUpdate();
-      // The dialog only exists once Lit has rendered it.
+      // The dialog only exists once Lit has rendered it. By then, it may have
+      // been answered, or cancelled by the board leaving the page; a second
+      // request finds it open already.
       this.host.updateComplete.then(() => {
-        this.host.shadowRoot?.querySelector("dialog")?.showModal();
+        const dialog = this.host.shadowRoot?.querySelector("dialog");
+        if (this.pending === pending && dialog && !dialog.open) {
+          dialog.showModal();
+        }
       });
     });
   }

@@ -40,7 +40,8 @@ export class ClearTool extends WhiteboardTool<ClearItem> {
   }
 
   /**
-   * Called when the tool is selected.
+   * Called when the tool's button is pressed. As an action, the tool never
+   * becomes the active one: the tool in use stays, with its selection.
    *
    * Clearing throws away every item, so it asks first — unless the board is
    * already empty (nothing to lose, the click just resets the view) or the
@@ -67,19 +68,6 @@ export class ClearTool extends WhiteboardTool<ClearItem> {
     if (confirmed) {
       simpleWhiteboard.clearWhiteboard();
       simpleWhiteboard.announce(i18n.t("whiteboard-cleared"));
-    }
-
-    // Clearing is a one-off action, not a mode: go back to the previous tool
-    // whether or not the user went through with it. Answering the dialog takes
-    // as long as it takes, so only step aside if this tool is still the active
-    // one — the user may have picked another in the meantime.
-    const previousTool = simpleWhiteboard.getPreviousTool();
-    if (
-      simpleWhiteboard.getCurrentTool() === this.getName() &&
-      previousTool &&
-      previousTool !== this.getName()
-    ) {
-      simpleWhiteboard.setCurrentTool(previousTool, false);
     }
   }
 }

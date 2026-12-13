@@ -71,7 +71,9 @@ export abstract class WhiteboardTool<
 
   /**
    * Whether the tool's button runs a one-off action (like clearing the board)
-   * rather than switching to a mode: it is then not announced as a toggle.
+   * rather than switching to a mode: it is then not announced as a toggle,
+   * and never becomes the active tool. Its `onToolSelected()` runs, and the
+   * active tool stays as it was.
    *
    * @returns `false` by default.
    */
@@ -202,7 +204,7 @@ export abstract class WhiteboardTool<
     const onKeyDown = (e: KeyboardEvent) => {
       const swatches = [
         ...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(
-          "color-select"
+          "simple-whiteboard-color-select"
         ),
       ];
       const from = swatches.findIndex((swatch) =>
@@ -235,13 +237,13 @@ export abstract class WhiteboardTool<
     return html`<div class="color-row">
       <div role="radiogroup" aria-label=${label} @keydown=${onKeyDown}>
         ${colors.map(
-          (color, index) => html`<color-select
+          (color, index) => html`<simple-whiteboard-color-select
             color=${color}
             label=${colorName(color, (key) => i18n.t(key))}
             .tabbable=${index === tabbable}
             .selected=${current === color.toLowerCase()}
             @color-click=${(e: CustomEvent) => pick(e.detail.color)}
-          ></color-select>`
+          ></simple-whiteboard-color-select>`
         )}
       </div>
       <input

@@ -2,6 +2,7 @@ import { LitElement } from "lit";
 import { SimpleWhiteboard } from "../simple-whiteboard";
 import { WhiteboardTool, WhiteboardToolBuilder } from "./tool";
 import { WhiteboardItem, WhiteboardItemType } from "./item";
+import { findParentWhiteboard } from "./dom";
 
 export interface WhiteboardElementInterface {}
 
@@ -13,7 +14,8 @@ export abstract class WhiteboardElement<
 {
   private simpleWhiteboardInstance?: SimpleWhiteboard;
   private toolBuilder: WhiteboardToolBuilder<ToolType>;
-  private tool?: ToolType;
+  /** The tool, once the element is in a board; see `getTool()`. */
+  protected tool?: ToolType;
 
   constructor(toolBuilder: WhiteboardToolBuilder<ToolType>) {
     super();
@@ -53,32 +55,42 @@ export abstract class WhiteboardElement<
    * @returns The nearest `SimpleWhiteboard` element or `null` if not found.
    */
   protected lookupSimpleWhiteboardInstance(): SimpleWhiteboard | null {
-    let current: Node | null = this;
-
-    while (current) {
-      current =
-        current.parentNode || (current.getRootNode() as ShadowRoot).host;
-      if (
-        current &&
-        (current as HTMLElement).tagName &&
-        (current as HTMLElement).tagName.toLowerCase() === "simple-whiteboard"
-      ) {
-        return current as SimpleWhiteboard;
-      }
-    }
-    return null;
+    return findParentWhiteboard(this);
   }
 
-  protected firstUpdated(): void {
-    // Just make sure that we can have a reference to the SimpleWhiteboard instance
-    const simpleWhiteboardInstance = this.lookupSimpleWhiteboardInstance();
-    if (!simpleWhiteboardInstance) {
-      throw new Error(
-        "The element must be a child of a SimpleWhiteboard element."
-      );
+  /**
+   * The tool registers with the board it is placed in as soon as it is
+   * connected, so it is there before the board fires `ready`. Outside a
+   * board, it waits until it is placed in one.
+   */
+  connectedCallback(): void {
+    super.connectedCallback();
+    const board = this.lookupSimpleWhiteboardInstance();
+    if (!board) {
+      return;
     }
-    this.simpleWhiteboardInstance = simpleWhiteboardInstance;
-    this.tool = this.toolBuilder(this.simpleWhiteboardInstance);
-    this.simpleWhiteboardInstance.registerTool(this.tool);
+    // The tool belongs to one board: moved to another, it is built again.
+    if (board !== this.simpleWhiteboardInstance || !this.tool) {
+      this.simpleWhiteboardInstance = board;
+      this.tool = this.toolBuilder(board);
+      // So that a subclass applies its settings to the new tool.
+      this.requestUpdate();
+    }
+    if (board.getToolInstance(this.tool.getName()) !== this.tool) {
+      board.registerTool(this.tool);
+    }
+  }
+
+  /**
+   * Taken out of its board, the tool leaves it. When the whole board is
+   * taken out of the page (moved elsewhere), the tool stays registered, so
+   * the board keeps working while it is detached and once it is back.
+   */
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    const board = this.simpleWhiteboardInstance;
+    if (this.tool && board?.isConnected) {
+      board.unregisterTool(this.tool);
+    }
   }
 }

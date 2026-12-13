@@ -186,7 +186,7 @@ test("an option set in the panel is its own undo step", async ({ page }) => {
   await expect(undo).toHaveAttribute("aria-disabled", "true");
 
   await board
-    .locator('[role="radiogroup"][aria-label="Stroke"] color-select[label="Red"]')
+    .locator('[role="radiogroup"][aria-label="Stroke"] simple-whiteboard-color-select[label="Red"]')
     .click();
   // Not recorded yet, but it can already be undone.
   await expect(undo).toHaveAttribute("aria-disabled", "false");
@@ -776,7 +776,8 @@ test.describe("a text left empty", () => {
     await setTool(page, "text");
     const at = await worldToClient(page, 0, 0);
     await page.mouse.click(at.x, at.y);
-    await setTool(page, "pointer");
+    // The text tool has handed over to the selection tool: another one.
+    await setTool(page, "rect");
     await expect.poll(() => itemTypes(page)).toEqual(["rect"]);
 
     await setTool(page, "text");

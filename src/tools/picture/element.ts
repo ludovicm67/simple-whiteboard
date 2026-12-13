@@ -1,13 +1,14 @@
 import { WhiteboardElement } from "../../lib/element";
-import { customElement, property } from "lit/decorators.js";
+import { property } from "lit/decorators.js";
 import { PictureTool } from "./tool";
 import { SimpleWhiteboard } from "../../simple-whiteboard";
 import { itemBuilder } from "./item";
+import { defineElement } from "../../lib/dom";
 
 const toolBuilder = (simpleWhiteboardInstance: SimpleWhiteboard) =>
   new PictureTool(simpleWhiteboardInstance, itemBuilder);
 
-@customElement("simple-whiteboard--tool-picture")
+@defineElement("simple-whiteboard--tool-picture")
 export class PictureElement extends WhiteboardElement<PictureTool> {
   @property({ type: Number })
   public maxWidth = 1200;
@@ -19,13 +20,10 @@ export class PictureElement extends WhiteboardElement<PictureTool> {
     super(toolBuilder);
   }
 
-  protected updated(changedProperties: Map<string | number | symbol, unknown>) {
-    const tool = this.getTool();
-    if (changedProperties.has("maxWidth")) {
-      tool.setMaxWidth(this.maxWidth);
-    }
-    if (changedProperties.has("maxHeight")) {
-      tool.setMaxHeight(this.maxHeight);
-    }
+  protected updated() {
+    // On every update: the tool is built again when the element moves to
+    // another board, and there is none outside a board.
+    this.tool?.setMaxWidth(this.maxWidth);
+    this.tool?.setMaxHeight(this.maxHeight);
   }
 }

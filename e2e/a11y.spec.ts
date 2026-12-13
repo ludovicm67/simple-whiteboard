@@ -283,18 +283,20 @@ test.describe("accessibility", () => {
       const app = document.getElementById("app") as any;
       app.shadowRoot.querySelector('.tools button[tabindex="0"]').focus();
     });
+    // The tab stop is on the active tool, the selection tool at load.
+    expect(await focused(page)).toBe("Selection");
+    await page.keyboard.press("ArrowLeft");
     expect(await focused(page)).toBe("Move (view)");
     await page.keyboard.press("ArrowRight");
     expect(await focused(page)).toBe("Selection");
     await page.keyboard.press("Home");
     expect(await focused(page)).toBe("Move (view)");
-    await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
     expect(
       await page.evaluate(() =>
         (document.getElementById("app") as any).getCurrentTool()
       )
-    ).toBe("pointer");
+    ).toBe("move");
   });
 
   test("items can be selected, moved and deleted from the keyboard", async ({
@@ -607,7 +609,7 @@ test.describe("accessibility", () => {
       app.setSelectedItemId("a");
     });
     await expect(
-      board.locator('color-select[label="Schwarz"]').first()
+      board.locator('simple-whiteboard-color-select[label="Schwarz"]').first()
     ).toBeAttached();
     await expect(
       board.locator("simple-whiteboard-menu").locator(".menu-button")

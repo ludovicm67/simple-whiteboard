@@ -1,5 +1,4 @@
 import { LitElement, html } from "lit";
-import { customElement } from "lit/decorators.js";
 
 // Import all the tools
 import "./move/element";
@@ -14,8 +13,9 @@ import "./sticky/element";
 import "./picture/element";
 import "./eraser/element";
 import "./clear/element";
+import { defineElement } from "../lib/dom";
 
-@customElement("simple-whiteboard--tool-defaults")
+@defineElement("simple-whiteboard--tool-defaults")
 export class DefaultTools extends LitElement {
   // This is a workaround to prevent LitElement from creating a shadow root.
   createRenderRoot() {
