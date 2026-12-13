@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { throttle } from "../src/lib/time.ts";
+import { fileStamp, throttle } from "../src/lib/time.ts";
 
 test("runs the leading call immediately", () => {
   let calls = 0;
@@ -39,4 +39,10 @@ test("coalesces rapid calls and runs a single trailing call", (t) => {
 
   t.mock.timers.tick(100);
   assert.equal(calls, 2, "the trailing call runs after the window elapses");
+});
+
+test("fileStamp gives the local date and time, without colons", () => {
+  // The same moment, read on the user's clock (whatever its time zone).
+  const date = new Date(2026, 11, 13, 9, 5, 7);
+  assert.equal(fileStamp(date), "2026-12-13T09-05-07");
 });

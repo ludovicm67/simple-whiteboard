@@ -837,7 +837,8 @@ export class SimpleWhiteboard extends LitElement {
 
     // Make sure to update the locale in the i18n context if the 'locale' property changes
     if (name === "locale" && this.i18nContext && this.locale !== oldValue) {
-      this.i18nContext.setLocale(this.locale);
+      // A removed attribute leaves `null`: back to English.
+      this.i18nContext.setLocale(this.locale || "en");
     }
 
     super.requestUpdate(name, oldValue, options);
@@ -1183,11 +1184,11 @@ export class SimpleWhiteboard extends LitElement {
 
   render() {
     return html`
-      <div class="root" lang=${this.locale} style="cursor: ${this.cursor}" @dragover=${this.handleDrop} @drop=${this.handleDrop}>
+      <div class="root" lang=${this.i18nContext.getResolvedLocale()} style="cursor: ${this.cursor}" @dragover=${this.handleDrop} @drop=${this.handleDrop}>
         ${this.renderMenu()}
 
         <slot name="tools"></slot>
-        <div id="tools-tooltip"></div>
+        <div id="tools-tooltip" aria-hidden="true"></div>
 
         ${this.renderToolsList()} ${renderToolsOptions(this)}
         ${renderFooterTools(this)}
@@ -1216,7 +1217,7 @@ export class SimpleWhiteboard extends LitElement {
 
         <p id="whiteboard-hint" class="visually-hidden">
           ${this.i18nContext.t("whiteboard-hint", {
-            selectAll: isApple() ? "Cmd+A" : "Ctrl+A",
+            selectAll: `${isApple() ? "Cmd" : this.i18nContext.t("key-ctrl")}+A`,
           })}
         </p>
         <p class="visually-hidden" role="status" aria-live="polite">

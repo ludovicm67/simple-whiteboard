@@ -268,6 +268,9 @@ export class ToolbarController implements ReactiveController {
         </button>`;
     });
 
+    // The draw hint is `hidden`: it describes the active tool's button
+    // (a description can come from hidden text), rather than being read out
+    // on its own when browsing the page.
     return html`<div
       class="tools"
       role="toolbar"
@@ -277,7 +280,7 @@ export class ToolbarController implements ReactiveController {
       @keydown=${(e: KeyboardEvent) => this.handleKeyDown(e)}
     >
       ${tools}
-      <span id="toolbar-draw-hint" class="visually-hidden"
+      <span id="toolbar-draw-hint" hidden
         >${board.getI18nContext().t("toolbar-draw-hint")}</span
       >
     </div>`;

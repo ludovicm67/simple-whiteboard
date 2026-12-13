@@ -148,44 +148,16 @@ export class PenTool extends WhiteboardTool<PenItem> {
   public override renderToolOptions(item: PenItem | null) {
     const whiteboard = this.getSimpleWhiteboardInstance();
     const i18n = whiteboard.getI18nContext();
-
-    // Case: no item selected = new item
-    if (!item) {
-      const currentOptions = this.getCurrentOptions();
-      return html`
-        <p>${i18n.t("tool-options-size")}</p>
-        <input
-          class="width-100-percent"
-          type="range"
-          aria-label=${i18n.t("tool-options-size")}
-          min="1"
-          max="50"
-          step="7"
-          .value=${currentOptions.size}
-          @input=${(e: Event) => {
-            const target = e.target as HTMLInputElement;
-            this.updateCurrentOptions({
-              size: parseInt(target.value, 10),
-            });
-          }}
-        />
-        <p>${i18n.t("tool-options-color")}</p>
-        ${this.renderColorSelect(
-          i18n.t("tool-options-color"),
-          STROKE_COLORS,
-          currentOptions.color || "#000000",
-          (color) => {
-            this.updateCurrentOptions({
-              color: color,
-            });
-          }
-        )}
-      `;
-    }
-
-    // Case: item selected
-    const currentOptions = item.getOptions();
-    const itemId = item.getId();
+    // The selected stroke's options, or (with none) the next stroke's.
+    const currentOptions = item ? item.getOptions() : this.getCurrentOptions();
+    const set = (options: Partial<PenItemOptions>) => {
+      this.updateCurrentOptions(options);
+      if (item) {
+        whiteboard.partialItemUpdateById(item.getId(), {
+          options: { ...currentOptions, ...options },
+        });
+      }
+    };
     return html`
       <p>${i18n.t("tool-options-size")}</p>
       <input
@@ -196,35 +168,17 @@ export class PenTool extends WhiteboardTool<PenItem> {
         max="50"
         step="7"
         .value=${currentOptions.size}
-        @input=${(e: Event) => {
-          const target = e.target as HTMLInputElement;
-          const value = parseInt(target.value, 10);
-
-          this.updateCurrentOptions({
-            size: value,
-          });
-
-          whiteboard.partialItemUpdateById(itemId, {
-            options: { ...currentOptions, size: value },
-          });
-        }}
+        @input=${(e: Event) =>
+          set({ size: parseInt((e.target as HTMLInputElement).value, 10) })}
       />
       <p>${i18n.t("tool-options-color")}</p>
       ${this.renderColorSelect(
         i18n.t("tool-options-color"),
         STROKE_COLORS,
         currentOptions.color || "#000000",
-        (color) => {
-          this.updateCurrentOptions({
-            color: color,
-          });
-
-          whiteboard.partialItemUpdateById(itemId, {
-            options: { ...currentOptions, color: color },
-          });
-        }
+        (color) => set({ color })
       )}
-      ${this.renderDeleteButton(item)}
+      ${item ? this.renderDeleteButton(item) : null}
     `;
   }
 

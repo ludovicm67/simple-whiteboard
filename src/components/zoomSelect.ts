@@ -5,6 +5,7 @@ import { getIconSvg } from "../lib/icons";
 import { SimpleWhiteboard } from "../simple-whiteboard";
 import { isClickWithoutPointer, notePointerPress } from "../lib/dom";
 import { defineElement } from "../lib/dom";
+import { dropdownStyles, listStep } from "./dropdown";
 
 /** Zoom levels offered by the picker, as ratios (1 = 100%). */
 const ZOOM_LEVELS = [0.25, 0.5, 0.75, 1, 1.5, 2, 4];
@@ -27,7 +28,9 @@ const ACTIVE_TOLERANCE = 0.005;
  */
 @defineElement("simple-whiteboard-zoom-select")
 export class SimpleWhiteboardZoomSelect extends LitElement {
-  static styles = css`
+  static styles = [
+    dropdownStyles,
+    css`
     :host {
       /* The tokens (--sw-*) are inherited from the whiteboard. */
       position: relative;
@@ -81,19 +84,10 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
 
     /* The footer sits at the bottom of the board, so the list opens upwards. */
     .dropdown {
-      list-style-type: none;
       position: absolute;
       bottom: calc(100% + 10px);
       left: -4px;
       min-width: 100%;
-      margin: 0;
-      padding: 4px;
-      background-color: var(--sw-surface-translucent);
-      -webkit-backdrop-filter: var(--sw-glass);
-      backdrop-filter: var(--sw-glass);
-      box-shadow: var(--sw-highlight), var(--sw-shadow);
-      border: 1px solid var(--sw-border);
-      border-radius: var(--sw-radius);
       display: none;
       /* The room above the button, in the board (see \`updated()\`). */
       max-height: var(--sw-zoom-list-space, none);
@@ -107,21 +101,9 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
     }
 
     .zoom-item {
-      width: 100%;
-      font: inherit;
-      text-align: left;
-      background: none;
-      border: none;
-      display: flex;
-      align-items: center;
       gap: 8px;
-      font-size: 13.5px;
       font-variant-numeric: tabular-nums;
       padding: 7px 10px;
-      border-radius: var(--sw-radius-sm);
-      cursor: pointer;
-      white-space: nowrap;
-      color: var(--sw-text);
     }
     .zoom-item:hover {
       background-color: var(--sw-hover);
@@ -159,21 +141,16 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
       }
     }
 
-    /* The board's own rule does not reach into this shadow root. */
-    @media (prefers-reduced-motion: reduce) {
-      .dropdown {
-        animation: none;
-      }
-    }
-
-    /* High contrast: the chosen level is marked by more than its colour. */
+    /* High contrast: the chosen level is marked by more than its colour
+       (and by its focus ring, once focused). */
     @media (forced-colors: active) {
-      .zoom-item.active {
+      .zoom-item.active:not(:focus-visible) {
         outline: 2px solid Highlight;
         outline-offset: -2px;
       }
     }
-  `;
+  `,
+  ];
 
   @property()
   instance: SimpleWhiteboard | null = null;
@@ -185,6 +162,12 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
    */
   @property({ type: Number })
   zoom = 1;
+
+  /**
+   * The board's language, passed in like the zoom so the labels follow it.
+   */
+  @property()
+  locale = "en";
 
   @state()
   isOpen = false;
@@ -258,25 +241,16 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
     if (index < 0) {
       return;
     }
-    let next: number;
-    switch (e.key) {
-      case "ArrowDown":
-        next = (index + 1) % items.length;
-        break;
-      case "ArrowUp":
-        next = (index - 1 + items.length) % items.length;
-        break;
-      case "Home":
-        next = 0;
-        break;
-      case "End":
-        next = items.length - 1;
-        break;
-      case "Tab":
+    const next = listStep(e.key, index, items.length);
+    if (next === undefined) {
+      if (e.key === "Tab") {
+        // Closed now, before the browser moves the focus on, from the
+        // button: Firefox drops the focus of a hidden level to the page.
         this.isOpen = false;
-        return;
-      default:
-        return;
+        this.performUpdate();
+        this.shadowRoot?.querySelector<HTMLElement>(".zoom-button")?.focus();
+      }
+      return;
     }
     e.preventDefault();
     // The board's own arrow keys (nudging, panning) stay out of it.
@@ -290,7 +264,9 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
   }
 
   private label(level: number): string {
-    return `${Math.round(level * 100)}%`;
+    return new Intl.NumberFormat(this.locale, { style: "percent" }).format(
+      level
+    );
   }
 
   /**
@@ -312,13 +288,15 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
   }
 
   render() {
-    const title = this.instance?.getI18nContext().t("footer-zoom") ?? "Zoom";
-
+    const i18n = this.instance?.getI18nContext();
+    // No title: next to the label, it would be read again, as the button's
+    // description.
     return html`
       <button
         class="zoom-button ${this.isOpen ? "open" : ""}"
-        title=${title}
-        aria-label=${`${title} ${this.label(this.zoom)}`}
+        aria-label=${`${i18n?.t("footer-zoom") ?? "Zoom"} ${this.label(
+          this.zoom
+        )}`}
         aria-haspopup="true"
         aria-expanded=${this.isOpen}
         @pointerdown=${notePointerPress}
@@ -363,10 +341,7 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
             <span class="zoom-check"
               >${unsafeHTML(getIconSvg("Maximize", { width: 15, height: 15 }))}</span
             >
-            <span
-              >${this.instance?.getI18nContext().t("footer-zoom-fit") ??
-              "Fit to content"}</span
-            >
+            <span>${i18n?.t("footer-zoom-fit") ?? "Fit to content"}</span>
           </button>
         </li>
         <li role="separator" class="zoom-separator"></li>

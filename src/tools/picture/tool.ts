@@ -2,7 +2,12 @@ import { html, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { WhiteboardTool } from "../../lib/tool";
 import { getIconSvg } from "../../lib/icons";
-import { MAX_PICTURE_SRC_LENGTH, PictureItem, PICTURE_DATA } from "./item";
+import {
+  MAX_PICTURE_SRC_LENGTH,
+  MAX_PICTURE_ALT_LENGTH,
+  PictureItem,
+  PICTURE_DATA,
+} from "./item";
 import { validate } from "../../lib/validate";
 import type { Point } from "../../lib/types";
 import { whenIdle } from "../../lib/dom";
@@ -276,6 +281,19 @@ export class PictureTool extends WhiteboardTool<PictureItem> {
     }
 
     // Case: item selected
-    return this.renderDeleteButton(item);
+    return html`<p>
+        <label for="picture-alt">${i18n.t("tool-options-alt")}</label>
+      </p>
+      <input
+        id="picture-alt"
+        class="text-field width-100-percent"
+        maxlength=${MAX_PICTURE_ALT_LENGTH}
+        .value=${item.export().data.alt ?? ""}
+        @change=${(e: Event) =>
+          whiteboard.partialItemUpdateById(item.getId(), {
+            alt: (e.target as HTMLInputElement).value.trim(),
+          })}
+      />
+      ${this.renderDeleteButton(item)}`;
   }
 }

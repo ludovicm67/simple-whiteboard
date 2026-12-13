@@ -22,13 +22,13 @@ export function renderFooterTools(board: SimpleWhiteboard): TemplateResult {
 function renderHistoryControls(board: SimpleWhiteboard): TemplateResult {
   const i18n = board.getI18nContext();
   // Disabled with `aria-disabled` rather than `disabled`, so the button keeps
-  // the focus when it runs out of steps.
+  // the focus when it runs out of steps. Named by its title alone: the same
+  // text as an `aria-label` too would be read again, as its description.
   return html`<div class="history-tools">
     <button
       class="history-button"
       aria-disabled=${board.canUndo() ? "false" : "true"}
       title=${i18n.t("history-undo")}
-      aria-label=${i18n.t("history-undo")}
       @click=${() => {
         if (board.canUndo()) {
           board.undo();
@@ -42,7 +42,6 @@ function renderHistoryControls(board: SimpleWhiteboard): TemplateResult {
       class="history-button"
       aria-disabled=${board.canRedo() ? "false" : "true"}
       title=${i18n.t("history-redo")}
-      aria-label=${i18n.t("history-redo")}
       @click=${() => {
         if (board.canRedo()) {
           board.redo();
@@ -59,6 +58,7 @@ function renderZoomSelect(board: SimpleWhiteboard): TemplateResult {
   return html`<simple-whiteboard-zoom-select
     .instance=${board}
     .zoom=${board.getCoordsContext().getZoom()}
+    .locale=${board.getI18nContext().getResolvedLocale()}
   ></simple-whiteboard-zoom-select>`;
 }
 

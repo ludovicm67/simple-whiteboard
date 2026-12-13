@@ -161,22 +161,26 @@ export class TextTool extends WhiteboardTool<TextItem> {
     const whiteboard = this.getSimpleWhiteboardInstance();
     const i18n = whiteboard.getI18nContext();
 
-    // Case: no item selected = new item
-    if (!item) {
-      return html`<p>${i18n.t("tool-text-no-item-selected")}</p>`;
-    }
-
-    // Case: item selected
-    const currentOptions = item.getOptions();
-    const itemId = item.getId();
+    // The selected item's options, or (with none) the ones a new text gets.
+    const currentOptions = item ? item.getOptions() : this.getCurrentOptions();
+    const set = (options: Partial<TextOptions>) => {
+      this.updateCurrentOptions(options);
+      if (item) {
+        whiteboard.partialItemUpdateById(item.getId(), {
+          options: { ...currentOptions, ...options },
+        });
+      }
+    };
     return html`
-      <p>${i18n.t("tool-text-edit")}</p>
-      <button
-        class="button width-100-percent"
-        @click=${() => this.editItem(item)}
-      >
-        ${i18n.t("tool-text-edit")}
-      </button>
+      ${item
+        ? html`<p>${i18n.t("tool-text-edit")}</p>
+            <button
+              class="button width-100-percent"
+              @click=${() => this.editItem(item)}
+            >
+              ${i18n.t("tool-text-edit")}
+            </button>`
+        : html`<p>${i18n.t("tool-text-no-item-selected")}</p>`}
       <p>${i18n.t("tool-options-size")}</p>
       <input
         class="width-100-percent"
@@ -186,35 +190,19 @@ export class TextTool extends WhiteboardTool<TextItem> {
         max="240"
         step="8"
         .value=${currentOptions.fontSize}
-        @input=${(e: Event) => {
-          const target = e.target as HTMLInputElement;
-          const value = parseInt(target.value, 10);
-
-          this.updateCurrentOptions({
-            fontSize: value,
-          });
-
-          whiteboard.partialItemUpdateById(itemId, {
-            options: { ...currentOptions, fontSize: value },
-          });
-        }}
+        @input=${(e: Event) =>
+          set({
+            fontSize: parseInt((e.target as HTMLInputElement).value, 10),
+          })}
       />
       <p>${i18n.t("tool-options-color")}</p>
       ${this.renderColorSelect(
         i18n.t("tool-options-color"),
         STROKE_COLORS,
         currentOptions.color || "#000000",
-        (color) => {
-          this.updateCurrentOptions({
-            color,
-          });
-
-          whiteboard.partialItemUpdateById(itemId, {
-            options: { ...currentOptions, color },
-          });
-        }
+        (color) => set({ color })
       )}
-      ${this.renderDeleteButton(item)}
+      ${item ? this.renderDeleteButton(item) : null}
     `;
   }
 

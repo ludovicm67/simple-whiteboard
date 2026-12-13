@@ -1,0 +1,17 @@
+{
+  "clear-confirm-message": "Todos os itens serão removidos. Pode desfazer depois.",
+  "context-menu-cut": "Cortar",
+  "context-menu-rotate-left": "Rodar para a esquerda",
+  "context-menu-rotate-right": "Rodar para a direita",
+  "tool-options-delete": "Eliminar",
+  "tool-options-size-invalid": "Introduza um tamanho de, pelo menos, 1",
+  "tool-options-angle-invalid": "Introduza um ângulo em graus",
+  "tool-pointer-no-item-selected": "Clique num item para o selecionar, ou arraste à volta de vários. Mantenha premida a tecla Shift para adicionar à seleção.",
+  "tool-text-edit": "Edite o seu texto",
+  "toolbar-draw-hint": "Prima Enter novamente para adicionar a forma no centro da vista",
+  "whiteboard-cut": "Cortado",
+  "whiteboard-hint": "Prima Enter para percorrer os itens, {{selectAll}} para selecionar todos, as setas para mover a seleção ou o quadro, Backspace para a eliminar, Escape para desmarcar e Shift+F10 para mais ações. Com uma ferramenta de desenho, Enter adiciona a sua forma no centro da vista; Alt+setas redimensiona a seleção.",
+  "whiteboard-removed": "Item eliminado: {{name}}",
+  "whiteboard-removed-many": "{{count}} itens eliminados",
+  "whiteboard-turned-to": "Rodado para {{angle}}°"
+}

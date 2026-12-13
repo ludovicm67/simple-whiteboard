@@ -267,7 +267,9 @@
             and redo, changes to the stacking order, exporting an area,
             clearing the board. Holding an arrow key announces the result once,
             when the key is released. Items are named by what they are
-            (&ldquo;Drawing&rdquo; for a pen stroke), and in languages where
+            (&ldquo;Drawing&rdquo; for a pen stroke), followed by the first
+            words of a text or a sticky note, or by a picture&rsquo;s
+            description (its <code>alt</code>), and in languages where
             words agree with the item, messages are worded so they always do.
             The toolbar, swatches, menus and dialog use the matching ARIA
             roles, and the focus lands somewhere sensible: back on a
@@ -332,7 +334,7 @@
                   <td><code>locale</code></td>
                   <td><span class="badge">string</span></td>
                   <td><code>"en"</code></td>
-                  <td>The UI language, e.g. <code>fr</code> or <code>pt-BR</code>. Nine languages and a regional variant are translated (cs, de, en, es, es-AR, fr, it, pl, pt, tr); another regional code falls back to its language (<code>es-MX</code> to <code>es</code>), and anything else to English.</td>
+                  <td>The UI language, e.g. <code>fr</code> or <code>pt-BR</code>. Nine languages are translated (cs, de, en, es, fr, it, pl, pt, tr), with the wording of Argentina (<code>es-AR</code>), Latin America (<code>es-CL</code>, <code>es-CO</code>, <code>es-MX</code>, <code>es-PE</code>) and Portugal (<code>pt-PT</code>); another regional code falls back to its language (<code>fr-CA</code> to <code>fr</code>), and anything else to English. The board&rsquo;s text is marked with the language it is shown in (<code>en</code> for <code>ja</code>), and removing the attribute goes back to English.</td>
                 </tr>
                 <tr>
                   <td><code>dotted-background</code></td>
@@ -406,7 +408,7 @@
             <li><code>simple-whiteboard--tool-pen</code> — freehand pen</li>
             <li><code>simple-whiteboard--tool-text</code> — text</li>
             <li><code>simple-whiteboard--tool-sticky</code> — sticky note</li>
-            <li><code>simple-whiteboard--tool-picture</code> — image. Its <code>maxWidth</code> and <code>maxHeight</code> properties (1200 by default) cap the size a picture is added at (a picture whose data would pass 20 MB is stored as WebP, smaller if need be), and <code>getToolInstance("picture").insertPicture(file, at?)</code> adds one from your own UI (a <code>Promise</code>, centred on <code>at</code> in world coordinates, or in the view).</li>
+            <li><code>simple-whiteboard--tool-picture</code> — image. Its <code>maxWidth</code> and <code>maxHeight</code> properties (1200 by default) cap the size a picture is added at (a picture whose data would pass 20 MB is stored as WebP, smaller if need be), and <code>getToolInstance("picture").insertPicture(file, at?)</code> adds one from your own UI (a <code>Promise</code>, centred on <code>at</code> in world coordinates, or in the view). A picture&rsquo;s data may hold an <code>alt</code> description (at most 1,000 characters), edited in its options panel and announced when it is selected.</li>
             <li><code>simple-whiteboard--tool-eraser</code> — object eraser</li>
             <li><code>simple-whiteboard--tool-clear</code> — clear the canvas</li>
           </ul>
@@ -546,7 +548,7 @@
                 <tr><td><code>getCurrentTool()</code></td><td><span class="badge">string</span></td><td>The name of the active tool.</td></tr>
                 <tr><td><code>isInteracting()</code></td><td><span class="badge">boolean</span></td><td>Whether a pointer gesture (drawing, dragging) is in progress, e.g. to hold back a peer&rsquo;s changes until it ends.</td></tr>
                 <tr><td><code>getDefaultToolName()</code></td><td><span class="badge">string</span></td><td>The tool the board goes back to after drawing a shape (<code>"pointer"</code>).</td></tr>
-                <tr><td><code>getI18nContext()</code></td><td><span class="badge">I18nContext</span></td><td>The board&rsquo;s translations: <code>t(key, params?)</code>, <code>toolLabel(name)</code>, <code>itemLabel(type)</code>, and the i18next instance (<code>getInstance()</code>) to add your own.</td></tr>
+                <tr><td><code>getI18nContext()</code></td><td><span class="badge">I18nContext</span></td><td>The board&rsquo;s translations: <code>t(key, params?)</code>, <code>toolLabel(name)</code>, <code>itemLabel(type)</code>, <code>itemDescription(item)</code> (an item as announced, with the first words of its text or its picture&rsquo;s <code>alt</code>), <code>getLocale()</code> (the language asked for), <code>getResolvedLocale()</code> (the one shown), <code>getSupportedLocales()</code> (the languages it has translations for), and the i18next instance (<code>getInstance()</code>) to add your own.</td></tr>
                 <tr><td><code>setCursor(cursor)</code></td><td><span class="badge">void</span></td><td>Set the CSS cursor shown over the board (e.g. <code>"grab"</code>), as the tools do while hovering and dragging; the next tool to set one replaces it.</td></tr>
                 <tr><td><code>getCursor()</code></td><td><span class="badge">string</span></td><td>The CSS cursor shown over the board.</td></tr>
                 <tr><td><code>getCanvasElement()</code></td><td><span class="badge">HTMLCanvasElement?</span></td><td>The underlying canvas, if you need it. Its <code>width</code> and <code>height</code> are in device pixels.</td></tr>
