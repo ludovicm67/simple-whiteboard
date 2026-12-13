@@ -57,11 +57,30 @@ test.describe("accessibility", () => {
       await page.goto(path);
       await page.waitForTimeout(600);
       expect(await violations(page)).toEqual([]);
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth - window.innerWidth
-        )
-      ).toBeLessThanOrEqual(0);
+      // Whatever sticks out past the right edge (and is not clipped).
+      const sticking = await page.evaluate(() =>
+        [...document.querySelectorAll("body *")]
+          .filter((el) => {
+            const box = el.getBoundingClientRect();
+            if (box.width === 0 || box.right <= window.innerWidth + 0.5) {
+              return false;
+            }
+            for (let p = el.parentElement; p; p = p.parentElement) {
+              if (
+                getComputedStyle(p).overflowX !== "visible" &&
+                p.getBoundingClientRect().right <= window.innerWidth + 0.5
+              ) {
+                return false;
+              }
+            }
+            return true;
+          })
+          .map(
+            (el) =>
+              `${el.parentElement?.className} > ${el.tagName.toLowerCase()}.${el.className} "${(el.textContent ?? "").trim().slice(0, 40)}"`
+          )
+      );
+      expect(sticking).toEqual([]);
     });
   }
 
