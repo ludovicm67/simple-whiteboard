@@ -1,5 +1,5 @@
-import { test, type Page } from "@playwright/test";
-import { openApp, drawShape, itemCount, expect } from "./helpers";
+import type { Page } from "@playwright/test";
+import { test, openApp, drawShape, itemCount, expect } from "./helpers";
 
 /** A rectangle item, as `importItems()` takes it. */
 const RECT = {
