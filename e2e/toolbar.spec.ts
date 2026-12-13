@@ -77,3 +77,26 @@ test("the tooltip stays while the pointer moves onto it, and goes after", async 
   await page.mouse.move(t.x + t.width / 2, t.y + 200);
   await expect(tooltip).toBeHidden();
 });
+
+test("a mouse wheel over a toolbar that does not fit scrolls it sideways", async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.evaluate(() => {
+    document.querySelector("main")!.style.width = "360px";
+  });
+  const toolbar = page.locator("simple-whiteboard .tools");
+  await expect(toolbar).toHaveClass(/tools--more/);
+  const box = (await toolbar.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 120);
+  await expect
+    .poll(() => toolbar.evaluate((el) => el.scrollLeft))
+    .toBeGreaterThan(0);
+  // The board itself did not pan.
+  expect(
+    await page.evaluate(() =>
+      (document.getElementById("app") as any).getCoordsContext().getCoords()
+    )
+  ).toEqual({ x: 0, y: 0 });
+});

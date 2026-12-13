@@ -929,6 +929,22 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
+   * Remove an item that turned out unwanted, such as a text left empty when
+   * its editing ends: for collaborators too, and out of the undo history
+   * when adding it was this user's last step, so undo does not bring it
+   * back.
+   *
+   * @param itemId The item to remove.
+   */
+  public discardItem(itemId: string): void {
+    if (!this.getItemById(itemId)) {
+      return;
+    }
+    this.removeItemById(itemId, true);
+    this.history.forgetItem(itemId);
+  }
+
+  /**
    * Get the last known pointer position, in world coordinates. Used by the
    * debug footer readout.
    */

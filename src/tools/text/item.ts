@@ -210,6 +210,7 @@ export class TextItem extends WhiteboardItem<TextItemType> {
           : null
         : this.whiteboard;
 
+    this.whiteboard = whiteboard;
     const selectedItemId = whiteboard?.getSelectedItemId();
     if (selectedItemId !== this.getId()) {
       this.setEditing(false);
@@ -564,7 +565,19 @@ export class TextItem extends WhiteboardItem<TextItemType> {
    * @param editing The new editing state.
    */
   public setEditing(editing: boolean): void {
+    const stopped = this.editing && !editing;
     this.editing = editing;
+    // Left empty: there is no text to keep. Removed once the current redraw
+    // (which may be what ended the editing) is over.
+    if (stopped && this.content.trim() === "" && this.whiteboard) {
+      const whiteboard = this.whiteboard;
+      queueMicrotask(() => {
+        const item = whiteboard.getItemById(this.getId());
+        if (item === this && !this.editing && this.content.trim() === "") {
+          whiteboard.discardItem(this.getId());
+        }
+      });
+    }
     // Focused now if the editor exists, otherwise once it is drawn.
     this.focusPending = editing;
     if (this.editElement) {

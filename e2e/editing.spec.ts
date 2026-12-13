@@ -665,3 +665,62 @@ test.describe("a second finger makes it a pinch", () => {
     expect(result.pan.y).toBeCloseTo(0, 0);
   });
 });
+
+test.describe("a text left empty", () => {
+  const canUndo = (page: import("@playwright/test").Page) =>
+    page.evaluate(() => (document.getElementById("app") as any).canUndo());
+
+  test("is removed when Escape ends its editing, with nothing to undo", async ({
+    page,
+  }) => {
+    await setTool(page, "text");
+    const at = await worldToClient(page, 0, 0);
+    await page.mouse.click(at.x, at.y);
+    const editor = page.locator("#simple-whiteboard-text-tool-edit-zone");
+    await expect(editor).toBeFocused();
+    // Typed, then erased again.
+    await page.keyboard.type("ab");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Escape");
+    await expect.poll(() => itemCount(page)).toBe(0);
+    expect(await canUndo(page)).toBe(false);
+  });
+
+  test("is removed when another tool is picked, or another item selected", async ({
+    page,
+  }) => {
+    await page.evaluate(() =>
+      (document.getElementById("app") as any).importItems([
+        {
+          id: "r",
+          type: "rect",
+          data: { x1: 200, y1: 0, x2: 300, y2: 60, options: {} },
+        },
+      ])
+    );
+    await setTool(page, "text");
+    const at = await worldToClient(page, 0, 0);
+    await page.mouse.click(at.x, at.y);
+    await setTool(page, "pointer");
+    await expect.poll(() => itemTypes(page)).toEqual(["rect"]);
+
+    await setTool(page, "text");
+    await page.mouse.click(at.x, at.y);
+    await page.evaluate(() =>
+      (document.getElementById("app") as any).setSelectedItemId("r")
+    );
+    await expect.poll(() => itemTypes(page)).toEqual(["rect"]);
+  });
+
+  test("a text with words is kept", async ({ page }) => {
+    await setTool(page, "text");
+    const at = await worldToClient(page, 0, 0);
+    await page.mouse.click(at.x, at.y);
+    await page.keyboard.type("Hi");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(100);
+    expect(await itemTypes(page)).toEqual(["text"]);
+    expect(await canUndo(page)).toBe(true);
+  });
+});

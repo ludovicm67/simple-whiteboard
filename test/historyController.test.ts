@@ -315,3 +315,28 @@ test("only the 50 most recent steps are kept", () => {
   assert.equal(undone, 50);
   assert.equal(host.items.length, 10);
 });
+
+test("an item added and then discarded leaves nothing to undo", () => {
+  const { host, history } = setup(item("a"));
+  local(history, () => host.putItem(item("b")));
+  // Edited (typed into, then emptied again), then discarded.
+  host.putItem(item("b", 2));
+  host.removeItemById("b", true);
+  history.forgetItem("b");
+  assert.equal(history.canUndo(), false);
+  history.commit();
+  assert.equal(history.canUndo(), false);
+  assert.deepEqual(ids(host), ["a"]);
+});
+
+test("an item discarded after other steps is removed as a step of its own", () => {
+  const { host, history } = setup(item("a"));
+  local(history, () => host.putItem(item("b")));
+  local(history, () => host.putItem(item("a", 2)));
+  host.removeItemById("b", true);
+  history.forgetItem("b");
+  history.undo();
+  assert.deepEqual(ids(host), ["a", "b"]);
+  history.undo();
+  assert.deepEqual(host.items.find((i) => i.id === "a")!.data.v, 1);
+});

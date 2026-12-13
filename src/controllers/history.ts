@@ -180,6 +180,39 @@ export class HistoryController {
   }
 
   /**
+   * Take an item that was removed because it turned out unwanted (a text
+   * left empty) out of the history: when the last steps are adding it and
+   * removing it again, and nothing else, both go, so undo does not bring
+   * the item back. Otherwise its removal stays a step of its own.
+   *
+   * @param itemId The item, already removed from the board.
+   */
+  forgetItem(itemId: string): void {
+    if (this.applying) {
+      return;
+    }
+    // The removal, as a step (removing an item may have recorded it already).
+    this.commit();
+    const only = (
+      change: Change | undefined,
+      matches: (item: Change["items"][number]) => boolean
+    ) =>
+      change !== undefined &&
+      change.items.length === 1 &&
+      change.items[0].id === itemId &&
+      matches(change.items[0]);
+    const count = this.undoStack.length;
+    if (
+      only(this.undoStack[count - 1], (item) => item.after === null) &&
+      only(this.undoStack[count - 2], (item) => item.before === null)
+    ) {
+      this.undoStack.splice(count - 2, 2);
+      this.host.requestUpdate();
+      this.dispatchChanged();
+    }
+  }
+
+  /**
    * Whether there is a change that can be undone.
    */
   canUndo(): boolean {
