@@ -49,7 +49,7 @@
     <!-- ============================================================== nav -->
     <header class="nav">
       <div class="container nav-inner">
-        <a class="brand" href="/">
+        <a class="brand" href="/" aria-label="Simple Whiteboard home">
           <span class="brand-mark">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
           </span>
@@ -96,6 +96,7 @@
       </div>
     </header>
 
+    <main id="main">
     <!-- ======================================================== docs head -->
     <div class="container docs-hero">
       <span class="eyebrow">API Reference</span>
@@ -126,7 +127,7 @@
       </nav>
 
       <!-- content -->
-      <main id="main" class="docs-main">
+      <div class="docs-main">
         <!-- ---------------------------------------------- installation -->
         <section id="install">
           <h2>Installation</h2>
@@ -136,7 +137,7 @@
               <span class="code-file">terminal</span>
               <button class="code-copy" data-copy="#code-install" type="button">Copy</button>
             </div>
-            <pre id="code-install"><span class="c-fn">npm</span> install @ludovicm67/simple-whiteboard</pre>
+            <pre id="code-install" tabindex="0" role="region" aria-label="Install command"><span class="c-fn">npm</span> install @ludovicm67/simple-whiteboard</pre>
           </div>
           <p>
             Then import it once anywhere in your JavaScript. The import has the
@@ -148,7 +149,7 @@
               <span class="code-file">main.js</span>
               <button class="code-copy" data-copy="#code-import" type="button">Copy</button>
             </div>
-            <pre id="code-import"><span class="c-key">import</span> <span class="c-str">"@ludovicm67/simple-whiteboard"</span>;</pre>
+            <pre id="code-import" tabindex="0" role="region" aria-label="Import example"><span class="c-key">import</span> <span class="c-str">"@ludovicm67/simple-whiteboard"</span>;</pre>
           </div>
           <p>
             Its dependencies (Lit, i18next, Rough.js, …) are regular npm
@@ -190,7 +191,7 @@
               <span class="code-file">index.html</span>
               <button class="code-copy" data-copy="#code-quick" type="button">Copy</button>
             </div>
-            <pre id="code-quick"><span class="c-tag">&lt;simple-whiteboard</span> <span class="c-attr">locale</span>=<span class="c-str">"en"</span> <span class="c-attr">dotted-background</span><span class="c-tag">&gt;</span>
+            <pre id="code-quick" tabindex="0" role="region" aria-label="Quick start example"><span class="c-tag">&lt;simple-whiteboard</span> <span class="c-attr">locale</span>=<span class="c-str">"en"</span> <span class="c-attr">dotted-background</span><span class="c-tag">&gt;</span>
   <span class="c-tag">&lt;simple-whiteboard--tool-defaults</span> <span class="c-attr">slot</span>=<span class="c-str">"tools"</span><span class="c-tag">&gt;</span>
   <span class="c-tag">&lt;/simple-whiteboard--tool-defaults&gt;</span>
 <span class="c-tag">&lt;/simple-whiteboard&gt;</span></pre>
@@ -211,7 +212,9 @@
             The board works with the keyboard alone, with a screen reader, and
             with a single pointer that cannot drag. It is designed and tested
             against WCAG 2.2 AA, in both themes. There is nothing to turn on:
-            every board gets it, in every language.
+            every board gets it, in every language. (Hiding the options panel
+            with <code>hide-tool-options</code> also hides its size and angle
+            fields, the way to resize and turn items without dragging.)
           </p>
 
           <h3>Keyboard</h3>
@@ -226,7 +229,7 @@
             <table>
               <thead><tr><th>Keys</th><th>Where</th><th>What they do</th></tr></thead>
               <tbody>
-                <tr><td><kbd>Enter</kbd> / <kbd>Space</kbd></td><td>Toolbar</td><td>Pick a tool. <kbd>Enter</kbd> again on a drawing tool adds its shape and moves the focus to the board.</td></tr>
+                <tr><td><kbd>Enter</kbd> / <kbd>Space</kbd></td><td>Toolbar</td><td>Pick a tool. <kbd>Enter</kbd> or <kbd>Space</kbd> again on a drawing tool adds its shape and moves the focus to the board.</td></tr>
                 <tr><td><kbd>Enter</kbd></td><td>Board, with a drawing tool</td><td>Add the tool&rsquo;s shape in the middle of the part of the view the panels leave uncovered. The rectangle, circle, line, arrow, text and sticky note tools draw this way; texts and sticky notes open for typing.</td></tr>
                 <tr><td><kbd>Enter</kbd> / <kbd>Space</kbd> (<kbd>Shift</kbd> for previous)</td><td>Board</td><td>Select the next item, brought into view.</td></tr>
                 <tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>A</kbd></td><td>Board</td><td>Select every item.</td></tr>
@@ -236,7 +239,7 @@
                 <tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>]</kbd> / <kbd>[</kbd> (<kbd>Shift</kbd> for all the way)</td><td>Board</td><td>Bring the selection forward, send it backward (to the front, to the back).</td></tr>
                 <tr><td><kbd>Shift</kbd>+<kbd>F10</kbd> / context menu key</td><td>Board</td><td>Open the actions menu: edit, cut, copy, paste, duplicate, turn, arrange, delete.</td></tr>
                 <tr><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td><td>Board, options panel</td><td>Delete the selection; the focus stays on the board.</td></tr>
-                <tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Board</td><td>Undo, redo. Every change from the keyboard is one undo step.</td></tr>
+                <tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Y</kbd></td><td>Anywhere in the board</td><td>Undo, redo. Every change from the keyboard is one undo step.</td></tr>
                 <tr><td><kbd>Enter</kbd></td><td>Board, while picking an area to export</td><td>Export the selection, or the whole view without one.</td></tr>
                 <tr><td>Arrow keys, <kbd>Home</kbd>, <kbd>End</kbd></td><td>Menus, zoom list</td><td>Move between entries; <kbd>&rarr;</kbd> and <kbd>&larr;</kbd> open and close a submenu.</td></tr>
                 <tr><td><kbd>Escape</kbd></td><td>Board</td><td>Cancel an area export, or deselect.</td></tr>
@@ -249,7 +252,7 @@
           <p>
             The canvas is exposed as a <em>whiteboard</em> application named
             &ldquo;Whiteboard drawing area&rdquo;, so screen readers pass its
-            keys through, and its description lists the shortcuts above. What
+            keys through, and its description lists the main shortcuts above. What
             happens is said through a polite live region, in the board&rsquo;s
             language: items added, selected (&ldquo;Rectangle selected, 2 of 5&rdquo;),
             moved, resized, turned and deleted, pictures added or refused, undo
@@ -272,7 +275,7 @@
               <span class="code-file">app.js</span>
               <button class="code-copy" data-copy="#code-announce" type="button">Copy</button>
             </div>
-            <pre id="code-announce">board.<span class="c-fn">announce</span>(<span class="c-str">"Alex joined the board"</span>);</pre>
+            <pre id="code-announce" tabindex="0" role="region" aria-label="Announcement example">board.<span class="c-fn">announce</span>(<span class="c-str">"Alex joined the board"</span>);</pre>
           </div>
 
           <h3>Seeing and pointing</h3>
@@ -280,9 +283,9 @@
             <li>Every control has a visible focus ring, and text and controls meet the contrast ratios in the light and dark themes.</li>
             <li>Windows high-contrast (forced colours) mode keeps the chosen tool, colour and zoom level visible.</li>
             <li>Menus and panels skip their animations when the system asks for reduced motion.</li>
-            <li>Resize and rotation handles are 24&nbsp;px targets (WCAG 2.2 target size) at any zoom; on an item too small for them, they shrink, so the item can still be dragged.</li>
-            <li>Nothing needs a drag (WCAG 2.2 dragging movements): a click with a shape tool adds the shape, the <strong>Width</strong> and <strong>Height</strong> fields of the options panel resize the selection, a click with the move tool centres the view and <strong>Fit to content</strong> (zoom list) shows every item, two clicks pick an area to export, and Cut then Paste from the context menu moves items to where it was opened. Freehand drawing and erasing trace a path, which only a drag can.</li>
-            <li>On a narrow board the options panel takes at most 40% of the height, and scrolls; menus and lists fit short boards and scroll.</li>
+            <li>Resize handles (corners, sides and the ends of lines) and the rotation handle are 24&nbsp;px targets (WCAG 2.2 target size) at any zoom; on an item too small for them, they shrink, so the item can still be dragged.</li>
+            <li>Nothing needs a drag (WCAG 2.2 dragging movements): a click with a shape tool adds the shape, the <strong>Width</strong> and <strong>Height</strong> fields of the options panel resize the selection, its <strong>Rotation</strong> field turns the selected item to any angle (and gives a line any slope), a click with the move tool centres the view and <strong>Fit to content</strong> (zoom list) shows every item, two clicks pick an area to export, and Cut then Paste from the context menu moves items to where it was opened. Freehand drawing and erasing trace a path, which only a drag can.</li>
+            <li>On a narrow board the options panel takes at most 40% of the height, and scrolls, and the menu&rsquo;s submenus open inside it; menus and lists fit short boards and scroll.</li>
           </ul>
           <p>
             When you retheme the board, keep the pairs readable: text on
@@ -295,10 +298,13 @@
 
           <h3>How it is checked</h3>
           <p>
-            Every change runs <a href="https://github.com/dequelabs/axe-core" target="_blank" rel="noopener">axe</a>
-            on these pages and on every tool&rsquo;s options panel, menu and
-            dialog, in both themes, along with end-to-end tests of the keyboard
-            and screen-reader behaviour in Chromium, Firefox and WebKit.
+            Every change runs <a href="https://github.com/dequelabs/axe-core" target="_blank" rel="noopener">axe</a>,
+            with its WCAG 2.0, 2.1 and 2.2 A and AA rules, on these pages and
+            on every tool&rsquo;s options panel (with and without a selected
+            item), the menus and the dialog, in both themes, along with
+            end-to-end tests of the keyboard and screen-reader behaviour in
+            Chromium, Firefox and WebKit. Automated checks cannot catch
+            everything: the rest is designed and reviewed by hand.
           </p>
         </section>
 
@@ -334,7 +340,7 @@
                   <td><code>hide-tool-options</code></td>
                   <td><span class="badge">boolean</span></td>
                   <td><code>false</code></td>
-                  <td>Hide the floating tool-options panel. Handy for a compact or embedded board where it would otherwise cover the canvas.</td>
+                  <td>Hide the floating tool-options panel. Handy for a compact or embedded board where it would otherwise cover the canvas. It also hides the Width, Height and Rotation fields, the single-pointer alternatives to dragging a resize or rotation handle: keep it off where that matters.</td>
                 </tr>
                 <tr>
                   <td><code>skip-clear-confirmation</code></td>
@@ -373,7 +379,7 @@
               <span class="code-file">index.html</span>
               <button class="code-copy" data-copy="#code-tools" type="button">Copy</button>
             </div>
-            <pre id="code-tools"><span class="c-tag">&lt;simple-whiteboard&gt;</span>
+            <pre id="code-tools" tabindex="0" role="region" aria-label="Tools example"><span class="c-tag">&lt;simple-whiteboard&gt;</span>
   <span class="c-tag">&lt;simple-whiteboard--tool-pointer</span> <span class="c-attr">slot</span>=<span class="c-str">"tools"</span><span class="c-tag">&gt;&lt;/simple-whiteboard--tool-pointer&gt;</span>
   <span class="c-tag">&lt;simple-whiteboard--tool-pen</span> <span class="c-attr">slot</span>=<span class="c-str">"tools"</span><span class="c-tag">&gt;&lt;/simple-whiteboard--tool-pen&gt;</span>
   <span class="c-tag">&lt;simple-whiteboard--tool-eraser</span> <span class="c-attr">slot</span>=<span class="c-str">"tools"</span><span class="c-tag">&gt;&lt;/simple-whiteboard--tool-eraser&gt;</span>
@@ -390,7 +396,7 @@
             <li><code>simple-whiteboard--tool-pen</code> — freehand pen</li>
             <li><code>simple-whiteboard--tool-text</code> — text</li>
             <li><code>simple-whiteboard--tool-sticky</code> — sticky note</li>
-            <li><code>simple-whiteboard--tool-picture</code> — image</li>
+            <li><code>simple-whiteboard--tool-picture</code> — image. Its <code>maxWidth</code> and <code>maxHeight</code> properties (1200 by default) cap the size a picture is added at, and <code>getToolInstance("picture").insertPicture(file, at?)</code> adds one from your own UI (a <code>Promise</code>, centred on <code>at</code> in world coordinates, or in the view).</li>
             <li><code>simple-whiteboard--tool-eraser</code> — object eraser</li>
             <li><code>simple-whiteboard--tool-clear</code> — clear the canvas</li>
           </ul>
@@ -413,7 +419,7 @@
                 <tr><td><code>redo()</code></td><td><span class="badge">void</span></td><td>Redo the last undone change.</td></tr>
                 <tr><td><code>canUndo()</code></td><td><span class="badge">boolean</span></td><td>Whether there is anything to undo.</td></tr>
                 <tr><td><code>canRedo()</code></td><td><span class="badge">boolean</span></td><td>Whether there is anything to redo.</td></tr>
-                <tr><td><code>commitHistory()</code></td><td><span class="badge">void</span></td><td>Record what changed since the last undo step as one new step. Adding, removing and reordering items do it on their own; after <code>partialItemUpdateById(id, updates)</code> or <code>updateItemById(id, item, true)</code> from your own UI, call it so the change is an undo step of its own. (Silent updates, with <code>sendEvent</code> left <code>false</code>, are taken for a peer’s and are not undoable.)</td></tr>
+                <tr><td><code>commitHistory()</code></td><td><span class="badge">void</span></td><td>Record what changed since the last undo step as one new step. Adding, removing and reordering items do it on their own; after <code>partialItemUpdateById(id, updates)</code> or <code>updateItemById(id, item, true)</code> from your own UI, call it so the change is an undo step of its own. (Silent updates, with <code>sendEvent</code> passed as <code>false</code>, are taken for a peer’s and are not undoable.)</td></tr>
                 <tr><td><code>batch(changes)</code></td><td><span class="badge">void</span></td><td>Run a function making several changes (to several items, …) and record them all as a single undo step.</td></tr>
               </tbody>
             </table>
@@ -475,7 +481,9 @@
                 <tr><td><code>getSelectedItem()</code></td><td><span class="badge">Item | null</span></td><td>The selected item when exactly one is selected, <code>null</code> otherwise.</td></tr>
                 <tr><td><code>isItemSelected(id)</code></td><td><span class="badge">boolean</span></td><td>Whether the item is part of the selection.</td></tr>
                 <tr><td><code>getSelectionSize()</code></td><td><span class="badge">{ width, height } | null</span></td><td>The size the options panel shows: a single item&rsquo;s own box (before it is turned), or the box around several. <code>null</code> when the selection cannot be resized.</td></tr>
-                <tr><td><code>resizeSelectionTo(width, height)</code></td><td><span class="badge">boolean</span></td><td>Resize the selection from its top-left corner, as one undo step; <code>null</code> keeps a side. An item that keeps its proportions follows the side given. Returns whether something changed.</td></tr>
+                <tr><td><code>resizeSelectionTo(width, height)</code></td><td><span class="badge">boolean</span></td><td>Resize the selection from its top-left corner, as one undo step; <code>null</code> keeps a side. An item that keeps its proportions follows the side given; a side that cannot grow (the height of a horizontal line) is left as it is. Returns whether something changed.</td></tr>
+                <tr><td><code>getSelectionAngle()</code></td><td><span class="badge">number | null</span></td><td>The angle the options panel shows, from 0 to 360 degrees clockwise: how far the selected item is turned, or the direction of a line or arrow. <code>null</code> unless a single item that can turn is selected.</td></tr>
+                <tr><td><code>rotateSelectionTo(degrees)</code></td><td><span class="badge">boolean</span></td><td>Turn the selected item around its centre to an angle, the shorter way round, as one undo step. Returns whether it turned.</td></tr>
               </tbody>
             </table>
           </div>
@@ -518,7 +526,7 @@
                 <tr><td><code>confirm(options)</code></td><td><span class="badge">Promise&lt;boolean&gt;</span></td><td>Ask the user to confirm something in the board’s own modal dialog. <code>options</code> is <code>{ title, message, confirmLabel, cancelLabel }</code>; resolves to whether it was confirmed.</td></tr>
                 <tr><td><code>registerTool(tool)</code></td><td><span class="badge">void</span></td><td>Add a tool to the board (what the tool elements do when slotted).</td></tr>
                 <tr><td><code>getToolInstance(name)</code></td><td><span class="badge">Tool | undefined</span></td><td>The tool registered under a name (e.g. <code>"picture"</code>), to call its own methods.</td></tr>
-                <tr><td><code>setCurrentTool(name)</code></td><td><span class="badge">void</span></td><td>Activate a tool by its name (e.g. <code>"pen"</code>).</td></tr>
+                <tr><td><code>setCurrentTool(name)</code></td><td><span class="badge">void</span></td><td>Activate a tool by its name (e.g. <code>"pen"</code>). <code>getPreviousTool()</code> gives the one active before.</td></tr>
                 <tr><td><code>getCurrentTool()</code></td><td><span class="badge">string</span></td><td>The name of the active tool.</td></tr>
                 <tr><td><code>getDefaultToolName()</code></td><td><span class="badge">string</span></td><td>The tool the board goes back to after drawing a shape (<code>"pointer"</code>).</td></tr>
                 <tr><td><code>getI18nContext()</code></td><td><span class="badge">I18nContext</span></td><td>The board&rsquo;s translations: <code>t(key, params?)</code>, <code>toolLabel(name)</code>, <code>itemLabel(type)</code>, and the i18next instance (<code>getInstance()</code>) to add your own.</td></tr>
@@ -602,7 +610,7 @@
               <span class="code-file">styles.css</span>
               <button class="code-copy" data-copy="#code-theme" type="button">Copy</button>
             </div>
-            <pre id="code-theme"><span class="c-tag">simple-whiteboard</span> {
+            <pre id="code-theme" tabindex="0" role="region" aria-label="Theming example"><span class="c-tag">simple-whiteboard</span> {
   <span class="c-attr">--sw-accent</span>: <span class="c-str">#7c3aed</span>;
   <span class="c-attr">--sw-board</span>: <span class="c-str">#fbfaff</span>;
   <span class="c-attr">--sw-radius</span>: <span class="c-str">14px</span>;
@@ -681,7 +689,7 @@
               <span class="code-file">Board.jsx</span>
               <button class="code-copy" data-copy="#code-react" type="button">Copy</button>
             </div>
-            <pre id="code-react"><span class="c-key">import</span> <span class="c-str">"@ludovicm67/simple-whiteboard"</span>;
+            <pre id="code-react" tabindex="0" role="region" aria-label="React example"><span class="c-key">import</span> <span class="c-str">"@ludovicm67/simple-whiteboard"</span>;
 <span class="c-key">import</span> { useEffect, useRef } <span class="c-key">from</span> <span class="c-str">"react"</span>;
 
 <span class="c-key">export function</span> <span class="c-fn">Board</span>() {
@@ -751,8 +759,8 @@ channel.<span class="c-fn">onmessage</span> = ({ data }) =&gt; {
           <p>
             Whatever arrives is checked before it reaches the board: an item or
             an update whose data does not fit its tool (a coordinate that is not
-            a number, a stroke that is not a list of points, a shape millions of
-            units wide) is skipped and reported in the console, so one bad
+            a number, a stroke that is not a list of points or zigzags thousands of
+            times, a shape millions of units wide) is skipped and reported in the console, so one bad
             message cannot break or freeze everyone&rsquo;s board.
             <code>importItems(items, { shouldThrow: true })</code> throws
             instead, to reject a whole document.
@@ -913,14 +921,15 @@ customElements.<span class="c-fn">define</span>(
           </ul>
 
           <h3>More hooks</h3>
-          <p>Every hook is optional; the defaults are shown in the TypeScript declarations.</p>
+          <p>Every hook is optional; the defaults are described in the TypeScript declarations.</p>
           <div class="table-wrap" tabindex="0" role="region" aria-label="Tool hooks">
             <table>
               <thead><tr><th>On the tool</th><th>Purpose</th></tr></thead>
               <tbody>
-                <tr><td><code>handleDrawingMove(x, y)</code>, <code>handleDrawingEnd()</code></td><td>Follow a drag, in CSS pixels of the canvas. Everything changed during a drag is one undo step.</td></tr>
-                <tr><td><code>handleMouseDown(e)</code>, <code>handleMouseMove(e)</code></td><td>The raw pointer events, before <code>handleDrawingStart</code> and while hovering.</td></tr>
-                <tr><td><code>onToolSelected()</code>, <code>onToolUnselected()</code></td><td>The tool is picked or left.</td></tr>
+                <tr><td><code>handleDrawingMove(x, y)</code>, <code>handleDrawingEnd()</code></td><td>In CSS pixels of the canvas. <code>handleDrawingMove</code> is called on every pointer move over the canvas, pressed or not: between <code>handleDrawingStart</code> and <code>handleDrawingEnd</code> it is a drag, so keep your own &ldquo;pressed&rdquo; state. Everything changed during a drag is one undo step.</td></tr>
+                <tr><td><code>handleDrawingCancel()</code></td><td>Called instead of <code>handleDrawingEnd()</code> when a second finger turns the touch into a pinch; take back what the first finger started. By default it ends the drawing.</td></tr>
+                <tr><td><code>handleMouseDown(e)</code>, <code>handleMouseMove(e)</code></td><td>The mouse (and stylus) events, before <code>handleDrawingStart</code> and while hovering; touch input does not call them.</td></tr>
+                <tr><td><code>onToolSelected()</code>, <code>onToolUnselected()</code></td><td>The tool is picked or left. The default <code>onToolUnselected()</code> clears the selection: call <code>super</code> to keep that.</td></tr>
                 <tr><td><code>renderToolOptions(item)</code></td><td>A Lit template for the options panel, for the tool or its selected item.</td></tr>
                 <tr><td><code>drawOverlay(context)</code></td><td>Draw over the board, e.g. a preview.</td></tr>
                 <tr><td><code>canEditItem(item)</code>, <code>editItem(item)</code></td><td>Make items editable from the context menu and with a double-click.</td></tr>
@@ -936,6 +945,7 @@ customElements.<span class="c-fn">define</span>(
               <tbody>
                 <tr><td><code>isHitAt(x, y, tolerance)</code>, <code>isHitByEraser(x, y, radius)</code></td><td>Pick and erase by the item&rsquo;s shape rather than its box.</td></tr>
                 <tr><td><code>isResizable()</code>, <code>resizesAsBox()</code>, <code>resizeToBox(box)</code>, <code>keepsAspectRatio()</code>, <code>canResizeToBox()</code></td><td>Whether it resizes at all; then eight resize handles, the size fields, <kbd>Alt</kbd>+arrow keys, and resizing in a group.</td></tr>
+                <tr><td><code>getResizeHandles()</code>, <code>relativeResizeOperation(dx, dy, name)</code>, <code>canStretchAlong(axis)</code></td><td>Its own handles instead of the box&rsquo;s (like a line&rsquo;s two ends); and whether resizing its box changes its size along an axis (a flat line has no height).</td></tr>
                 <tr><td><code>getSelectionPath()</code></td><td>A selection outline that follows the item (lines, arrows) instead of a box.</td></tr>
                 <tr><td><code>canRotate()</code>, <code>rotationData()</code>, <code>applyRotation()</code></td><td>Turning; geometry methods stay in the unrotated frame.</td></tr>
                 <tr><td><code>isRemovableWithBackspace()</code></td><td>Keep <kbd>Backspace</kbd> from deleting the item, e.g. while it is being edited.</td></tr>
@@ -944,15 +954,16 @@ customElements.<span class="c-fn">define</span>(
             </table>
           </div>
         </section>
-      </main>
+      </div>
     </div>
+    </main>
 
     <!-- =========================================================== footer -->
     <footer class="footer">
       <div class="container">
         <div class="footer-grid">
           <div class="footer-brand">
-            <a class="brand" href="/">
+            <a class="brand" href="/" aria-label="Simple Whiteboard home">
               <span class="brand-mark">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
               </span>
@@ -961,14 +972,14 @@ customElements.<span class="c-fn">define</span>(
             <p>A simple, lightweight whiteboard web component that embeds anywhere.</p>
           </div>
           <div class="footer-col">
-            <h4>Product</h4>
+            <h2 class="footer-title">Product</h2>
             <a href="/app.html">Live demo</a>
             <a href="/#features">Features</a>
             <a href="/#accessibility">Accessibility</a>
             <a href="/api.html">API docs</a>
           </div>
           <div class="footer-col">
-            <h4>Resources</h4>
+            <h2 class="footer-title">Resources</h2>
             <a href="https://github.com/ludovicm67/simple-whiteboard" target="_blank" rel="noopener">GitHub</a>
             <a href="https://npm.im/@ludovicm67/simple-whiteboard" target="_blank" rel="noopener">npm</a>
             <a href="https://ludovic-muller.fr/" target="_blank" rel="noopener">Author</a>

@@ -1638,9 +1638,10 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
-   * Enter "export a selected area" mode: the next pointer drag on the canvas
-   * draws a rectangle, and releasing exports that region as a PNG. Press Escape
-   * to cancel.
+   * Enter "export a selected area" mode: a drag on the canvas, or two clicks
+   * on opposite corners, picks a rectangle, exported as a PNG. Enter on the
+   * board exports the selection (or the whole view without one), and Escape
+   * cancels.
    *
    * @param options Options for the resulting download.
    */

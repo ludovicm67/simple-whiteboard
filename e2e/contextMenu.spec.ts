@@ -437,7 +437,7 @@ for (const theme of ["light", "dark"] as const) {
     await rightClick(page, -200, 0);
     await expect(menu(page)).toBeVisible();
     const result = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa"])
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
     expect(
       result.violations.map((v) => `${v.id}: ${v.help}`)

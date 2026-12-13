@@ -867,6 +867,11 @@ a:hover {
   color: #e6edf3;
   tab-size: 2;
 }
+/* Code that scrolls sideways is focusable, to scroll from the keyboard. */
+.code pre:focus-visible {
+  outline: 2px solid #79c0ff;
+  outline-offset: -2px;
+}
 .code .c-tag {
   color: #7ee787;
 }
@@ -1073,8 +1078,10 @@ a:hover {
   font-size: 0.92rem;
   max-width: 34ch;
 }
-.footer-col h4 {
+.footer-col .footer-title {
   font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.4;
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--muted);
@@ -1223,6 +1230,11 @@ td code,
   color: var(--accent-hover);
   padding: 1px 6px;
   border-radius: 5px;
+}
+/* A long call in a sentence wraps rather than widening the page. */
+.docs-main p code,
+.docs-main li code {
+  overflow-wrap: anywhere;
 }
 /* A key to press, drawn as a keycap. */
 kbd {

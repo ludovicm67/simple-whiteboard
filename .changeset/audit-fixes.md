@@ -27,8 +27,9 @@ Fixes from the pre-release reviews:
 - A cancelled touch (a system gesture, palm rejection) ends the gesture.
 
 Breaking: rectangles, circles, lines and arrows now keep only the Rough.js
-options the board checks: colours, stroke width, fill style, roughness,
-bowing, hachure, curve, dash and zigzag settings, `seed` and the
+options the board checks: colours, stroke width, fill style and weight,
+roughness, bowing, hachure, curve, dash and zigzag settings,
+`maxRandomnessOffset`, `simplification`, `seed`, `preserveVertices` and the
 `disableMultiStroke` flags. Other options set from code or by a peer (such as
 `strokeLineDash`), which used to be kept, are dropped when the item is
 created or updated, so they are no longer drawn, exported or sent on.

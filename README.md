@@ -32,7 +32,7 @@ This allows the whiteboard to be easily embedded in any web application regardle
 - Reorder items in the stacking order (bring forward / send backward / to front / to back)
 - Erase items by dragging the Eraser over them
 - Clear the canvas
-- Undo / redo (`Ctrl`/`Cmd`+`Z`, `Ctrl`/`Cmd`+`Shift`+`Z`)
+- Undo / redo (`Ctrl`/`Cmd`+`Z`, `Ctrl`/`Cmd`+`Shift`+`Z` or `Ctrl`/`Cmd`+`Y`)
 - Support mouse and touch input
 - Optional dotted grid background
 - Pan & pinch-to-zoom (zoom follows the cursor / pinch center)
@@ -67,9 +67,11 @@ screen-reader users what is happening:
   actions menu (cut, copy, duplicate, turn, arrange, delete), and every change
   can be undone.
 - **No dragging needed.** A click with a shape tool adds the shape, the
-  options panel's Width and Height fields resize the selection, a click with
+  options panel's Width and Height fields resize the selection and its
+  Rotation field turns it to any angle (a line to any slope), a click with
   the move tool centres the view, "Fit to content" in the zoom list shows
-  every item, and two clicks pick an area to export.
+  every item, and two clicks pick an area to export. (`hide-tool-options`
+  hides those fields along with the panel.)
 - **Announcements.** The canvas is exposed as a whiteboard application with a
   description of its shortcuts. Adding, selecting, moving, resizing, turning
   and deleting items, undo, redo, exporting an area and clearing are announced
@@ -80,11 +82,12 @@ screen-reader users what is happening:
   colour swatches follow the WAI-ARIA keyboard patterns; `Escape` closes them,
   and the focus lands back where it makes sense.
 - **Visible and easy to grab.** Focus rings everywhere, contrast checked in
-  both themes, Windows high-contrast mode, reduced motion, and resize and
-  rotation handles that are 24 px targets (WCAG 2.2 target size).
+  both themes, Windows high-contrast mode, reduced motion, and resize handles
+  (corners, sides, line ends) and a rotation handle that are 24 px targets
+  (WCAG 2.2 target size).
 
-Every change is checked with [axe](https://github.com/dequelabs/axe-core) in
-light and dark themes, and keyboard and screen-reader behaviour is covered by
+Every change is checked with [axe](https://github.com/dequelabs/axe-core)
+(WCAG 2.0, 2.1 and 2.2 A and AA rules) in light and dark themes, and keyboard and screen-reader behaviour is covered by
 end-to-end tests in Chromium, Firefox and WebKit.
 
 ## Usage
@@ -230,8 +233,9 @@ item, never the ones applied from peers (with `sendEvent = false`, `importItem`,
 
 Items imported or received from a peer are checked before use: one whose data
 does not fit its tool (a coordinate that is not a number, a shape beyond
-±1,000,000 units, …) is skipped with a console error. Pictures are only loaded
-from image `data:` URLs and `blob:` URLs, which is what the picture tool
+±1,000,000 units, a stroke zigzagging thousands of times, …) is skipped with a
+console error. Pictures are only loaded from image `data:` URLs (PNG, JPEG,
+GIF or WebP) and `blob:` URLs, which is what the picture tool
 stores; any other `src` is shown as a placeholder, so a shared board cannot
 make its viewers' browsers fetch other addresses.
 
