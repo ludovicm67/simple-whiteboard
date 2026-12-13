@@ -1,5 +1,31 @@
-import { html, css, LitElement } from "lit";
+import { html, css, LitElement, unsafeCSS } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { parseColor } from "../lib/theme";
+
+/** A check mark (the Lucide "Check" icon), as a mask. */
+const CHECK_MASK = `url("data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+)}")`;
+
+/**
+ * The check mark's colour on a swatch: black or white, whichever contrasts
+ * more with it; the text colour on a transparent swatch (or one this cannot
+ * read), which shows the panel through.
+ */
+const checkColor = (color: string): string => {
+  const rgba = parseColor(color);
+  if (!rgba || rgba[3] < 0.5) {
+    return "var(--sw-text, #0f172a)";
+  }
+  const linear = (c: number) =>
+    c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  const luminance =
+    0.2126 * linear(rgba[0]) +
+    0.7152 * linear(rgba[1]) +
+    0.0722 * linear(rgba[2]);
+  // Contrast with black, (L + 0.05) / 0.05, against white, 1.05 / (L + 0.05).
+  return (luminance + 0.05) ** 2 > 0.0525 ? "#000" : "#fff";
+};
 
 @customElement("color-select")
 export class ColorSelect extends LitElement {
@@ -19,6 +45,7 @@ export class ColorSelect extends LitElement {
       background-color: var(--bg-color, #fff);
       background-image: var(--bg-image, none);
       cursor: pointer;
+      position: relative;
       /* A hairline keeps light colours (and white) visible on the panel. */
       box-shadow: inset 0 0 0 1px
         var(--sw-swatch-outline, rgba(15, 23, 42, 0.5));
@@ -49,12 +76,24 @@ export class ColorSelect extends LitElement {
       transform: scale(1.1);
     }
 
-    /* The chosen colour sits in an accent ring, set apart by a gap. */
+    /*
+     * The chosen colour sits in an accent ring, set apart by a gap, and
+     * carries a check mark (in black or white, whichever shows on it): the
+     * focus ring alone, further out, cannot be mistaken for it.
+     */
     button[aria-checked="true"] {
       box-shadow:
         inset 0 0 0 1px var(--sw-swatch-outline, rgba(15, 23, 42, 0.5)),
         0 0 0 2px var(--sw-surface, #fff),
         0 0 0 4px var(--sw-accent, #135aa0);
+    }
+    button[aria-checked="true"]::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-color: var(--check-color, #fff);
+      -webkit-mask: ${unsafeCSS(CHECK_MASK)} center / 62% no-repeat;
+      mask: ${unsafeCSS(CHECK_MASK)} center / 62% no-repeat;
     }
 
     button:focus-visible {
@@ -110,6 +149,7 @@ export class ColorSelect extends LitElement {
   updated(changedProperties: Map<string | number | symbol, unknown>) {
     if (changedProperties.has("color")) {
       this.style.setProperty("--bg-color", this.color);
+      this.style.setProperty("--check-color", checkColor(this.color));
       if (this.color === "transparent") {
         this.style.setProperty("--bg-image", "var(--transparent-grid)");
         this.shadowRoot?.querySelector("button")?.classList.add("transparent");

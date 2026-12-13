@@ -100,3 +100,36 @@ test("a colour that is not hex never reaches the picker's style", async ({
   await expect(custom).not.toHaveClass(/color-custom--active/);
   expect(await custom.getAttribute("style")).not.toContain("url");
 });
+
+test("the chosen swatch carries a check mark that shows on its colour", async ({
+  page,
+}) => {
+  await setTool(page, "rect");
+  const marks = await page.evaluate(() => {
+    const app = document.getElementById("app") as any;
+    return [...app.shadowRoot.querySelectorAll("color-select")].map(
+      (swatch: any) => {
+        const button = swatch.shadowRoot.querySelector("button");
+        return {
+          checked: button.getAttribute("aria-checked") === "true",
+          mark: getComputedStyle(button, "::after").content !== "none",
+          color: swatch.color,
+          ink: getComputedStyle(swatch)
+            .getPropertyValue("--check-color")
+            .trim(),
+        };
+      }
+    );
+  });
+  // One chosen colour per row, and only those are marked.
+  expect(marks.filter((m) => m.checked).length).toBeGreaterThan(0);
+  for (const m of marks) {
+    expect(m.mark, m.color).toBe(m.checked);
+  }
+  // White on a dark colour, black on a light one, the text colour on none.
+  const ink = (color: string) => marks.find((m) => m.color === color)?.ink;
+  expect(ink("#000000")).toBe("#fff");
+  expect(ink("#135aa0")).toBe("#fff");
+  expect(ink("#9bff8c")).toBe("#000");
+  expect(ink("transparent")).not.toMatch(/^#(000|fff)$/);
+});

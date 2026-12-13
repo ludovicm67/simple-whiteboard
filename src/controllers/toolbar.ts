@@ -187,6 +187,24 @@ export class ToolbarController implements ReactiveController {
     return `${label}\n${this.board.getI18nContext().t("toolbar-draw-hint")}`;
   }
 
+  /**
+   * A vertical wheel over a toolbar that does not fit scrolls it sideways:
+   * a mouse wheel has no other way to reach the hidden tools.
+   */
+  private scrollWithWheel(e: WheelEvent): void {
+    const toolbar = e.currentTarget as HTMLElement;
+    if (
+      toolbar.scrollWidth <= toolbar.clientWidth ||
+      Math.abs(e.deltaY) <= Math.abs(e.deltaX)
+    ) {
+      return;
+    }
+    e.preventDefault();
+    // Lines (Firefox) are about 16 pixels.
+    const step = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+    toolbar.scrollLeft += e.deltaY * step;
+  }
+
   render() {
     const board = this.board;
     const currentTool = board.getCurrentTool();
@@ -248,6 +266,7 @@ export class ToolbarController implements ReactiveController {
       class="tools"
       role="toolbar"
       @scroll=${() => this.updateOverflow()}
+      @wheel=${(e: WheelEvent) => this.scrollWithWheel(e)}
       aria-label=${board.getI18nContext().t("toolbar-label")}
       @keydown=${(e: KeyboardEvent) => this.handleKeyDown(e)}
     >
