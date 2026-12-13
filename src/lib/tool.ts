@@ -383,6 +383,16 @@ export abstract class WhiteboardTool<
   }
 
   /**
+   * Called instead of `handleDrawingEnd()` when the gesture turns out not to
+   * be a drawing: a second finger touching the board makes it a pinch to
+   * pan and zoom. By default it ends the drawing like a release would; a
+   * tool can take back what the first finger started instead.
+   */
+  public handleDrawingCancel(): void {
+    this.handleDrawingEnd();
+  }
+
+  /**
    * Called when the tool is selected.
    * This method should be implemented in the tool class if needed.
    */

@@ -29,6 +29,11 @@ export class ClearTool extends WhiteboardTool<ClearItem> {
     return CLEAR_TOOL_NAME;
   }
 
+  /** The tool draws no items: one claiming to be of its type is refused. */
+  public override validateData(_data: unknown): string | null {
+    return "the clear tool draws no items";
+  }
+
   /** Clearing is a one-off action, not a mode. */
   public override isAction(): boolean {
     return true;

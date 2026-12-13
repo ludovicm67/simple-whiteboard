@@ -57,6 +57,7 @@
   "tool-options-delete": "Löschen",
   "tool-options-fill": "Füllung",
   "tool-options-height": "Höhe",
+  "tool-options-size-invalid": "Geben Sie eine Größe von mindestens 1 ein",
   "tool-options-select-picture": "Bild auswählen",
   "tool-options-selected-count": "{{count}} Elemente ausgewählt",
   "tool-options-size": "Größe",

@@ -207,3 +207,35 @@ test("on a short board the language list stays inside the board", async ({ page 
   }));
   expect(bottoms.list).toBeLessThanOrEqual(bottoms.board + 0.5);
 });
+
+test("on a narrow board, submenus open inside the menu", async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => {
+    const app = document.getElementById("app") as HTMLElement;
+    app.style.width = "320px";
+    app.style.height = "568px";
+  });
+  const menu = page.locator("simple-whiteboard-menu");
+  await menu.locator(".menu-button").click();
+  for (const name of ["Export", "Language"]) {
+    await menu.locator(".menu-item", { hasText: name }).first().click();
+    const list = menu.locator(".menu-item-wrap.open > .submenu");
+    await expect(list).toBeVisible();
+    const sides = await list.evaluate((el) => ({
+      right: el.getBoundingClientRect().right,
+      bottom: el.getBoundingClientRect().bottom,
+      board: document.getElementById("app")!.getBoundingClientRect(),
+    }));
+    expect(sides.right).toBeLessThanOrEqual(sides.board.right + 0.5);
+    expect(sides.bottom).toBeLessThanOrEqual(sides.board.bottom + 0.5);
+  }
+});
+
+test("the menu is not announced as an empty list", async ({ page }) => {
+  await openApp(page);
+  const snapshot = await page
+    .locator("simple-whiteboard-menu")
+    .ariaSnapshot();
+  expect(snapshot).not.toMatch(/^- list/m);
+  expect(snapshot).toContain('button "Menu"');
+});

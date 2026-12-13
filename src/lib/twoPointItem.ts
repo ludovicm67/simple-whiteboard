@@ -261,6 +261,14 @@ export abstract class TwoPointItem<
     return true;
   }
 
+  /** A segment keeps a flat side flat (see `resizeToBox`). */
+  public override canStretchAlong(axis: "x" | "y"): boolean {
+    if (this.resizesAsBox() || this.rotation !== 0) {
+      return true;
+    }
+    return axis === "x" ? this.x1 !== this.x2 : this.y1 !== this.y2;
+  }
+
   /**
    * Stretch the segment between the two points along with a new bounding box,
    * e.g. when it is resized as part of a group. The stroke and decorations

@@ -167,6 +167,11 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
     return POINTER_TOOL_NAME;
   }
 
+  /** The tool draws no items: one claiming to be of its type is refused. */
+  public override validateData(_data: unknown): string | null {
+    return "the pointer tool draws no items";
+  }
+
   /**
    * The item under the pointer, at world coordinates (`x`, `y`).
    *

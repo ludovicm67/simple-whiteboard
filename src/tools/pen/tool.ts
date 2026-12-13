@@ -87,6 +87,15 @@ export class PenTool extends WhiteboardTool<PenItem> {
     this.currentItemId = null;
   }
 
+  /** A pinch, not a drawing: the stroke started by the first finger goes. */
+  public override handleDrawingCancel(): void {
+    const id = this.currentItemId;
+    this.currentItemId = null;
+    if (id) {
+      this.getSimpleWhiteboardInstance().removeItemById(id, true);
+    }
+  }
+
   public getCurrentOptions(): PenItemOptions {
     return this.currentOptions;
   }

@@ -2,8 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_COORDINATE,
+  MAX_STROKE_CROSSINGS,
   arrayOf,
   coordinate,
+  maxCrossings,
   nullable,
   number,
   object,
@@ -14,6 +16,7 @@ import {
   roughOptions,
   roughOptionsOf,
   string,
+  strokePath,
   validate,
 } from "../src/lib/validate.ts";
 
@@ -131,4 +134,42 @@ test("Rough.js options refuse values that would make drawing absurd", () => {
   for (const options of bad) {
     assert.notEqual(validate(options, roughOptions), null, JSON.stringify(options));
   }
+});
+
+const zigzag = (count: number, amplitude: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    x: i,
+    y: i % 2 ? amplitude : -amplitude,
+  }));
+
+test("crossings count how often a path crosses one line", () => {
+  assert.equal(maxCrossings([{ x: 0, y: 0 }], "y"), 0);
+  // A flat line crosses no horizontal line, and each vertical one once.
+  const flat = [
+    { x: 0, y: 5 },
+    { x: 100, y: 5 },
+  ];
+  assert.equal(maxCrossings(flat, "y"), 0);
+  assert.equal(maxCrossings(flat, "x"), 1);
+  // Up and down 10 times: the middle line is crossed 10 times.
+  assert.equal(maxCrossings(zigzag(11, 50), "y"), 10);
+  // Tiny back and forth (less than the 2 units between lines) is not counted.
+  assert.equal(maxCrossings(zigzag(1000, 0.4), "y"), 0);
+});
+
+test("a freehand stroke may not zigzag so much that filling it freezes", () => {
+  // A long, real-looking stroke: a spiral of 20,000 points.
+  const spiral = Array.from({ length: 20000 }, (_, i) => ({
+    x: Math.cos(i / 50) * (10 + i / 20),
+    y: Math.sin(i / 50) * (10 + i / 20),
+  }));
+  assert.equal(validate(spiral, strokePath), null);
+  assert.equal(validate(zigzag(MAX_STROKE_CROSSINGS + 1, 400), strokePath), null);
+  assert.match(
+    validate(zigzag(MAX_STROKE_CROSSINGS + 2, 400), strokePath)!,
+    /must not cross a line more than/
+  );
+  // Huge, across the whole world: still counted.
+  assert.notEqual(validate(zigzag(20000, MAX_COORDINATE), strokePath), null);
+  assert.notEqual(validate([], strokePath), null);
 });

@@ -59,3 +59,21 @@ test("the tooltip sits under its button on a board away from the page's left edg
   const t = (await tooltip.boundingBox())!;
   expect(Math.abs(t.x + t.width / 2 - (b.x + b.width / 2))).toBeLessThan(2);
 });
+
+test("the tooltip stays while the pointer moves onto it, and goes after", async ({
+  page,
+}) => {
+  await openApp(page);
+  const board = page.locator("simple-whiteboard");
+  const button = board.locator(".tools button").nth(3);
+  await button.hover();
+  const tooltip = board.locator("#tools-tooltip");
+  await expect(tooltip).toBeVisible();
+  const t = (await tooltip.boundingBox())!;
+  // Across the gap and onto the tooltip, in a few steps.
+  await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 4 });
+  await page.waitForTimeout(500);
+  await expect(tooltip).toBeVisible();
+  await page.mouse.move(t.x + t.width / 2, t.y + 200);
+  await expect(tooltip).toBeHidden();
+});
