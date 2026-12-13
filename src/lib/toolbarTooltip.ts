@@ -101,6 +101,9 @@ export class ToolbarTooltip {
     // keep it inside the board.
     const rect = target.getBoundingClientRect();
     tooltip.style.display = "block";
+    // Measured from the left edge, where it has the whole board to fill (at
+    // most the board's width, wrapping past it).
+    tooltip.style.left = "0px";
     const width = tooltip.offsetWidth;
     const board = tooltip.offsetParent as HTMLElement | null;
     const origin = board?.getBoundingClientRect().left ?? 0;

@@ -324,6 +324,86 @@ test.describe("drawing from the toolbar", () => {
       .getByRole("button", { name, exact: true })
       .focus();
 
+  test("a click from assistive technology counts as the keyboard", async ({
+    page,
+  }) => {
+    await openApp(page);
+    const board = page.locator("simple-whiteboard");
+    // Such a click may report a click count like a mouse, but no pointer
+    // presses the button first.
+    const atClick = (selector: string) =>
+      page.evaluate((selector) => {
+        const root = (document.getElementById("app") as any).shadowRoot;
+        const target =
+          root.querySelector(selector) ??
+          root
+            .querySelector("simple-whiteboard-menu")
+            ?.shadowRoot?.querySelector(selector);
+        target.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, composed: true, detail: 1 })
+        );
+      }, selector);
+    const circle = board
+      .getByRole("toolbar")
+      .getByRole("button", { name: "Circle", exact: true });
+    await circle.focus();
+    await atClick('.tools button[aria-label="Circle"]');
+    await expect(circle).toHaveAttribute("aria-pressed", "true");
+    await atClick('.tools button[aria-label="Circle"]');
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (document.getElementById("app") as any).getItems().length
+        )
+      )
+      .toBe(1);
+
+    // The main menu opens with the focus on its first entry.
+    await atClick(".menu-button");
+    await expect(
+      board.locator("simple-whiteboard-menu").getByRole("menuitem").first()
+    ).toBeFocused();
+  });
+
+  test("the keyboard hint wraps inside a narrow board, in a long language", async ({
+    page,
+  }) => {
+    await openApp(page);
+    const board = page.locator("simple-whiteboard");
+    // The circle's button, found by its English name before switching.
+    const circle = await board
+      .getByRole("toolbar")
+      .getByRole("button", { name: "Circle", exact: true })
+      .elementHandle();
+    await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      app.style.width = "320px";
+      app.setAttribute("locale", "de");
+    });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (document.getElementById("app") as any).getViewSize().width
+        )
+      )
+      .toBe(320);
+    await circle!.focus();
+    await page.keyboard.press("Enter");
+    const tooltip = board.locator("#tools-tooltip");
+    await expect(tooltip).toBeVisible();
+    await expect
+      .poll(() => circle!.getAttribute("aria-describedby"))
+      .toBe("toolbar-draw-hint");
+    const t = (await tooltip.boundingBox())!;
+    const b = (await board.boundingBox())!;
+    expect(t.x).toBeGreaterThanOrEqual(b.x);
+    expect(t.x + t.width).toBeLessThanOrEqual(b.x + b.width);
+    // Every line of it is shown: nothing is cut off inside the tooltip.
+    expect(
+      await tooltip.evaluate((el) => el.scrollWidth <= el.clientWidth)
+    ).toBe(true);
+  });
+
   test("Enter on the chosen drawing tool adds one and moves to the board", async ({
     page,
   }) => {

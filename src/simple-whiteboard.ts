@@ -142,6 +142,8 @@ export class SimpleWhiteboard extends LitElement {
   private readonly history = new HistoryController({
     exportItems: () => this.store.exportItems(),
     putItem: (item, index) => this.store.putItem(item, index) !== null,
+    isBlank: (item) =>
+      this.getToolInstance(item.type)?.isBlankData?.(item.data) ?? false,
     removeItemById: (itemId, sendEvent) =>
       this.store.removeItemById(itemId, sendEvent),
     applyItemsOrder: (orderIds, sendEvent) =>
@@ -225,6 +227,9 @@ export class SimpleWhiteboard extends LitElement {
   // `true` between a drawing start and end (a pointer interaction). Item changes
   // during an interaction are committed once, at the end, as a single step.
   private interacting = false;
+  // The tool the current interaction started with: the text and sticky note
+  // tools hand over to the default one as soon as they add their item.
+  private interactionTool: string | null = null;
 
   // Bound event handlers, kept as stable references so they can actually be
   // removed again on disconnect.
@@ -442,6 +447,7 @@ export class SimpleWhiteboard extends LitElement {
     // before starting a new interaction.
     this.commitHistory();
     this.interacting = true;
+    this.interactionTool = this.currentTool;
     tool.handleDrawingStart(x, y);
     this.draw();
   }
@@ -472,18 +478,24 @@ export class SimpleWhiteboard extends LitElement {
 
   /**
    * End a gesture that turned out not to be a drawing (a second finger made
-   * it a pinch): the tool takes back what it started.
+   * it a pinch): the tool that started it takes back what it started, and
+   * whatever the gesture still changed on the board (an item added, moved or
+   * erased) is put back as it was, with that tool chosen again.
    */
   handleDrawingCancel() {
-    const tool = this.registeredTools.get(this.currentTool);
+    const started = this.interactionTool ?? this.currentTool;
+    const tool = this.registeredTools.get(started);
     if (!this.interacting || !tool) {
       this.interacting = false;
       return;
     }
     tool.handleDrawingCancel();
     this.interacting = false;
+    this.history.revertPending();
+    if (this.currentTool !== started) {
+      this.setCurrentTool(started);
+    }
     this.draw();
-    this.commitHistory();
   }
 
   // --- Pointer input ---------------------------------------------------------
@@ -936,9 +948,10 @@ export class SimpleWhiteboard extends LitElement {
 
   /**
    * Remove an item that turned out unwanted, such as a text left empty when
-   * its editing ends: for collaborators too, and out of the undo history
-   * when adding it was this user's last step, so undo does not bring it
-   * back.
+   * its editing ends: for collaborators too. Undo never brings it back blank
+   * (see `WhiteboardTool.isBlankData()`): the steps that only left it blank
+   * go, and its removal is a step of its own only if it held something
+   * before. A change in progress (a drag) is not cut short.
    *
    * @param itemId The item to remove.
    */
@@ -946,8 +959,16 @@ export class SimpleWhiteboard extends LitElement {
     if (!this.getItemById(itemId)) {
       return;
     }
-    this.removeItemById(itemId, true);
-    this.history.forgetItem(itemId);
+    this.history.discard(itemId, () => {
+      // Recorded by the history itself: no commit before or after.
+      const wasInteracting = this.interacting;
+      this.interacting = true;
+      try {
+        this.store.removeItemById(itemId, true);
+      } finally {
+        this.interacting = wasInteracting;
+      }
+    });
   }
 
   /**
@@ -1452,9 +1473,16 @@ export class SimpleWhiteboard extends LitElement {
    * it for their own actions.
    *
    * @param message The text to announce, already translated.
+   * @param whenKeysStop Wait until keys stop repeating (half a second without
+   * a new message), saying only the last message: for what each press of a
+   * held arrow key changes.
    */
-  public announce(message: string): void {
-    this.keyboard.announce(message);
+  public announce(message: string, whenKeysStop = false): void {
+    if (whenKeysStop) {
+      this.keyboard.announceLater(message);
+    } else {
+      this.keyboard.announce(message);
+    }
   }
 
   /**

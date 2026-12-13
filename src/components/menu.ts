@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { getIconSvg } from "../lib/icons";
 import { SimpleWhiteboard } from "../simple-whiteboard";
+import { isClickWithoutPointer, notePointerPress } from "../lib/dom";
 
 @customElement("simple-whiteboard-menu")
 export class SimpleWhiteboardMenu extends LitElement {
@@ -435,8 +436,9 @@ export class SimpleWhiteboardMenu extends LitElement {
           role="menuitem"
           aria-haspopup="true"
           aria-expanded=${this.openSubmenu === "language"}
+          @pointerdown=${notePointerPress}
           @click=${(e: MouseEvent) =>
-            e.detail === 0
+            isClickWithoutPointer(e)
               ? this.enterSubmenu("language")
               : this.setSubmenu("language")}
         >
@@ -552,10 +554,12 @@ export class SimpleWhiteboardMenu extends LitElement {
             aria-label=${i18nContext.t("menu-label")}
             aria-haspopup="true"
             aria-expanded=${this.isMenuOpen}
+            @pointerdown=${notePointerPress}
             @click=${(e: MouseEvent) => {
               this.isMenuOpen = !this.isMenuOpen;
-              // Opened from the keyboard: the focus goes into the menu.
-              if (this.isMenuOpen && e.detail === 0) {
+              // Opened from the keyboard (or assistive technology): the focus
+              // goes into the menu.
+              if (this.isMenuOpen && isClickWithoutPointer(e)) {
                 this.focusAfterUpdate(".dropdown > li > .menu-item");
               }
             }}
@@ -594,8 +598,9 @@ export class SimpleWhiteboardMenu extends LitElement {
               role="menuitem"
               aria-haspopup="true"
               aria-expanded=${this.openSubmenu === "export"}
+              @pointerdown=${notePointerPress}
               @click=${(e: MouseEvent) =>
-                e.detail === 0
+                isClickWithoutPointer(e)
                   ? this.enterSubmenu("export")
                   : this.setSubmenu("export")}
             >

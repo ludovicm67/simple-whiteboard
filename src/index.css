@@ -67,8 +67,11 @@ footer {
   font-size: 0.9rem;
 }
 
+/* At least 24px tall (WCAG 2.2 target size), even on two rows. */
 footer a {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   padding: 0 8px;
   text-align: center;
 }

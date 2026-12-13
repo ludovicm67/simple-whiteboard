@@ -624,7 +624,7 @@ test.describe("a second finger makes it a pinch", () => {
       { tool, steps, zoom }
     );
 
-  for (const tool of ["rect", "pen"]) {
+  for (const tool of ["rect", "pen", "text", "sticky"]) {
     test(`with the ${tool} tool, a pinch draws nothing`, async ({ page }) => {
       const result = await touches(page, tool, [
         ["touchstart", [[0, 600, 400]], [0]],
@@ -644,6 +644,38 @@ test.describe("a second finger makes it a pinch", () => {
       ).toBe(false);
     });
   }
+
+  test("with the eraser, a pinch erases nothing", async ({ page }) => {
+    // A stroke right under the first finger.
+    await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      const at = app.getCoordsContext().convertFromCanvas(600, 400);
+      app.importItems([
+        {
+          id: "s",
+          type: "pen",
+          data: {
+            path: [
+              { x: at.x - 50, y: at.y },
+              { x: at.x + 50, y: at.y },
+            ],
+            options: { size: 8 },
+          },
+        },
+      ]);
+    });
+    const result = await touches(page, "eraser", [
+      ["touchstart", [[0, 600, 400]], [0]],
+      ["touchstart", [[0, 600, 400], [1, 700, 400]], [1]],
+      ["touchmove", [[0, 560, 400], [1, 760, 400]], [0, 1]],
+      ["touchend", [], [0, 1]],
+    ]);
+    expect(result.items).toBe(1);
+    expect(result.tool).toBe("eraser");
+    expect(
+      await page.evaluate(() => (document.getElementById("app") as any).canUndo())
+    ).toBe(false);
+  });
 
   test("with the move tool, a two-finger pan does not jump on release", async ({
     page,
@@ -685,6 +717,31 @@ test.describe("a text left empty", () => {
     await page.keyboard.press("Escape");
     await expect.poll(() => itemCount(page)).toBe(0);
     expect(await canUndo(page)).toBe(false);
+    // Said, since it is not seen go.
+    await expect
+      .poll(async () =>
+        (
+          await page
+            .locator("simple-whiteboard")
+            .locator('[role="status"]')
+            .textContent()
+        )?.trim()
+      )
+      .toMatch(/^Text deleted/);
+  });
+
+  test("is removed when Tab moves on from its editor", async ({ page }) => {
+    await setTool(page, "text");
+    const at = await worldToClient(page, 0, 0);
+    await page.mouse.click(at.x, at.y);
+    await expect(
+      page.locator("#simple-whiteboard-text-tool-edit-zone")
+    ).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect.poll(() => itemCount(page)).toBe(0);
+    await expect(
+      page.locator("#simple-whiteboard-text-tool-edit-zone")
+    ).toHaveCount(0);
   });
 
   test("is removed when another tool is picked, or another item selected", async ({
@@ -711,6 +768,123 @@ test.describe("a text left empty", () => {
       (document.getElementById("app") as any).setSelectedItemId("r")
     );
     await expect.poll(() => itemTypes(page)).toEqual(["rect"]);
+  });
+
+  test("is removed without cutting short a drag that ends its editing", async ({
+    page,
+  }) => {
+    await page.evaluate(() =>
+      (document.getElementById("app") as any).importItems([
+        {
+          id: "r",
+          type: "rect",
+          data: { x1: 200, y1: 0, x2: 300, y2: 60, options: {} },
+        },
+      ])
+    );
+    await setTool(page, "text");
+    const at = await worldToClient(page, 0, 0);
+    await page.mouse.click(at.x, at.y);
+    await expect(
+      page.locator("#simple-whiteboard-text-tool-edit-zone")
+    ).toBeFocused();
+    // Drag the rectangle: selecting it ends the text's editing mid-drag.
+    const from = await worldToClient(page, 250, 30);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 40, from.y + 20, { steps: 4 });
+    await page.mouse.move(from.x + 80, from.y + 40, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(() => itemTypes(page)).toEqual(["rect"]);
+    const x1 = () =>
+      page.evaluate(
+        () => (document.getElementById("app") as any).exportItems()[0].data.x1
+      );
+    expect(await x1()).not.toBe(200);
+    // One undo takes back the whole drag, and the text does not come back.
+    await page.evaluate(() => (document.getElementById("app") as any).undo());
+    expect(await x1()).toBe(200);
+    expect(await itemTypes(page)).toEqual(["rect"]);
+    expect(await canUndo(page)).toBe(false);
+  });
+
+  test("undo brings back what it said before it was emptied", async ({
+    page,
+  }) => {
+    await setTool(page, "text");
+    const at = await worldToClient(page, 0, 0);
+    await page.mouse.click(at.x, at.y);
+    await page.keyboard.type("abc");
+    await page.keyboard.press("Escape");
+    // Opened again, emptied, and closed by a click on the board, which
+    // records the emptying before the editing ends.
+    await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      app.editItem(app.getItems()[0].getId());
+    });
+    const editor = page.locator("#simple-whiteboard-text-tool-edit-zone");
+    await expect(editor).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.press("Backspace");
+    const away = await worldToClient(page, -300, -200);
+    await page.mouse.click(away.x, away.y);
+    await expect.poll(() => itemCount(page)).toBe(0);
+    await page.evaluate(() => (document.getElementById("app") as any).undo());
+    expect(
+      await page.evaluate(() =>
+        (document.getElementById("app") as any)
+          .exportItems()
+          .map((i: any) => i.data.content)
+      )
+    ).toEqual(["abc"]);
+    // Adding it and typing were one step.
+    await page.evaluate(() => (document.getElementById("app") as any).undo());
+    expect(await itemCount(page)).toBe(0);
+    expect(await canUndo(page)).toBe(false);
+  });
+
+  test("undone while still empty, redo does not add it back", async ({
+    page,
+  }) => {
+    await setTool(page, "text");
+    const at = await worldToClient(page, 0, 0);
+    await page.mouse.click(at.x, at.y);
+    await expect(
+      page.locator("#simple-whiteboard-text-tool-edit-zone")
+    ).toBeFocused();
+    await page.evaluate(() => (document.getElementById("app") as any).undo());
+    expect(await itemCount(page)).toBe(0);
+    expect(
+      await page.evaluate(() => (document.getElementById("app") as any).canRedo())
+    ).toBe(false);
+  });
+
+  test("an open text is in the export", async ({ page }) => {
+    await setTool(page, "text");
+    const at = await worldToClient(page, 0, 0);
+    await page.mouse.click(at.x, at.y);
+    await page.keyboard.type("Exported");
+    // Drawn on another canvas while its editor is open on the board.
+    const drawn = await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      const item = app.getItems()[0];
+      const canvas = document.createElement("canvas");
+      canvas.width = 400;
+      canvas.height = 200;
+      const ctx = canvas.getContext("2d")!;
+      let text = "";
+      const fillText = ctx.fillText.bind(ctx);
+      ctx.fillText = (t: string, x: number, y: number) => {
+        text += t;
+        fillText(t, x, y);
+      };
+      item.draw({ canvas: ctx, coords: app.getCoordsContext() });
+      return text;
+    });
+    expect(drawn).toBe("Exported");
+    await expect(
+      page.locator("#simple-whiteboard-text-tool-edit-zone")
+    ).toBeVisible();
   });
 
   test("a text with words is kept", async ({ page }) => {

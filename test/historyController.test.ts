@@ -316,27 +316,95 @@ test("only the 50 most recent steps are kept", () => {
   assert.equal(host.items.length, 10);
 });
 
-test("an item added and then discarded leaves nothing to undo", () => {
-  const { host, history } = setup(item("a"));
-  local(history, () => host.putItem(item("b")));
-  // Edited (typed into, then emptied again), then discarded.
+// Items whose `v` is 0 are blank, like a text without characters.
+const blankSetup = (...initial: Item[]) => {
+  const host = Object.assign(makeHost(), {
+    isBlank: (i: Item) => i.data.v === 0,
+  });
+  host.items = initial;
+  const history = new HistoryController(host as any);
+  history.reset();
+  host.events.length = 0;
+  return { host, history };
+};
+const v = (host: Host, id: string) => host.items.find((i) => i.id === id)?.data.v;
+const discard = (host: Host, history: HistoryController, id: string) =>
+  history.discard(id, () => host.removeItemById(id, true));
+
+test("an item added blank and then discarded leaves nothing to undo", () => {
+  const { host, history } = blankSetup(item("a"));
+  local(history, () => host.putItem(item("b", 0)));
+  // Typed into, then emptied again, then discarded.
   host.putItem(item("b", 2));
-  host.removeItemById("b", true);
-  history.forgetItem("b");
+  history.noteChange();
+  host.putItem(item("b", 0));
+  discard(host, history, "b");
   assert.equal(history.canUndo(), false);
   history.commit();
   assert.equal(history.canUndo(), false);
   assert.deepEqual(ids(host), ["a"]);
+  assert.deepEqual(itemEvents(host).at(-1), { type: "remove", itemId: "b" });
 });
 
-test("an item discarded after other steps is removed as a step of its own", () => {
+test("a discarded item comes back as it was before it was emptied", () => {
+  const { host, history } = blankSetup(item("a"));
+  local(history, () => host.putItem(item("b", 0)));
+  // Filling it in is part of adding it: one step.
+  local(history, () => host.putItem(item("b", 3)));
+  local(history, () => host.putItem(item("a", 2)));
+  // Emptied, recorded on its own (a click elsewhere), then discarded.
+  local(history, () => host.putItem(item("b", 0)));
+  discard(host, history, "b");
+  history.undo();
+  assert.deepEqual(ids(host), ["a", "b"]);
+  assert.equal(v(host, "b"), 3);
+  history.undo();
+  assert.equal(v(host, "a"), 1);
+  history.undo();
+  assert.deepEqual(ids(host), ["a"]);
+  assert.equal(history.canUndo(), false);
+  history.redo();
+  assert.equal(v(host, "b"), 3);
+});
+
+test("discarding an item does not cut short a change in progress", () => {
+  const { host, history } = blankSetup(item("a"));
+  local(history, () => host.putItem(item("b", 0)));
+  // A drag of "a" has started (not recorded yet) when "b" is discarded.
+  host.putItem(item("a", 5));
+  history.noteChange();
+  discard(host, history, "b");
+  assert.equal(history.canUndo(), true);
+  host.putItem(item("a", 6));
+  history.commit();
+  history.undo();
+  // The whole drag is one step, and "b" does not come back.
+  assert.deepEqual(ids(host), ["a"]);
+  assert.equal(v(host, "a"), 1);
+  assert.equal(history.canUndo(), false);
+});
+
+test("a blank item taken back by undo is not added again by redo", () => {
+  const { host, history } = blankSetup(item("a"));
+  local(history, () => host.putItem(item("a", 2)));
+  local(history, () => host.putItem(item("b", 0)));
+  history.undo();
+  assert.deepEqual(ids(host), ["a"]);
+  assert.equal(history.canRedo(), false);
+  history.undo();
+  assert.equal(v(host, "a"), 1);
+  history.redo();
+  assert.equal(v(host, "a"), 2);
+  assert.deepEqual(ids(host), ["a"]);
+});
+
+test("a discarded item that was not blank is removed as a step of its own", () => {
   const { host, history } = setup(item("a"));
   local(history, () => host.putItem(item("b")));
   local(history, () => host.putItem(item("a", 2)));
-  host.removeItemById("b", true);
-  history.forgetItem("b");
+  discard(host, history, "b");
   history.undo();
   assert.deepEqual(ids(host), ["a", "b"]);
   history.undo();
-  assert.deepEqual(host.items.find((i) => i.id === "a")!.data.v, 1);
+  assert.equal(v(host, "a"), 1);
 });

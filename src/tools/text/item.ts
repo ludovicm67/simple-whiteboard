@@ -226,8 +226,9 @@ export class TextItem extends WhiteboardItem<TextItemType> {
       optionsOverride.fontSize = this.options.fontSize * zoom;
     }
 
-    // Draw the item on the canvas
-    if (!this.editing) {
+    // Draw the item on the canvas: on the board, not while its editor shows
+    // it; always on another canvas (an export).
+    if (!this.editing || !parentOfCanvasElement) {
       context.canvas.font = `${this.options.fontSize * zoom}px ${
         this.options.fontFamily
       }`;
@@ -290,6 +291,13 @@ export class TextItem extends WhiteboardItem<TextItemType> {
         // Escape ends editing, and gives the focus back to the board with
         // the text still selected.
         textareaElement.addEventListener("keydown", (event) => {
+          // Tab moves on, out of the board: the editing ends (and a text left
+          // empty goes), as the focus will not come back to it.
+          if (event.key === "Tab") {
+            this.setEditing(false);
+            whiteboard?.draw();
+            return;
+          }
           if (event.key !== "Escape") {
             return;
           }
@@ -567,14 +575,23 @@ export class TextItem extends WhiteboardItem<TextItemType> {
   public setEditing(editing: boolean): void {
     const stopped = this.editing && !editing;
     this.editing = editing;
-    // Left empty: there is no text to keep. Removed once the current redraw
-    // (which may be what ended the editing) is over.
-    if (stopped && this.content.trim() === "" && this.whiteboard) {
+    // Once the current redraw (which may be what ended the editing) is over:
+    // left empty, there is no text to keep; otherwise what was typed is one
+    // undo step (a drag that ended the editing records it when it ends).
+    if (stopped && this.whiteboard) {
       const whiteboard = this.whiteboard;
       queueMicrotask(() => {
-        const item = whiteboard.getItemById(this.getId());
-        if (item === this && !this.editing && this.content.trim() === "") {
+        if (whiteboard.getItemById(this.getId()) !== this || this.editing) {
+          return;
+        }
+        if (this.content.trim() === "") {
           whiteboard.discardItem(this.getId());
+          const i18n = whiteboard.getI18nContext();
+          whiteboard.announce(
+            i18n.t("whiteboard-removed", { name: i18n.itemLabel(this.getType()) })
+          );
+        } else if (!whiteboard.isInteracting()) {
+          whiteboard.commitHistory();
         }
       });
     }

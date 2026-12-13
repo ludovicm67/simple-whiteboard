@@ -193,8 +193,9 @@ export class StickyItem extends WhiteboardItem<StickyItemType> {
     ctx.fill();
     ctx.restore();
 
-    // Draw the text (hidden while the editor overlay is shown).
-    if (!this.editing) {
+    // Draw the text: hidden on the board while the editor overlay shows it,
+    // always drawn on another canvas (an export).
+    if (!this.editing || !parent) {
       const padding = PADDING * zoom;
       const fontSize = this.fontSize * zoom;
       const lineHeight = fontSize * LINE_HEIGHT_FACTOR;
