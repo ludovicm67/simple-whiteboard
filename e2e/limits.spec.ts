@@ -1,6 +1,12 @@
-import { test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { openApp, drawShape, itemCount, trackErrors, expect } from "./helpers";
+import {
+  test,
+  openApp,
+  drawShape,
+  itemCount,
+  trackErrors,
+  expect,
+} from "./helpers";
 
 /**
  * What the board does must stay within the limits its peers and imports
