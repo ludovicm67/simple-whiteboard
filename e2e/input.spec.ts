@@ -1,6 +1,12 @@
-import { test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { openApp, itemCount, itemTypes, setTool, expect } from "./helpers";
+import {
+  test,
+  openApp,
+  itemCount,
+  itemTypes,
+  setTool,
+  expect,
+} from "./helpers";
 
 /** Run a function with the board, in the page. */
 const app = <T, A = undefined>(
@@ -481,9 +487,10 @@ test.describe("touch", () => {
       await touch(page, tap(at.x, at.y));
       await page.clock.fastForward(400);
       await touch(page, tap(at.x, at.y));
+      // The editor is only made when editing starts.
       await expect(
         page.locator("#simple-whiteboard-text-tool-edit-zone")
-      ).not.toBeFocused();
+      ).toHaveCount(0);
     });
   });
 

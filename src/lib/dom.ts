@@ -1,5 +1,5 @@
 import type { SimpleWhiteboard } from "../simple-whiteboard";
-import { MAX_TEXT_LENGTH } from "./validate";
+import { MAX_TEXT_LENGTH } from "./validate.ts";
 
 /**
  * Walk up the DOM tree from a given node — crossing shadow-root boundaries — to
