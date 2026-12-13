@@ -11,12 +11,11 @@
  * @param src The picture source.
  * @returns `true` when the source may be loaded.
  */
-export const isAllowedPictureSrc = (src: string): boolean => {
-  const trimmed = src.trim();
-  return (
-    /^data:image\/[a-z0-9.+-]+[;,]/i.test(trimmed) || /^blob:/i.test(trimmed)
-  );
-};
+export const isAllowedPictureSrc = (src: string): boolean =>
+  // Checked as it is, never trimmed: the browser would read a source behind
+  // a space it does not strip (U+FEFF, U+3000, …) as a URL relative to the
+  // page, such as " blob:/../api/delete" on the host site.
+  /^data:image\/[a-z0-9.+-]+[;,]/i.test(src) || /^blob:/i.test(src);
 
 /** The most pixels a picture may have (about 7,000 × 7,000). */
 export const MAX_PICTURE_PIXELS = 50_000_000;
@@ -112,18 +111,24 @@ export const imageSize = (
  * @param src A source `isAllowedPictureSrc` accepts.
  */
 export const pictureSrcProblem = (src: string): string | null => {
-  const trimmed = src.trim();
-  if (!/^data:/i.test(trimmed)) {
+  // As loaded: see `isAllowedPictureSrc()`.
+  if (!/^data:/i.test(src)) {
     // A `blob:` URL: its size is checked once loaded, before it is drawn.
     return null;
   }
-  const match = /^data:image\/(png|jpeg|gif|webp);base64,/i.exec(trimmed);
+  // Parameters (`;name=photo.png`) may come before `;base64`.
+  const match =
+    /^data:image\/(png|jpe?g|gif|webp)(;[^;,=]+=[^;,]*)*;base64,/i.exec(src);
   if (!match) {
     return "only PNG, JPEG, GIF and WebP base64 data URLs are loaded";
   }
   let bytes: Uint8Array;
   try {
-    const head = trimmed.slice(match[0].length, match[0].length + HEADER_CHARS);
+    // Line breaks in the base64 (allowed, and skipped by the browser) would
+    // throw off the length to decode.
+    const head = src
+      .slice(match[0].length, match[0].length + HEADER_CHARS)
+      .replace(/[\t\n\f\r ]/g, "");
     const binary = atob(head.slice(0, head.length - (head.length % 4)));
     bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
   } catch {

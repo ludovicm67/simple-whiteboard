@@ -1,7 +1,12 @@
 import type { ReactiveController } from "lit";
 import type { WhiteboardItem, WhiteboardItemType } from "../lib/item";
 import { MIN_RESIZE_SIZE } from "../lib/canvas";
-import { groupBox, groupKeepsAspectRatio, scaleTurnedBox } from "../lib/group";
+import {
+  groupBox,
+  groupKeepsAspectRatio,
+  isGroupResizable,
+  scaleTurnedBox,
+} from "../lib/group";
 import { resizeRotatedBox } from "../lib/rotation";
 import { mapBox, resizeBox, type BoxHandle } from "../lib/selectionBox";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
@@ -16,6 +21,8 @@ export interface KeyboardBridge {
   /** Whether an "export selected area" gesture is in progress. */
   isSelectingArea(): boolean;
   cancelAreaExport(): void;
+  /** Export the selection (or the view, without one) as the area. */
+  exportAreaFromKeyboard(): void;
   /** Open the context menu next to the selection. */
   openContextMenu(): void;
   /** A copy, cut or paste shortcut was pressed: its browser event follows. */
@@ -55,6 +62,9 @@ export class KeyboardController implements ReactiveController {
   // happens on it has to be said out loud.
   private statusText = "";
 
+  // A message waiting for a key to stop repeating (see `announceLater()`).
+  private pendingAnnouncement: ReturnType<typeof setTimeout> | undefined;
+
   private readonly onKeyDown = (e: KeyboardEvent) => this.handleKeyDown(e);
 
   constructor(
@@ -70,6 +80,7 @@ export class KeyboardController implements ReactiveController {
 
   hostDisconnected(): void {
     this.board.removeEventListener("keydown", this.onKeyDown);
+    clearTimeout(this.pendingAnnouncement);
   }
 
   /** The text of the live region. */
@@ -88,11 +99,20 @@ export class KeyboardController implements ReactiveController {
     const isModifier = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
 
-    // Escape cancels an in-progress "export selected area" gesture.
-    if (e.key === "Escape" && this.bridge.isSelectingArea()) {
-      e.preventDefault();
-      this.bridge.cancelAreaExport();
-      return;
+    // Escape cancels an in-progress "export selected area" gesture, and
+    // Enter picks the area without dragging: the selection, or the view.
+    if (this.bridge.isSelectingArea()) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        this.bridge.cancelAreaExport();
+        this.announce(board.getI18nContext().t("whiteboard-area-cancelled"));
+        return;
+      }
+      if (e.key === "Enter" && this.isCanvasFocused(e)) {
+        e.preventDefault();
+        this.bridge.exportAreaFromKeyboard();
+        return;
+      }
     }
 
     // Undo / redo shortcuts (Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z, Ctrl+Y).
@@ -133,8 +153,12 @@ export class KeyboardController implements ReactiveController {
       return;
     }
 
-    // Backspace (or Delete) removes the selected items.
-    if (e.key === "Backspace" || e.key === "Delete") {
+    // Backspace (or Delete) removes the selected items: on the board, or
+    // in the options panel that shows them, not from the menus or toolbar.
+    if (
+      (e.key === "Backspace" || e.key === "Delete") &&
+      (this.isCanvasFocused(e) || this.isInOptionsPanel(e))
+    ) {
       const removable = board
         .getSelectedItems()
         .filter((item) => item.isRemovableWithBackspace());
@@ -188,16 +212,16 @@ export class KeyboardController implements ReactiveController {
     }
 
     // Alt and the arrow keys resize the selection (and pan without one).
+    // Handled even when it cannot be resized: Alt+Left would otherwise send
+    // the browser back to the previous page.
     if (
       e.altKey &&
       e.key in RESIZE &&
       board.getSelectedItemIds().length > 0
     ) {
-      if (this.resizeSelection(e.key, e.shiftKey)) {
-        e.preventDefault();
-        return true;
-      }
-      return false;
+      e.preventDefault();
+      this.resizeSelection(e.key, e.shiftKey);
+      return true;
     }
 
     if (e.key in NUDGE) {
@@ -206,6 +230,7 @@ export class KeyboardController implements ReactiveController {
       const step = (e.shiftKey ? 10 : 1) / coords.getZoom();
       if (this.moveSelectedItem(dx * step, dy * step)) {
         e.preventDefault();
+        this.announceLater(board.getI18nContext().t("whiteboard-moved"));
         return true;
       }
       // Nothing selected: pan the view instead, so the board stays explorable.
@@ -428,7 +453,7 @@ export class KeyboardController implements ReactiveController {
       if (update) {
         updates.push({ id: single.getId(), update });
       }
-    } else if (items.every((item) => item.canResizeToBox())) {
+    } else if (isGroupResizable(items)) {
       const from = groupBox(items);
       if (!from) {
         return false;
@@ -461,7 +486,7 @@ export class KeyboardController implements ReactiveController {
     });
     const box = groupBox(board.getSelectedItems());
     if (box) {
-      this.announce(
+      this.announceLater(
         board.getI18nContext().t("whiteboard-resized", {
           width: Math.round(box.width),
           height: Math.round(box.height),
@@ -498,14 +523,34 @@ export class KeyboardController implements ReactiveController {
    * repeated actions are still spoken.
    */
   announce(message: string): void {
+    // Whatever was waiting is out of date now.
+    clearTimeout(this.pendingAnnouncement);
     this.statusText =
       this.statusText === message ? `${message}\u200b` : message;
     this.board.requestUpdate();
   }
 
+  /**
+   * Announce once a key stops repeating: holding an arrow key would otherwise
+   * queue one message per repeat, spoken long after the key is released.
+   * Only the last message is said.
+   */
+  private announceLater(message: string): void {
+    clearTimeout(this.pendingAnnouncement);
+    this.pendingAnnouncement = setTimeout(() => this.announce(message), 500);
+  }
+
   /** The localized name of an item's kind, e.g. "Rectangle". */
   private itemLabel(item: WhiteboardItem<WhiteboardItemType>): string {
     return this.board.getI18nContext().toolLabel(item.getType());
+  }
+
+  /** Whether the keyboard event happened in the tool options panel. */
+  private isInOptionsPanel(e: Event): boolean {
+    const path = (e.composedPath && e.composedPath()) || [];
+    return path.some(
+      (el) => el instanceof HTMLElement && el.classList.contains("tools-options"),
+    );
   }
 
   /** Whether the keyboard event happened while the canvas had focus. */

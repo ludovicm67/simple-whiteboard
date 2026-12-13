@@ -150,11 +150,10 @@ export class ContextMenuController implements ReactiveController {
 
     // From the keyboard, the first entry gets the focus; from the mouse, the
     // menu itself, so the arrow keys still work without a highlighted entry.
-    if (state.fromKeyboard) {
-      this.entryButtons()[0]?.focus();
-    } else {
-      menu.focus();
-    }
+    // With every entry disabled, the menu itself takes it, so Escape still
+    // closes it.
+    const first = state.fromKeyboard ? this.entryButtons()[0] : undefined;
+    (first ?? menu).focus();
   }
 
   get isOpen(): boolean {

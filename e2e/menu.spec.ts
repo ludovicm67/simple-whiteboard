@@ -190,3 +190,20 @@ test.describe("board attributes (index.html hero)", () => {
     );
   });
 });
+
+test("on a short board the language list stays inside the board", async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => {
+    (document.getElementById("app") as HTMLElement).style.height = "300px";
+  });
+  const menu = page.locator("simple-whiteboard-menu");
+  await menu.locator(".menu-button").click();
+  await menu.locator(".menu-item", { hasText: "Language" }).hover();
+  const list = menu.locator(".submenu-scroll").last();
+  await expect(list).toBeVisible();
+  const bottoms = await list.evaluate((el) => ({
+    list: el.getBoundingClientRect().bottom,
+    board: document.getElementById("app")!.getBoundingClientRect().bottom,
+  }));
+  expect(bottoms.list).toBeLessThanOrEqual(bottoms.board + 0.5);
+});

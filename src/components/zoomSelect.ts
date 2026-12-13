@@ -93,6 +93,11 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
       border: 1px solid var(--sw-border);
       border-radius: var(--sw-radius);
       display: none;
+      /* The room above the button, in the board (see \`updated()\`). */
+      max-height: var(--sw-zoom-list-space, none);
+      box-sizing: border-box;
+      overflow-y: auto;
+      scrollbar-width: thin;
     }
     .dropdown.open {
       display: block;
@@ -275,6 +280,24 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
 
   private label(level: number): string {
     return `${Math.round(level * 100)}%`;
+  }
+
+  /**
+   * Fit the open list in the room above its button, inside the board, so a
+   * short board (or a big zoom of the page) scrolls it rather than cutting it
+   * off.
+   */
+  protected updated(): void {
+    const button = this.shadowRoot?.querySelector(".zoom-button");
+    if (!this.isOpen || !this.instance || !button) {
+      return;
+    }
+    const board = this.instance.getBoundingClientRect();
+    const room = button.getBoundingClientRect().top - board.top - 18;
+    this.style.setProperty(
+      "--sw-zoom-list-space",
+      `${Math.max(80, Math.floor(room))}px`
+    );
   }
 
   render() {

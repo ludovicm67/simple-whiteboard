@@ -40,3 +40,22 @@ test("a toolbar that does not fit fades at its edge until scrolled", async ({
   ]);
   expect(tools!.x).toBeGreaterThanOrEqual(menu!.x + menu!.width);
 });
+
+test("the tooltip sits under its button on a board away from the page's left edge", async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.evaluate(() => {
+    const app = document.getElementById("app") as HTMLElement;
+    app.style.marginLeft = "150px";
+    app.style.width = "700px";
+  });
+  const board = page.locator("simple-whiteboard");
+  const button = board.locator(".tools button").nth(3);
+  await button.hover();
+  const tooltip = board.locator("#tools-tooltip");
+  await expect(tooltip).toBeVisible();
+  const b = (await button.boundingBox())!;
+  const t = (await tooltip.boundingBox())!;
+  expect(Math.abs(t.x + t.width / 2 - (b.x + b.width / 2))).toBeLessThan(2);
+});

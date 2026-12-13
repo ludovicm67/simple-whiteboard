@@ -163,3 +163,22 @@ test("a drag cut short by detaching is still one undo step", async ({
   await page.evaluate(() => (document.getElementById("app") as any).undo());
   expect(await itemCount(page)).toBe(0);
 });
+
+test.describe("host element sizing", () => {
+  test("a height set on the element applies, and hidden hides it", async ({ page }) => {
+    const sizes = await page.evaluate(async () => {
+      const app = document.getElementById("app") as HTMLElement;
+      app.style.height = "300px";
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      const root = app.shadowRoot!.querySelector(".root") as HTMLElement;
+      const shown = {
+        host: app.getBoundingClientRect().height,
+        root: root.getBoundingClientRect().height,
+        display: getComputedStyle(app).display,
+      };
+      app.hidden = true;
+      return { ...shown, hidden: getComputedStyle(app).display };
+    });
+    expect(sizes).toEqual({ host: 300, root: 300, display: "block", hidden: "none" });
+  });
+});

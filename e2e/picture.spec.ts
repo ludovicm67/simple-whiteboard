@@ -245,3 +245,51 @@ test.describe("loading pictures", () => {
     }
   });
 });
+
+test.describe("announcements and focus", () => {
+  const liveText = async (page: Page) =>
+    (
+      await page.locator("simple-whiteboard").locator('[role="status"]').textContent()
+    )?.trim();
+
+  test("an inserted picture is announced and the canvas takes the focus", async ({
+    page,
+  }) => {
+    // As after a click on the file field, which the tool then replaces.
+    await setTool(page, "picture");
+    await page.locator("simple-whiteboard").locator("#picture-src").focus();
+    await pickFile(page, {
+      name: "red.png",
+      mimeType: "image/png",
+      buffer: await makeImage(page, 40, 30),
+    });
+    await expect.poll(() => itemCount(page)).toBe(1);
+    await expect.poll(() => liveText(page)).toMatch(/added$/);
+    const focused = await page.evaluate(
+      () => (document.getElementById("app") as any).shadowRoot.activeElement?.tagName
+    );
+    expect(focused).toBe("CANVAS");
+  });
+
+  test("a file that cannot be decoded is announced", async ({ page }) => {
+    await pickFile(page, {
+      name: "notes.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("definitely not a picture"),
+    });
+    await expect.poll(() => liveText(page)).toBe("The picture could not be added");
+    expect(await itemCount(page)).toBe(0);
+  });
+
+  test("a picture too large to decode safely is refused", async ({ page }) => {
+    // A real PNG of 1 × 1, whose header claims 30,000 × 30,000 pixels.
+    const png = await makeImage(page, 1, 1);
+    png.writeUInt32BE(30000, 16);
+    png.writeUInt32BE(30000, 20);
+    const errors: string[] = [];
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    await pickFile(page, { name: "huge.png", mimeType: "image/png", buffer: png });
+    await expect.poll(() => liveText(page)).toBe("The picture could not be added");
+    expect(await itemCount(page)).toBe(0);
+  });
+});

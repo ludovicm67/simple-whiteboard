@@ -41,6 +41,18 @@ test("finds the corner, then the edge under the pointer", () => {
   assert.equal(boxHandleAt(BOX, 50, 70, 10, 4), null);
 });
 
+test("leaves the middle of a small box free, to move it by", () => {
+  // A 16 px item, with its 4 px padding: 24 px handles would cover it all.
+  const small = { x: 0, y: 0, width: 24, height: 24 };
+  assert.equal(boxHandleAt(small, 12, 12, 24, 6), null);
+  assert.equal(boxHandleAt(small, 9, 15, 24, 6), null);
+  assert.equal(boxHandleAt(small, 1, 1, 24, 6), "nw");
+  assert.equal(boxHandleAt(small, 23, 23, 24, 6), "se");
+  assert.equal(boxHandleAt(small, 12, 1, 24, 6), "n");
+  // Large boxes keep their full-size handles.
+  assert.equal(boxHandleAt(BOX, 11, 11, 24, 6), "nw");
+});
+
 test("gives each handle the cursor of its direction", () => {
   assert.equal(boxHandleCursor("n"), "ns-resize");
   assert.equal(boxHandleCursor("w"), "ew-resize");

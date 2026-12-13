@@ -184,6 +184,13 @@ export class SimpleWhiteboard extends LitElement {
     isConfirmOpen: () => this.confirmation.isOpen,
     isSelectingArea: () => this.exporter.isSelectingArea,
     cancelAreaExport: () => this.exporter.cancelAreaExport(),
+    exportAreaFromKeyboard: () => {
+      const size = this.getViewSize();
+      this.exporter.exportArea(
+        groupBox(this.getSelectedItems()) ??
+          this.coordsContext.getVisibleWorldRect(size.width, size.height)
+      );
+    },
     openContextMenu: () => this.contextMenu.openFromKeyboard(),
     expectClipboardEvent: (kind) => this.clipboard.expect(kind),
   });
@@ -261,7 +268,23 @@ export class SimpleWhiteboard extends LitElement {
     this.dispatchEvent(readyEvent);
   }
 
+  // Whether the focus was in the options panel before this render.
+  private focusInPanel = false;
+
+  protected willUpdate(): void {
+    this.focusInPanel = !!this.shadowRoot?.activeElement?.closest(
+      ".tools-options"
+    );
+  }
+
   protected updated(changedProperties: PropertyValues): void {
+    // The focused control went with the panel's content (its item was
+    // deleted, cut or undone, a picture was inserted): the focus goes to the
+    // board, rather than being dropped to the page.
+    if (this.focusInPanel && !this.shadowRoot?.activeElement) {
+      this.canvas?.focus({ preventScroll: true });
+    }
+
     // The dotted background is drawn on the canvas, not via the Lit template, so
     // we need to trigger a redraw ourselves when the property changes.
     // The same goes for the theme: the drawings are recoloured on the canvas.
@@ -1395,6 +1418,7 @@ export class SimpleWhiteboard extends LitElement {
     // only reaches the board while focus is inside it) can then cancel, even
     // when the menu item that started this did not keep focus (Safari).
     this.canvas?.focus({ preventScroll: true });
+    this.announce(this.i18nContext.t("whiteboard-area-export"));
   }
 
   /**
