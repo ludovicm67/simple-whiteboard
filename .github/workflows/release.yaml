@@ -17,10 +17,45 @@ jobs:
     permissions:
       contents: read
 
+  # The package is built here, without any write access, and handed to the
+  # release job: the build tools and their dependencies never run next to
+  # the credentials that can push and publish.
+  build:
+    name: Build
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "lts/*"
+          cache: "npm"
+
+      - name: Install Dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build
+        run: npm run build
+
+      - name: Keep the build for the release job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
   release:
     name: Release
     # Never open the release PR or publish from a commit that fails CI.
-    needs: ci
+    needs: build
     runs-on: ubuntu-latest
 
     permissions:
@@ -41,13 +76,24 @@ jobs:
           cache: "npm"
 
       # No install scripts: this job can publish, so no dependency code runs
-      # at install time. The package is built by `prepack` during publishing.
+      # at install time.
       - name: Install Dependencies
         run: npm ci --ignore-scripts
+
+      # The package as the build job made it.
+      - name: Get the build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
 
       - name: Create release PR or publish to NPM
         id: changesets
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        env:
+          # `npm publish` would otherwise run `prepack`, rebuilding the
+          # package (with all the build tools) in this job.
+          npm_config_ignore_scripts: "true"
         with:
           publish-script: npm run release
           commit-message: "chore: release"
