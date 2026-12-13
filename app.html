@@ -42,6 +42,9 @@
     <script type="module" src="/src/site-theme.ts"></script>
     <script type="module" src="/src/simple-whiteboard.ts"></script>
     <script type="module" src="/src/tools/defaults.ts"></script>
+    <!-- Demo only: exposes the board to browser agents through WebMCP, in
+         browsers that support it (see src/demo/webmcp.ts). -->
+    <script type="module" src="/src/demo/webmcp.ts"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -66,6 +69,9 @@
       -
       <a href="https://ludovic-muller.fr/" target="_blank" rel="noopener"
         >Created by Ludovic Muller</a
+      >
+      <span id="webmcp-note" class="webmcp-note" hidden
+        >-<span>WebMCP tools available to browser agents</span></span
       >
     </footer>
     <script>
