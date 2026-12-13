@@ -52,9 +52,12 @@ This allows the whiteboard to be easily embedded in any web application regardle
 
 ## Accessibility
 
-Everything a pointer does can be done from the keyboard (but freehand drawing
-and erasing, which trace a path), nothing needs a drag, and the board tells
-screen-reader users what is happening:
+Most of what a pointer does can also be done from the keyboard, and without
+a drag, and the board tells screen-reader users what is happening. The
+exceptions: freehand drawing and erasing trace a path, which only a drag can;
+the keyboard selects one item at a time or all of them, not a few; and
+several items turned together go by quarter turns (from the actions menu)
+unless the rotation handle is dragged.
 
 - **Keyboard-only drawing.** Pick a tool in the toolbar (one tab stop, walked
   with the arrow keys) and press `Enter` again: its shape is added in the
@@ -66,11 +69,11 @@ screen-reader users what is happening:
   keys move the selection, `Alt`+arrow keys resize it, `Shift`+`F10` opens its
   actions menu (cut, copy, duplicate, turn, arrange, delete), and every change
   can be undone.
-- **No dragging needed.** A click with a shape tool adds the shape, the
+- **Alternatives to dragging.** A click with a shape tool adds the shape, the
   options panel's Width and Height fields resize the selection and its
-  Rotation field turns it to any angle (a line to any slope), a click with
-  the move tool centres the view, "Fit to content" in the zoom list shows
-  every item, and two clicks pick an area to export. (`hide-tool-options`
+  Rotation field turns a selected item to any angle (a line to any slope), a
+  click with the move tool centres the view, "Fit to content" in the zoom list
+  shows every item, and two clicks pick an area to export. (`hide-tool-options`
   hides those fields along with the panel.)
 - **Announcements.** The canvas is exposed as a whiteboard application with a
   description of its shortcuts. Adding, selecting, moving, resizing, turning
@@ -79,12 +82,13 @@ screen-reader users what is happening:
   they are ("Drawing deleted"). Host apps can announce their own messages
   with `announce(message)`.
 - **Real menus and controls.** The main menu, zoom list, context menu and
-  colour swatches follow the WAI-ARIA keyboard patterns; `Escape` closes them,
-  and the focus lands back where it makes sense.
+  colour swatches follow the WAI-ARIA keyboard patterns; `Escape` closes the
+  menus and the zoom list, and the focus lands back where it makes sense.
 - **Visible and easy to grab.** Focus rings everywhere, contrast checked in
   both themes, Windows high-contrast mode, reduced motion, and resize handles
   (corners, sides, line ends) and a rotation handle that are 24 px targets
-  (WCAG 2.2 target size).
+  (WCAG 2.2 target size); on an item too small for them, the resize handles
+  shrink so that the item can still be dragged.
 
 Every change is checked with [axe](https://github.com/dequelabs/axe-core)
 (WCAG 2.0, 2.1 and 2.2 A and AA rules) in light and dark themes, and keyboard and screen-reader behaviour is covered by
@@ -212,7 +216,7 @@ plain HTTP it pastes what was copied on the page, while copying, cutting and
 
 Every drawing, edit, move, resize, deletion and clear can be undone and redone,
 either with the buttons in the footer, the keyboard (`Ctrl`/`Cmd`+`Z` to undo,
-`Ctrl`/`Cmd`+`Shift`+`Z` or `Ctrl`+`Y` to redo), or programmatically:
+`Ctrl`/`Cmd`+`Shift`+`Z` or `Ctrl`/`Cmd`+`Y` to redo), or programmatically:
 
 ```js
 whiteboard.undo();
@@ -235,9 +239,9 @@ Items imported or received from a peer are checked before use: one whose data
 does not fit its tool (a coordinate that is not a number, a shape beyond
 ±1,000,000 units, a stroke zigzagging thousands of times, …) is skipped with a
 console error. Pictures are only loaded from image `data:` URLs (PNG, JPEG,
-GIF or WebP) and `blob:` URLs, which is what the picture tool
-stores; any other `src` is shown as a placeholder, so a shared board cannot
-make its viewers' browsers fetch other addresses.
+GIF or WebP; the picture tool stores these) and `blob:` URLs; any other `src`
+is shown as a placeholder, so a shared board cannot make its viewers' browsers
+fetch other addresses.
 
 ### Theming
 

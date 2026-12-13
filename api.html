@@ -284,7 +284,7 @@
             <li>Windows high-contrast (forced colours) mode keeps the chosen tool, colour and zoom level visible.</li>
             <li>Menus and panels skip their animations when the system asks for reduced motion.</li>
             <li>Resize handles (corners, sides and the ends of lines) and the rotation handle are 24&nbsp;px targets (WCAG 2.2 target size) at any zoom; on an item too small for them, they shrink, so the item can still be dragged.</li>
-            <li>Nothing needs a drag (WCAG 2.2 dragging movements): a click with a shape tool adds the shape, the <strong>Width</strong> and <strong>Height</strong> fields of the options panel resize the selection, its <strong>Rotation</strong> field turns the selected item to any angle (and gives a line any slope), a click with the move tool centres the view and <strong>Fit to content</strong> (zoom list) shows every item, two clicks pick an area to export, and Cut then Paste from the context menu moves items to where it was opened. Freehand drawing and erasing trace a path, which only a drag can.</li>
+            <li>Alternatives to dragging (WCAG 2.2 dragging movements): a click with a shape tool adds the shape, the <strong>Width</strong> and <strong>Height</strong> fields of the options panel resize the selection, its <strong>Rotation</strong> field turns the selected item to any angle (and gives a line any slope), a click with the move tool centres the view and <strong>Fit to content</strong> (zoom list) shows every item, two clicks pick an area to export, and Cut then Paste from the context menu moves items to where it was opened. Freehand drawing and erasing trace a path, which only a drag can, and the Rotation field is for a single item: several items turned together go by quarter turns from the context menu, or to any angle with the rotation handle.</li>
             <li>On a narrow board the options panel takes at most 40% of the height, and scrolls, and the menu&rsquo;s submenus open inside it; menus and lists fit short boards and scroll.</li>
           </ul>
           <p>
@@ -299,9 +299,11 @@
           <h3>How it is checked</h3>
           <p>
             Every change runs <a href="https://github.com/dequelabs/axe-core" target="_blank" rel="noopener">axe</a>,
-            with its WCAG 2.0, 2.1 and 2.2 A and AA rules, on these pages and
-            on every tool&rsquo;s options panel (with and without a selected
-            item), the menus and the dialog, in both themes, along with
+            with its WCAG 2.0, 2.1 and 2.2 A and AA rules, in both themes: on
+            these pages and the demo, on the options panel of the rectangle,
+            pen, text, sticky note, picture and eraser tools and of a selected
+            rectangle, a flat line and both together, on the main menu, the
+            zoom list and the confirmation dialog, along with
             end-to-end tests of the keyboard and screen-reader behaviour in
             Chromium, Firefox and WebKit. Automated checks cannot catch
             everything: the rest is designed and reviewed by hand.
@@ -433,6 +435,9 @@
                 <tr><td><code>getItems()</code></td><td><span class="badge">Item[]</span></td><td>The current items, in stacking order.</td></tr>
                 <tr><td><code>getItemById(id)</code></td><td><span class="badge">Item | null</span></td><td>Look up a single item.</td></tr>
                 <tr><td><code>item.getRotation()</code></td><td><span class="badge">number</span></td><td>How much an item is turned around its centre, in degrees clockwise (0–360). It is saved in the item’s data as <code>rotation</code>, left out when 0. <code>item.getBoundingBox()</code> is the item’s own box before turning; <code>item.getBounds()</code> the box around it as drawn.</td></tr>
+                <tr><td><code>item.toLocal(x, y)</code></td><td><span class="badge">{ x, y }</span></td><td>A point of the board in the item’s own, unrotated frame, the one its box, hit tests and handles are in (the same point when the item is not turned).</td></tr>
+                <tr><td><code>item.rotateOperation(degrees, pivot)</code></td><td><span class="badge">object | null</span></td><td>The partial update that turns the item clockwise by <code>degrees</code> around <code>pivot</code> (in world coordinates), to pass to <code>partialItemUpdateById</code>; <code>null</code> when the item cannot turn.</td></tr>
+                <tr><td><code>rotateItems(ids, degrees, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Turn items clockwise around the middle of the box around them (an item alone around its own centre), as one undo step. Emits <code>partial-update</code> for each.</td></tr>
                 <tr><td><code>getItemAt(x, y)</code></td><td><span class="badge">Item | null</span></td><td>The topmost item at a point in world coordinates, judged by its shape (near a line’s stroke, not anywhere in its box).</td></tr>
                 <tr><td><code>exportItems()</code></td><td><span class="badge">Exported[]</span></td><td>Serialize every item to plain JSON.</td></tr>
                 <tr><td><code>importItems(items, options?)</code></td><td><span class="badge">void</span></td><td>Replace the board with the given exported items, without emitting events. Starts a fresh undo history, unless <code>{ resetHistory: false }</code> (for syncing with peers).</td></tr>
@@ -462,7 +467,6 @@
                 <tr><td><code>sendItemToBack(id, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move an item behind everything. Emits <code>reorder</code>.</td></tr>
                 <tr><td><code>moveItemForward(id, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move an item one step towards the front. Emits <code>reorder</code>.</td></tr>
                 <tr><td><code>moveItemBackward(id, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move an item one step towards the back. Emits <code>reorder</code>.</td></tr>
-                <tr><td><code>rotateItems(ids, degrees, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Turn items clockwise around the middle of the box around them (an item alone around its own centre), as one undo step. Emits <code>partial-update</code> for each.</td></tr>
                 <tr><td><code>arrangeItems(ids, placement, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Move several items together, keeping their order among themselves: <code>placement</code> is <code>"front"</code>, <code>"back"</code>, <code>"forward"</code> or <code>"backward"</code>. Emits <code>reorder</code>.</td></tr>
                 <tr><td><code>applyItemsOrder(orderIds, sendEvent = false)</code></td><td><span class="badge">void</span></td><td>Reorder every item to match a list of ids (e.g. a peer’s <code>reorder</code>). Silent by default.</td></tr>
               </tbody>
@@ -531,6 +535,8 @@
                 <tr><td><code>getCurrentTool()</code></td><td><span class="badge">string</span></td><td>The name of the active tool.</td></tr>
                 <tr><td><code>getDefaultToolName()</code></td><td><span class="badge">string</span></td><td>The tool the board goes back to after drawing a shape (<code>"pointer"</code>).</td></tr>
                 <tr><td><code>getI18nContext()</code></td><td><span class="badge">I18nContext</span></td><td>The board&rsquo;s translations: <code>t(key, params?)</code>, <code>toolLabel(name)</code>, <code>itemLabel(type)</code>, and the i18next instance (<code>getInstance()</code>) to add your own.</td></tr>
+                <tr><td><code>setCursor(cursor)</code></td><td><span class="badge">void</span></td><td>Set the CSS cursor shown over the board (e.g. <code>"grab"</code>), as the tools do while hovering and dragging; the next tool to set one replaces it.</td></tr>
+                <tr><td><code>getCursor()</code></td><td><span class="badge">string</span></td><td>The CSS cursor shown over the board.</td></tr>
                 <tr><td><code>getCanvasElement()</code></td><td><span class="badge">HTMLCanvasElement?</span></td><td>The underlying canvas, if you need it. Its <code>width</code> and <code>height</code> are in device pixels.</td></tr>
                 <tr><td><code>getViewSize()</code></td><td><span class="badge">{ width, height }</span></td><td>The size of the board in CSS pixels: the space the canvas is drawn in.</td></tr>
                 <tr><td><code>getPixelRatio()</code></td><td><span class="badge">number</span></td><td>Device pixels per CSS pixel in the canvas (2 on most Retina screens).</td></tr>
@@ -623,6 +629,7 @@
               <tbody>
                 <tr><td><code>--sw-board</code></td><td><code>#fcfcff</code></td><td>Canvas background.</td></tr>
                 <tr><td><code>--sw-surface</code></td><td><code>#ffffff</code></td><td>Base panel surface.</td></tr>
+                <tr><td><code>--sw-surface-translucent</code></td><td><code>--sw-surface</code> at 92%</td><td>The frosted fill of the floating panels, menus and zoom list (a <code>color-mix()</code> of <code>--sw-surface</code> with transparency).</td></tr>
                 <tr><td><code>--sw-surface-muted</code></td><td><code>#f2f3f5</code></td><td>Secondary surface (buttons).</td></tr>
                 <tr><td><code>--sw-accent</code></td><td><code>#135aa0</code></td><td>Accent: the active tool, selected colours, focus rings, sliders, the area being exported.</td></tr>
                 <tr><td><code>--sw-accent-soft</code></td><td><code>rgba(19,90,160,.12)</code></td><td>Soft accent fill (the open menu and zoom buttons).</td></tr>
@@ -929,7 +936,7 @@ customElements.<span class="c-fn">define</span>(
               <tbody>
                 <tr><td><code>handleDrawingMove(x, y)</code>, <code>handleDrawingEnd()</code></td><td>In CSS pixels of the canvas. <code>handleDrawingMove</code> is called on every pointer move over the canvas, pressed or not: between <code>handleDrawingStart</code> and <code>handleDrawingEnd</code> it is a drag, so keep your own &ldquo;pressed&rdquo; state. Everything changed during a drag is one undo step.</td></tr>
                 <tr><td><code>handleDrawingCancel()</code></td><td>Called instead of <code>handleDrawingEnd()</code> when a second finger turns the touch into a pinch; take back what the first finger started. By default it ends the drawing.</td></tr>
-                <tr><td><code>handleMouseDown(e)</code>, <code>handleMouseMove(e)</code></td><td>The mouse (and stylus) events, before <code>handleDrawingStart</code> and while hovering; touch input does not call them.</td></tr>
+                <tr><td><code>handleMouseDown(e)</code>, <code>handleMouseMove(e)</code></td><td>The mouse (and stylus) events: <code>handleMouseDown</code> for a press of the main button, before <code>handleDrawingStart</code>; <code>handleMouseMove</code> for every move over the canvas, while hovering and during a drag, after <code>handleDrawingMove</code>. Neither is called while picking an area to export or panning with the middle button, nor for touch input.</td></tr>
                 <tr><td><code>onToolSelected()</code>, <code>onToolUnselected()</code></td><td>The tool is picked or left. The default <code>onToolUnselected()</code> clears the selection: call <code>super</code> to keep that.</td></tr>
                 <tr><td><code>renderToolOptions(item)</code></td><td>A Lit template for the options panel, for the tool or its selected item.</td></tr>
                 <tr><td><code>drawOverlay(context)</code></td><td>Draw over the board, e.g. a preview.</td></tr>

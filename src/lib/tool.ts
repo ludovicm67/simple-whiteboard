@@ -343,10 +343,11 @@ export abstract class WhiteboardTool<
   }
 
   /**
-   * Called when a mouse button (or a stylus) is pressed on the canvas, just
-   * before `handleDrawingStart`: gives access to the event itself (e.g. to
-   * know whether a modifier key is held). Touch input does not call it. Does
-   * nothing by default.
+   * Called when the main mouse button (or a stylus) is pressed on the canvas,
+   * just before `handleDrawingStart`: gives access to the event itself (e.g.
+   * to know whether a modifier key is held). The other buttons, touch input
+   * and a press while picking an area to export do not call it. Does nothing
+   * by default.
    *
    * @param _e The mouse event.
    */
@@ -356,7 +357,9 @@ export abstract class WhiteboardTool<
 
   /**
    * Called when the mouse (or a stylus) moves over the canvas, with the event
-   * itself; touch input does not call it. Does nothing by default.
+   * itself: while hovering and during a drag, just after `handleDrawingMove`.
+   * Touch input, panning with the middle button and picking an area to export
+   * do not call it. Does nothing by default.
    *
    * @param _e The mouse event.
    */

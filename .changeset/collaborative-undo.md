@@ -7,8 +7,9 @@ Make undo and redo per user, so they work alongside collaboration.
 Undo now only reverts this board's own changes, item by item. Changes applied
 from elsewhere (with `sendEvent = false`, `importItem`, `updateItem`,
 `setItems` or `clear()`) are never undone, deleted, or folded into a local undo
-step. Undoing a removal puts the item back between its former neighbours, and
-undoing a stacking-order change only moves that item back. Undo steps also
+step. Undoing a removal puts the item back between its former neighbours (for
+peers too: undo sends the order after the item), and undoing a stacking-order
+change only moves that item back. Undo steps also
 store only the items they changed, rather than a copy of the whole board, which
 saves a lot of memory on boards with pictures.
 
