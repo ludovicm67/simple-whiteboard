@@ -344,13 +344,19 @@ export class ContextMenuController implements ReactiveController {
               id: "rotate-left",
               label: i18n.t("context-menu-rotate-left"),
               icon: "RotateCcw",
-              run: () => board.rotateItems(ids, -90),
+              run: () => {
+                board.rotateItems(ids, -90);
+                board.announce(i18n.t("whiteboard-rotated"));
+              },
             },
             {
               id: "rotate-right",
               label: i18n.t("context-menu-rotate-right"),
               icon: "RotateCw",
-              run: () => board.rotateItems(ids, 90),
+              run: () => {
+                board.rotateItems(ids, 90);
+                board.announce(i18n.t("whiteboard-rotated"));
+              },
             },
           ]
         : []),

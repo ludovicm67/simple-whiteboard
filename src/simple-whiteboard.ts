@@ -30,6 +30,7 @@ import { ItemStore, type ItemInput } from "./controllers/items";
 import { arrangeOrder, type Placement } from "./lib/arrange";
 import { topmostItemAt } from "./lib/hitTest";
 import { groupBox } from "./lib/group";
+import { clearArea, panToReveal, type ViewRect } from "./lib/clearArea";
 import { ClipboardController } from "./controllers/clipboard";
 import { ContextMenuController } from "./controllers/contextMenu";
 import { HIT_TOLERANCE } from "./lib/canvas";
@@ -694,6 +695,152 @@ export class SimpleWhiteboard extends LitElement {
     this.draw();
     // Keep the footer zoom indicator in sync with wheel/pinch zooming.
     this.requestUpdate();
+  }
+
+  /**
+   * The part of the view that the panels floating over the board (menu,
+   * toolbar, tool options, footer) leave uncovered, in CSS pixels of the
+   * view. The whole view when they leave too little.
+   */
+  public getClearViewRect(): ViewRect {
+    const size = this.getViewSize();
+    const view = { left: 0, top: 0, right: size.width, bottom: size.height };
+    const root = this.shadowRoot?.querySelector(".root");
+    const canvas = this.canvas;
+    if (!root || !canvas) {
+      return view;
+    }
+    const origin = canvas.getBoundingClientRect();
+    const panels = [
+      ...root.querySelectorAll(
+        ":scope > .menu, :scope > .tools, :scope > .tools-options, :scope > .footer-tools"
+      ),
+    ]
+      .map((panel) => panel.getBoundingClientRect())
+      .filter((rect) => rect.width > 0 && rect.height > 0)
+      .map((rect) => ({
+        left: rect.left - origin.left,
+        top: rect.top - origin.top,
+        right: rect.right - origin.left,
+        bottom: rect.bottom - origin.top,
+      }));
+    return clearArea(view, panels);
+  }
+
+  /**
+   * Pan the view, as little as needed, so some items show clear of the
+   * panels floating over the board (centred when they do not fit). It is
+   * done once the board has rendered, so a panel that a new selection opens
+   * is taken into account.
+   *
+   * @param itemIds The items to show.
+   * @returns A promise settled once the view is panned.
+   */
+  public async scrollItemsIntoView(itemIds: string[]): Promise<void> {
+    await this.updateComplete;
+    const items = itemIds
+      .map((id) => this.getItemById(id))
+      .filter((item): item is WhiteboardItem<WhiteboardItemType> => !!item);
+    const box = groupBox(items);
+    if (!box) {
+      return;
+    }
+    const coords = this.coordsContext;
+    const from = coords.convertToCanvas(box.x, box.y);
+    const to = coords.convertToCanvas(box.x + box.width, box.y + box.height);
+    const { dx, dy } = panToReveal(
+      { left: from.x, top: from.y, right: to.x, bottom: to.y },
+      this.getClearViewRect()
+    );
+    if (dx === 0 && dy === 0) {
+      return;
+    }
+    const { x, y } = coords.getCoords();
+    coords.setCoords(x + dx, y + dy);
+    this.draw();
+  }
+
+  /**
+   * Zoom and pan so every item shows, clear of the panels, without zooming
+   * in past 100%. With no item, go back to the starting view.
+   */
+  public fitToContent(): void {
+    const coords = this.coordsContext;
+    const box = groupBox(this.getItems());
+    if (!box) {
+      coords.reset();
+    } else {
+      const area = this.getClearViewRect();
+      const width = area.right - area.left;
+      const height = area.bottom - area.top;
+      coords.setZoom(
+        clamp(
+          Math.min(
+            1,
+            width / Math.max(box.width, 1),
+            height / Math.max(box.height, 1)
+          ),
+          0.25,
+          4
+        )
+      );
+      const middle = coords.convertToCanvas(
+        box.x + box.width / 2,
+        box.y + box.height / 2
+      );
+      const { x, y } = coords.getCoords();
+      coords.setCoords(
+        x + (area.left + area.right) / 2 - middle.x,
+        y + (area.top + area.bottom) / 2 - middle.y
+      );
+    }
+    this.draw();
+    this.requestUpdate();
+  }
+
+  /**
+   * The size of the selection, as the size fields of the options panel show
+   * it: a single item's own box (before it is turned), or the box around
+   * several items. `null` when the selection cannot be resized.
+   */
+  public getSelectionSize(): { width: number; height: number } | null {
+    return this.keyboard.selectionSize();
+  }
+
+  /**
+   * Resize the selection, from its top-left corner, as one undo step. An
+   * item that keeps its proportions (a circle, a picture) follows the side
+   * given; several items resize together, like their box.
+   *
+   * @param width The new width, in world units, or `null` to keep it.
+   * @param height The new height, in world units, or `null` to keep it.
+   * @returns Whether something was resized.
+   */
+  public resizeSelectionTo(
+    width: number | null,
+    height: number | null
+  ): boolean {
+    const size = this.getSelectionSize();
+    if (!size) {
+      return false;
+    }
+    let resized = false;
+    this.batch(() => {
+      if (width !== null && Number.isFinite(width) && width !== size.width) {
+        resized = this.keyboard.resizeSelection("e", width - size.width, 0);
+      }
+      const now = this.getSelectionSize() ?? size;
+      if (
+        height !== null &&
+        Number.isFinite(height) &&
+        height !== now.height
+      ) {
+        resized =
+          this.keyboard.resizeSelection("s", 0, height - now.height) ||
+          resized;
+      }
+    });
+    return resized;
   }
 
   /**

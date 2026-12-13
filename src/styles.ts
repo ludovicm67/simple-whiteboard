@@ -354,6 +354,40 @@ export const styles = css`
     margin-top: 16px;
   }
 
+  /* Width and height of the selection, side by side. */
+  .size-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .size-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--sw-text-muted);
+  }
+  .size-field input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 32px;
+    padding: 0 8px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--sw-text);
+    background-color: var(--sw-surface);
+    border: 1px solid var(--sw-swatch-outline);
+    border-radius: calc(var(--sw-radius) / 2);
+    /* The panel is not selectable, but what is typed here is. */
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .size-field input:focus-visible {
+    outline: 2px solid var(--sw-accent);
+    outline-offset: 1px;
+  }
+
   /* A row of colour swatches: the presets, then the custom colour picker. */
   .color-row {
     display: flex;
@@ -597,9 +631,11 @@ export const styles = css`
   }
 
   @container (max-width: 450px) {
+    /* Across the board: kept short (it scrolls), so the board shows below. */
     .tools-options {
       width: auto;
       right: 16px;
+      max-height: min(calc(100% - 160px), 40%);
     }
   }
 

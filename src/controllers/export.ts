@@ -50,6 +50,9 @@ export class ExportController {
   private selecting = false;
   private start: Point | null = null;
   private current: Point | null = null;
+  // After a click (rather than a drag), the first corner stays put, and the
+  // next click picks the opposite one: no dragging needed.
+  private anchored = false;
   private options: CanvasPngExportOptions = {};
 
   constructor(private readonly host: ExportHost) {}
@@ -122,6 +125,7 @@ export class ExportController {
     this.selecting = true;
     this.start = null;
     this.current = null;
+    this.anchored = false;
     this.host.setCursor("crosshair");
     this.host.draw();
     this.host.requestUpdate();
@@ -147,16 +151,23 @@ export class ExportController {
   }
 
   /**
-   * Begin the marquee at a canvas-space point.
+   * Begin the marquee at a canvas-space point, or, after a first click, pick
+   * its opposite corner.
    */
   pointerDown(x: number, y: number): void {
+    if (this.anchored && this.start) {
+      this.current = { x, y };
+      this.host.draw();
+      return;
+    }
     this.start = { x, y };
     this.current = { x, y };
     this.host.draw();
   }
 
   /**
-   * Update the marquee's far corner while dragging.
+   * Update the marquee's far corner while dragging, or while the pointer
+   * moves after a first click.
    */
   pointerMove(x: number, y: number): void {
     if (!this.start) {
@@ -167,16 +178,15 @@ export class ExportController {
   }
 
   /**
-   * Finish the gesture: export the picked region (unless it is too small to be
-   * intentional) and leave the mode.
+   * Finish the gesture: export the picked region and leave the mode. A
+   * region too small to be meant (a click) is its first corner instead.
    */
   pointerUp(): void {
     const start = this.start;
     const current = this.current;
     const options = this.options;
-    this.exitAreaExport();
-
     if (!start || !current) {
+      this.exitAreaExport();
       return;
     }
 
@@ -185,10 +195,12 @@ export class ExportController {
     const x2 = Math.max(start.x, current.x);
     const y2 = Math.max(start.y, current.y);
 
-    // Ignore an accidental click or a tiny selection.
     if (x2 - x1 < 4 || y2 - y1 < 4) {
+      this.anchored = true;
+      this.host.draw();
       return;
     }
+    this.exitAreaExport();
 
     const coords = this.host.getCoordsContext();
     const topLeft = coords.convertFromCanvas(x1, y1);
@@ -275,6 +287,7 @@ export class ExportController {
     this.selecting = false;
     this.start = null;
     this.current = null;
+    this.anchored = false;
     this.host.setCursor("default");
     this.host.draw();
     this.host.requestUpdate();

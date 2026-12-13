@@ -1,0 +1,340 @@
+import { test } from "@playwright/test";
+import { openApp, setTool, worldToClient, expect } from "./helpers";
+import type { Page } from "@playwright/test";
+
+const rect = (id: string, x1: number, y1: number, x2: number, y2: number) => ({
+  id,
+  type: "rect",
+  data: { x1, y1, x2, y2, options: { strokeWidth: 2 } },
+});
+
+const board = (page: Page) => page.locator("simple-whiteboard");
+
+const status = async (page: Page) =>
+  (await board(page).locator('[role="status"]').textContent())?.trim();
+
+const load = (page: Page, items: object[]) =>
+  page.evaluate((items) => {
+    const app = document.getElementById("app") as any;
+    app.importItems(items);
+    app.setCurrentTool("pointer");
+  }, items);
+
+const select = (page: Page, ids: string[]) =>
+  page.evaluate(
+    (ids) => (document.getElementById("app") as any).setSelectedItemIds(ids),
+    ids
+  );
+
+const focusCanvas = (page: Page) =>
+  page.evaluate(() =>
+    (document.getElementById("app") as any).shadowRoot
+      .querySelector("canvas")
+      .focus()
+  );
+
+/** The selection's own box, as the size fields show it. */
+const selectionSize = (page: Page) =>
+  page.evaluate(() =>
+    (document.getElementById("app") as any).getSelectionSize()
+  );
+
+/**
+ * Where the selected items show on screen, and the part of the view the
+ * panels leave uncovered, in pixels of the view.
+ */
+const shownSelection = (page: Page, all = false) =>
+  page.evaluate((all) => {
+    const app = document.getElementById("app") as any;
+    const coords = app.getCoordsContext();
+    const items = all ? app.getItems() : app.getSelectedItems();
+    const boxes = items.map((item: any) => item.getBounds());
+    const left = Math.min(...boxes.map((b: any) => b.x));
+    const top = Math.min(...boxes.map((b: any) => b.y));
+    const right = Math.max(...boxes.map((b: any) => b.x + b.width));
+    const bottom = Math.max(...boxes.map((b: any) => b.y + b.height));
+    const from = coords.convertToCanvas(left, top);
+    const to = coords.convertToCanvas(right, bottom);
+    const area = app.getClearViewRect();
+    return {
+      inside:
+        from.x >= area.left - 0.5 &&
+        from.y >= area.top - 0.5 &&
+        to.x <= area.right + 0.5 &&
+        to.y <= area.bottom + 0.5,
+    };
+  }, all);
+
+test.beforeEach(async ({ page }) => {
+  await openApp(page);
+});
+
+test.describe("resizing without dragging", () => {
+  test("the size fields resize the selection, as one undo step", async ({
+    page,
+  }) => {
+    await load(page, [rect("a", 0, 0, 100, 60)]);
+    await select(page, ["a"]);
+    const width = board(page).getByRole("spinbutton", { name: "Width" });
+    const height = board(page).getByRole("spinbutton", { name: "Height" });
+    await expect(width).toHaveValue("100");
+    await expect(height).toHaveValue("60");
+
+    await width.fill("250");
+    await width.press("Enter");
+    await expect
+      .poll(() => selectionSize(page))
+      .toMatchObject({ width: 250, height: 60 });
+    await expect.poll(() => status(page)).toBe("Resized to 250 × 60");
+
+    await height.fill("90");
+    await height.press("Tab");
+    await expect
+      .poll(() => selectionSize(page))
+      .toMatchObject({ width: 250, height: 90 });
+
+    await page.evaluate(() => (document.getElementById("app") as any).undo());
+    await expect
+      .poll(() => selectionSize(page))
+      .toMatchObject({ width: 250, height: 60 });
+    await expect(height).toHaveValue("60");
+  });
+
+  test("a value that is not a size is refused", async ({ page }) => {
+    await load(page, [rect("a", 0, 0, 100, 60)]);
+    await select(page, ["a"]);
+    const width = board(page).getByRole("spinbutton", { name: "Width" });
+    await width.fill("0");
+    await width.press("Enter");
+    await expect(width).toHaveValue("100");
+    expect(await selectionSize(page)).toMatchObject({ width: 100, height: 60 });
+  });
+
+  test("a circle keeps its proportions, and several items resize together", async ({
+    page,
+  }) => {
+    await load(page, [
+      {
+        id: "c",
+        type: "circle",
+        data: { x: 0, y: 0, diameter: 80, options: {} },
+      },
+      rect("a", 200, 0, 300, 50),
+      rect("b", 400, 0, 500, 50),
+    ]);
+    await select(page, ["c"]);
+    const width = board(page).getByRole("spinbutton", { name: "Width" });
+    await width.fill("120");
+    await width.press("Enter");
+    await expect
+      .poll(() => selectionSize(page))
+      .toMatchObject({ width: 120, height: 120 });
+
+    await select(page, ["a", "b"]);
+    await expect(width).toHaveValue("300");
+    await width.fill("600");
+    await width.press("Enter");
+    const data = await page.evaluate(() =>
+      (document.getElementById("app") as any)
+        .exportItems()
+        .filter((item: any) => item.type === "rect")
+        .map((item: any) => [item.data.x1, item.data.x2])
+    );
+    expect(data).toEqual([
+      [200, 400],
+      [600, 800],
+    ]);
+  });
+});
+
+test.describe("drawing and panning without dragging", () => {
+  test("a click with a shape tool adds the shape at its default size", async ({
+    page,
+  }) => {
+    await setTool(page, "rect");
+    const at = await worldToClient(page, 100, 50);
+    await page.mouse.click(at.x, at.y);
+    const item = await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      const [rect] = app.exportItems();
+      return { data: rect.data, selected: app.getSelectedItemId() === rect.id };
+    });
+    expect(item.selected).toBe(true);
+    // Within the pixel the pointer lands on.
+    expect(Math.abs(item.data.x1 - 100)).toBeLessThanOrEqual(1);
+    expect(Math.abs(item.data.y1 - 50)).toBeLessThanOrEqual(1);
+    expect(item.data.x2 - item.data.x1).toBeCloseTo(160, 0);
+    expect(item.data.y2 - item.data.y1).toBeCloseTo(100, 0);
+  });
+
+  test("a drag with a shape tool still sets its size", async ({ page }) => {
+    await setTool(page, "rect");
+    const a = await worldToClient(page, 0, 0);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(a.x + 30, a.y + 20, { steps: 4 });
+    await page.mouse.up();
+    const data = await page.evaluate(
+      () => (document.getElementById("app") as any).exportItems()[0].data
+    );
+    expect(data.x2 - data.x1).toBeCloseTo(30, 0);
+    expect(data.y2 - data.y1).toBeCloseTo(20, 0);
+  });
+
+  test("a click with the move tool brings that point to the middle", async ({
+    page,
+  }) => {
+    await setTool(page, "move");
+    const at = await worldToClient(page, 300, 150);
+    await page.mouse.click(at.x, at.y);
+    const offset = await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      const area = app.getClearViewRect();
+      const p = app.getCoordsContext().convertToCanvas(300, 150);
+      return {
+        dx: p.x - (area.left + area.right) / 2,
+        dy: p.y - (area.top + area.bottom) / 2,
+      };
+    });
+    expect(Math.abs(offset.dx)).toBeLessThan(1);
+    expect(Math.abs(offset.dy)).toBeLessThan(1);
+  });
+
+  test("fit to content shows every item, clear of the panels", async ({
+    page,
+  }) => {
+    await load(page, [
+      rect("a", -2000, -900, -1900, -800),
+      rect("b", 1500, 700, 1600, 800),
+    ]);
+    await board(page).locator(".footer-tools .zoom-button").click();
+    await board(page).locator(".zoom-fit").click();
+    expect(await shownSelection(page, true)).toEqual({ inside: true });
+    await expect(board(page).locator(".footer-tools .dropdown")).toBeHidden();
+  });
+
+  test("an area is exported with two clicks, one per corner", async ({
+    page,
+  }) => {
+    await load(page, [rect("a", -50, -50, 50, 50)]);
+    const menu = page.locator("simple-whiteboard-menu");
+    await menu.locator(".menu-button").click();
+    await menu.locator(".menu-item", { hasText: "Export" }).first().hover();
+    await menu.locator(".submenu-item", { hasText: "Selected area" }).click();
+    // The board takes the focus, so Enter would export from there too.
+    expect(
+      await page.evaluate(
+        () =>
+          (document.getElementById("app") as any).shadowRoot.activeElement
+            ?.tagName
+      )
+    ).toBe("CANVAS");
+
+    const a = await worldToClient(page, -80, -80);
+    const b = await worldToClient(page, 80, 80);
+    await page.mouse.click(a.x, a.y);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.mouse.click(b.x, b.y),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/^whiteboard-area-.*\.png$/);
+  });
+});
+
+test.describe("keeping what the keyboard reaches in view", () => {
+  test("an item selected from the keyboard is brought into view", async ({
+    page,
+  }) => {
+    await load(page, [rect("far", 3000, 2000, 3100, 2100)]);
+    await focusCanvas(page);
+    await page.keyboard.press("Enter");
+    await expect.poll(() => status(page)).toMatch(/^Rectangle selected/);
+    await expect.poll(() => shownSelection(page)).toEqual({ inside: true });
+  });
+
+  test("moving the selection from the keyboard keeps it in view", async ({
+    page,
+  }) => {
+    await load(page, [rect("a", 0, 0, 100, 100)]);
+    await focusCanvas(page);
+    await page.keyboard.press("Enter");
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press("Shift+ArrowRight");
+    }
+    await expect.poll(() => shownSelection(page)).toEqual({ inside: true });
+  });
+
+  test("on a narrow board, a new text is typed clear of the options panel", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 400, height: 700 });
+    await setTool(page, "text");
+    await focusCanvas(page);
+    await page.keyboard.press("Enter");
+    const editor = board(page).locator("textarea");
+    await expect(editor).toBeFocused();
+    await page.keyboard.type("Hello");
+    await expect
+      .poll(async () => {
+        const e = (await editor.boundingBox())!;
+        const p = await board(page).locator(".tools-options").boundingBox();
+        return !p || e.y >= p.y + p.height || e.y + e.height <= p.y;
+      })
+      .toBe(true);
+  });
+});
+
+test.describe("what is announced", () => {
+  test("items are named by what they are", async ({ page }) => {
+    await load(page, [
+      {
+        id: "p",
+        type: "pen",
+        data: {
+          path: [
+            { x: 0, y: 0 },
+            { x: 40, y: 30 },
+          ],
+          options: {},
+        },
+      },
+    ]);
+    await focusCanvas(page);
+    await page.keyboard.press("Enter");
+    await expect.poll(() => status(page)).toBe("Drawing selected, 1 of 1");
+    await page.keyboard.press("Delete");
+    await expect.poll(() => status(page)).toBe("Drawing deleted");
+  });
+
+  test("in French, the announcement agrees with any item", async ({ page }) => {
+    await page.evaluate(() =>
+      document.getElementById("app")!.setAttribute("locale", "fr")
+    );
+    await load(page, [
+      {
+        id: "arrow",
+        type: "arrow",
+        data: { x1: 0, y1: 0, x2: 100, y2: 0, options: {} },
+      },
+    ]);
+    await focusCanvas(page);
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() => status(page))
+      .toBe("Élément sélectionné : Flèche, 1 sur 1");
+  });
+
+  test("turning the selection from the context menu is announced", async ({
+    page,
+  }) => {
+    await load(page, [rect("a", 0, 0, 100, 60)]);
+    await select(page, ["a"]);
+    await focusCanvas(page);
+    await page.keyboard.press("Shift+F10");
+    await board(page)
+      .locator(".context-menu")
+      .getByRole("menuitem", { name: /right/i })
+      .click();
+    await expect.poll(() => status(page)).toBe("Rotated");
+  });
+});

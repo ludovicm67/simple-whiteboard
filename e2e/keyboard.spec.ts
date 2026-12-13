@@ -25,7 +25,7 @@ const selectedBox = (page: import("@playwright/test").Page) =>
   });
 
 test.describe("drawing from the keyboard", () => {
-  test("Enter with a shape tool adds one in the middle of the view", async ({
+  test("Enter with a shape tool adds one in the middle of the view, clear of the panels", async ({
     page,
   }) => {
     await openApp(page);
@@ -37,10 +37,13 @@ test.describe("drawing from the keyboard", () => {
       const app = document.getElementById("app") as any;
       const item = app.getSelectedItem();
       const box = item.getBoundingBox();
-      const size = app.getViewSize();
+      const area = app.getClearViewRect();
       const center = app
         .getCoordsContext()
-        .convertFromCanvas(size.width / 2, size.height / 2);
+        .convertFromCanvas(
+          (area.left + area.right) / 2,
+          (area.top + area.bottom) / 2
+        );
       return {
         count: app.getItems().length,
         type: item.getType(),

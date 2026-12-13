@@ -455,7 +455,7 @@ test.describe("on a short board", () => {
     await expect
       .poll(() =>
         page.evaluate(
-          () => (document.getElementById("app") as any).shadowRoot.querySelector("canvas").clientHeight
+          () => (document.getElementById("app") as any).getViewSize().height
         )
       )
       .toBe(220);

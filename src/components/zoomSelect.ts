@@ -128,6 +128,15 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
       color: var(--sw-accent);
     }
 
+    .zoom-fit .zoom-check {
+      color: inherit;
+    }
+    .zoom-separator {
+      height: 1px;
+      margin: 4px 6px;
+      background-color: var(--sw-border);
+    }
+
     .zoom-check {
       display: inline-flex;
       align-items: center;
@@ -337,6 +346,26 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
         role="menu"
         @keydown=${(e: KeyboardEvent) => this.handleListKeyDown(e)}
       >
+        <li role="none">
+          <button
+            type="button"
+            class="zoom-item zoom-fit"
+            role="menuitem"
+            @click=${() => {
+              this.instance?.fitToContent();
+              this.close();
+            }}
+          >
+            <span class="zoom-check"
+              >${unsafeHTML(getIconSvg("Maximize", { width: 15, height: 15 }))}</span
+            >
+            <span
+              >${this.instance?.getI18nContext().t("footer-zoom-fit") ??
+              "Fit to content"}</span
+            >
+          </button>
+        </li>
+        <li role="separator" class="zoom-separator"></li>
         ${ZOOM_LEVELS.map((level) => {
           const isActive = Math.abs(level - this.zoom) < ACTIVE_TOLERANCE;
           return html`<li role="none">

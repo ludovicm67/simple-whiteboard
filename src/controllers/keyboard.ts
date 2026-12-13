@@ -8,7 +8,7 @@ import {
   scaleTurnedBox,
 } from "../lib/group";
 import { resizeRotatedBox } from "../lib/rotation";
-import { mapBox, resizeBox, type BoxHandle } from "../lib/selectionBox";
+import { mapBox, resizeBox } from "../lib/selectionBox";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
 
 /**
@@ -41,7 +41,7 @@ const NUDGE: Record<string, [number, number]> = {
  * With Alt, the arrow keys resize the selection from its bottom-right side:
  * the handle that moves, and which way.
  */
-const RESIZE: Record<string, [BoxHandle, number, number]> = {
+const RESIZE: Record<string, ["e" | "s", number, number]> = {
   ArrowLeft: ["e", -1, 0],
   ArrowRight: ["e", 1, 0],
   ArrowUp: ["s", 0, -1],
@@ -220,7 +220,12 @@ export class KeyboardController implements ReactiveController {
       board.getSelectedItemIds().length > 0
     ) {
       e.preventDefault();
-      this.resizeSelection(e.key, e.shiftKey);
+      const [handle, dx, dy] = RESIZE[e.key];
+      const step =
+        (e.shiftKey ? 50 : 10) / board.getCoordsContext().getZoom();
+      if (this.resizeSelection(handle, dx * step, dy * step)) {
+        this.announceLater(this.resizedMessage());
+      }
       return true;
     }
 
@@ -230,6 +235,7 @@ export class KeyboardController implements ReactiveController {
       const step = (e.shiftKey ? 10 : 1) / coords.getZoom();
       if (this.moveSelectedItem(dx * step, dy * step)) {
         e.preventDefault();
+        this.revealSelection();
         this.announceLater(board.getI18nContext().t("whiteboard-moved"));
         return true;
       }
@@ -271,6 +277,7 @@ export class KeyboardController implements ReactiveController {
     const item = items[next];
     board.setSelectedItemId(item.getId());
     board.draw();
+    this.revealSelection();
     this.announce(
       i18n.t("whiteboard-selected", {
         name: this.itemLabel(item),
@@ -339,6 +346,7 @@ export class KeyboardController implements ReactiveController {
   /** Duplicate the selected items, and announce how many copies there are. */
   duplicateSelection(): void {
     const copies = this.board.duplicateSelection();
+    this.revealSelection();
     this.announce(
       this.board
         .getI18nContext()
@@ -371,6 +379,7 @@ export class KeyboardController implements ReactiveController {
     }
     board.setSelectedItemIds(items.map((item) => item.getId()));
     board.draw();
+    this.revealSelection();
     this.announce(
       items.length === 1
         ? i18n.t("whiteboard-selected", {
@@ -385,17 +394,18 @@ export class KeyboardController implements ReactiveController {
   /**
    * Draw with the current tool from the keyboard, replaying the drag it
    * describes (see `keyboardGesture()`): the item is made, selected (or
-   * opened for editing) and recorded just as with a pointer.
+   * opened for editing) and recorded just as with a pointer. It goes in the
+   * middle of the part of the view the panels leave uncovered.
    *
    * @returns Whether the tool draws that way.
    */
   drawWithKeyboard(): boolean {
     const board = this.board;
     const tool = board.getToolInstance(board.getCurrentTool());
-    const size = board.getViewSize();
+    const area = board.getClearViewRect();
     const gesture = tool?.keyboardGesture?.({
-      x: size.width / 2,
-      y: size.height / 2,
+      x: (area.left + area.right) / 2,
+      y: (area.top + area.bottom) / 2,
     });
     if (!gesture) {
       return false;
@@ -416,21 +426,36 @@ export class KeyboardController implements ReactiveController {
   }
 
   /**
-   * Resize the selection with Alt and the arrow keys, from its bottom-right
-   * side, as one undo step: a single item in its own frame (like dragging its
-   * handle), several together like the box around them.
+   * The size of the selection as it resizes: a single item's own box (before
+   * it is turned), or the box around several. `null` when it cannot resize.
+   */
+  selectionSize(): { width: number; height: number } | null {
+    const items = this.board.getSelectedItems();
+    const [single] = items;
+    if (items.length === 1 && single.isResizable() && single.resizesAsBox()) {
+      return single.getBoundingBox();
+    }
+    return isGroupResizable(items) ? groupBox(items) : null;
+  }
+
+  /**
+   * Resize the selection by moving one side of its box, as one undo step: a
+   * single item in its own frame (like dragging its handle), several
+   * together like the box around them. Used by Alt and the arrow keys, and
+   * by the size fields of the options panel.
    *
+   * @param handle The side that moves: the right (`"e"`) or bottom (`"s"`).
+   * @param dx How far it moves across, in world units.
+   * @param dy How far it moves down, in world units.
    * @returns Whether something was resized.
    */
-  private resizeSelection(key: string, big: boolean): boolean {
+  resizeSelection(handle: "e" | "s", dx: number, dy: number): boolean {
     const board = this.board;
     const items = board.getSelectedItems();
     if (items.length === 0) {
       return false;
     }
     const zoom = board.getCoordsContext().getZoom();
-    const step = (big ? 50 : 10) / zoom;
-    const [handle, dx, dy] = RESIZE[key];
     const minSize = MIN_RESIZE_SIZE / zoom;
     const updates: {
       id: string;
@@ -443,7 +468,7 @@ export class KeyboardController implements ReactiveController {
         return false;
       }
       const rotation = single.getRotation();
-      const resized = resizeBox(box, handle, dx * step, dy * step, {
+      const resized = resizeBox(box, handle, dx, dy, {
         keepAspect: single.keepsAspectRatio(),
         minSize,
       });
@@ -458,7 +483,7 @@ export class KeyboardController implements ReactiveController {
       if (!from) {
         return false;
       }
-      const to = resizeBox(from, handle, dx * step, dy * step, {
+      const to = resizeBox(from, handle, dx, dy, {
         keepAspect: groupKeepsAspectRatio(items),
         minSize,
       });
@@ -484,16 +509,22 @@ export class KeyboardController implements ReactiveController {
         board.partialItemUpdateById(id, update, true),
       );
     });
-    const box = groupBox(board.getSelectedItems());
-    if (box) {
-      this.announceLater(
-        board.getI18nContext().t("whiteboard-resized", {
-          width: Math.round(box.width),
-          height: Math.round(box.height),
-        }),
-      );
-    }
+    this.revealSelection();
     return true;
+  }
+
+  /** What to announce once the selection is resized: its new size. */
+  resizedMessage(): string {
+    const size = this.selectionSize() ?? { width: 0, height: 0 };
+    return this.board.getI18nContext().t("whiteboard-resized", {
+      width: Math.round(size.width),
+      height: Math.round(size.height),
+    });
+  }
+
+  /** Show the selection clear of the panels (see `scrollItemsIntoView()`). */
+  private revealSelection(): void {
+    void this.board.scrollItemsIntoView(this.board.getSelectedItemIds());
   }
 
   /** Nudge the selected items with the arrow keys, as one undo step. */
@@ -542,7 +573,7 @@ export class KeyboardController implements ReactiveController {
 
   /** The localized name of an item's kind, e.g. "Rectangle". */
   private itemLabel(item: WhiteboardItem<WhiteboardItemType>): string {
-    return this.board.getI18nContext().toolLabel(item.getType());
+    return this.board.getI18nContext().itemLabel(item.getType());
   }
 
   /** Whether the keyboard event happened in the tool options panel. */

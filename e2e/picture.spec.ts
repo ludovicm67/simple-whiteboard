@@ -264,7 +264,7 @@ test.describe("announcements and focus", () => {
       buffer: await makeImage(page, 40, 30),
     });
     await expect.poll(() => itemCount(page)).toBe(1);
-    await expect.poll(() => liveText(page)).toMatch(/added$/);
+    await expect.poll(() => liveText(page)).toBe("Picture added");
     const focused = await page.evaluate(
       () => (document.getElementById("app") as any).shadowRoot.activeElement?.tagName
     );

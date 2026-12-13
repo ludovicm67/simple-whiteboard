@@ -71,6 +71,8 @@ export class TextTool extends WhiteboardTool<TextItem> {
 
     this.lastSelectedItemId = item.getId();
     item.setEditing(true);
+    // Shown clear of the options panel, which may cover it on a narrow board.
+    void whiteboard.scrollItemsIntoView([item.getId()]);
   }
 
   public override canEditItem(_item: TextItem): boolean {
@@ -89,6 +91,8 @@ export class TextTool extends WhiteboardTool<TextItem> {
     whiteboard.setSelectedItemId(item.getId());
     this.lastSelectedItemId = item.getId();
     item.setEditing(true);
+    // Shown clear of the options panel, which may cover it on a narrow board.
+    void whiteboard.scrollItemsIntoView([item.getId()]);
     whiteboard.requestUpdate();
   }
 
