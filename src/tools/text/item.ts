@@ -164,7 +164,7 @@ export class TextItem extends WhiteboardItem<TextItemType> {
         x: this.x,
         y: this.y,
         content: this.content,
-        options: this.options,
+        options: { ...this.options },
       },
     };
   }

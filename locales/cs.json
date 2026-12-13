@@ -93,6 +93,7 @@
   "whiteboard-cut": "Vyjmuto",
   "whiteboard-duplicated": "Duplikováno",
   "whiteboard-empty": "Tabule je prázdná",
+  "whiteboard-full": "Tabule je plná",
   "whiteboard-hint": "Stisknutím klávesy Enter procházíte objekty, zkratkou {{selectAll}} vyberete všechny, šipkami přesunete výběr nebo tabuli, klávesou Backspace jej odstraníte, klávesou Escape zrušíte výběr a zkratkou Shift+F10 zobrazíte další akce. S kreslicím nástrojem přidá Enter jeho tvar doprostřed zobrazení; Alt+šipky mění velikost výběru.",
   "whiteboard-label": "Kreslicí plocha tabule",
   "whiteboard-moved": "Výběr přesunut",

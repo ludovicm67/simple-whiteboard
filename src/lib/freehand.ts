@@ -11,6 +11,14 @@ import type { Validator } from "./validate";
  */
 export const MAX_OUTLINE_CROSSINGS = 4000; // 4 × MAX_STROKE_CROSSINGS
 
+/**
+ * Most points in the outline a freehand stroke fills. A real stroke of
+ * `MAX_POINTS` points has a few times as many; a zigzag of tiny strokes gets
+ * a round cap at each turn, millions of points that take seconds to check
+ * and to fill on every redraw.
+ */
+export const MAX_OUTLINE_POINTS = 250_000;
+
 /** The options of a freehand stroke that change the shape it fills. */
 export interface FreehandShapeOptions {
   size?: number;
@@ -75,7 +83,8 @@ export const mostEdgesAcross = (
 /**
  * Wraps the validator of a freehand item's data (`{ path, options }`): once
  * that passes, builds the outline the item fills, with the same options, and
- * refuses it if a line crosses more than `MAX_OUTLINE_CROSSINGS` of its edges.
+ * refuses it if it has more than `MAX_OUTLINE_POINTS` points, or if a line
+ * crosses more than `MAX_OUTLINE_CROSSINGS` of its edges.
  */
 export const fillableStroke =
   (data: Validator): Validator =>
@@ -98,6 +107,10 @@ export const fillableStroke =
         streamline: options.streamline,
       }
     );
+    // Checked first: sorting millions of edges takes seconds on its own.
+    if (outline.length > MAX_OUTLINE_POINTS) {
+      return `${path}.path must not fill an outline of over ${MAX_OUTLINE_POINTS} points`;
+    }
     return mostEdgesAcross(outline, 0) > MAX_OUTLINE_CROSSINGS ||
       mostEdgesAcross(outline, 1) > MAX_OUTLINE_CROSSINGS
       ? `${path}.path must not fill a shape whose outline crosses a line more than ${MAX_OUTLINE_CROSSINGS} times`

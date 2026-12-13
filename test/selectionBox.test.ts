@@ -5,13 +5,17 @@ import {
   boxHandleAt,
   boxHandleCursor,
   boxHandles,
+  clipToWorld,
   containsBox,
   fitPointsToBox,
   mapBox,
   mapPoint,
+  moveWithinWorld,
   resizeBox,
+  turnsWithinWorld,
   unionBox,
 } from "../src/lib/selectionBox.ts";
+import { MAX_COORDINATE as MAX } from "../src/lib/validate.ts";
 
 const BOX = { x: 0, y: 0, width: 100, height: 50 };
 
@@ -213,4 +217,40 @@ test("containsBox and boxFromPoints", () => {
   assert.deepEqual(area, { x: 0, y: 0, width: 50, height: 40 });
   assert.equal(containsBox(area, { x: 10, y: 10, width: 40, height: 30 }), true);
   assert.equal(containsBox(area, { x: 10, y: 10, width: 41, height: 30 }), false);
+});
+
+test("moves stop at the limits of the world", () => {
+  const box = { x: MAX - 150, y: -MAX + 10, width: 100, height: 20 };
+  assert.deepEqual(moveWithinWorld(box, 10, -5), [10, -5]);
+  assert.deepEqual(moveWithinWorld(box, 500, -500), [50, -10]);
+  assert.deepEqual(moveWithinWorld(box, -500, 500), [-500, 500]);
+  // Already past a limit: it may still move back, never further.
+  const past = { x: MAX + 10, y: 0, width: 10, height: 10 };
+  assert.deepEqual(moveWithinWorld(past, 5, 0), [0, 0]);
+  assert.deepEqual(moveWithinWorld(past, -5, 0), [-5, 0]);
+  assert.deepEqual(moveWithinWorld(null, 5, 5), [5, 5]);
+});
+
+test("boxes are cut to the limits of the world", () => {
+  assert.deepEqual(clipToWorld(BOX), BOX);
+  assert.deepEqual(
+    clipToWorld({ x: MAX - 10, y: -MAX - 10, width: 100, height: 30 }),
+    { x: MAX - 10, y: -MAX, width: 10, height: 20 }
+  );
+});
+
+test("turns that would take items past the limits of the world", () => {
+  const pivot = { x: 0, y: 0 };
+  assert.equal(turnsWithinWorld([BOX, null], pivot), true);
+  // As wide as the world, but thin: it turns within it.
+  const wide = { x: -MAX + 1000, y: -10, width: 2 * MAX - 2000, height: 20 };
+  assert.equal(turnsWithinWorld([wide], pivot), true);
+  // Far from the pivot: turned 45 degrees, it would be past MAX.
+  const corner = { x: MAX * 0.8, y: MAX * 0.8, width: 10, height: 10 };
+  assert.equal(turnsWithinWorld([corner], pivot), false);
+  // About its own centre, near the edge.
+  const edge = { x: MAX - 100, y: 0, width: 50, height: 50 };
+  assert.equal(turnsWithinWorld([edge], { x: MAX - 75, y: 25 }), true);
+  assert.equal(turnsWithinWorld([edge], { x: 0, y: 0 }), true);
+  assert.equal(turnsWithinWorld([edge], { x: -MAX / 2, y: 0 }), false);
 });

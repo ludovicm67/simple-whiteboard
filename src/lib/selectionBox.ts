@@ -5,6 +5,8 @@
  * Pure functions, so they can be unit-tested without a canvas.
  */
 
+import { MAX_COORDINATE } from "./validate.ts";
+
 /** A rectangle in world coordinates. */
 export interface Box {
   x: number;
@@ -291,6 +293,63 @@ export const unionBox = (boxes: (Box | null)[]): Box | null => {
   }
   return union;
 };
+
+/**
+ * A move along one axis, of something from `start` to `start + size`, cut
+ * short where it would go past what peers and imports accept
+ * (`MAX_COORDINATE` either way); never turned back, should it be past already.
+ */
+const moveWithin = (delta: number, start: number, size: number): number =>
+  Math.min(
+    Math.max(delta, Math.min(0, -MAX_COORDINATE - start)),
+    Math.max(0, MAX_COORDINATE - start - size)
+  );
+
+/**
+ * A move by (`dx`, `dy`) of the items in `box`, cut short at the limits of
+ * the world (see `moveWithin`).
+ */
+export const moveWithinWorld = (
+  box: Box | null,
+  dx: number,
+  dy: number
+): [number, number] =>
+  box
+    ? [moveWithin(dx, box.x, box.width), moveWithin(dy, box.y, box.height)]
+    : [dx, dy];
+
+/** `box` cut to the limits of the world (see `moveWithin`). */
+export const clipToWorld = (box: Box): Box => {
+  const x = moveWithin(box.x, 0, 0);
+  const y = moveWithin(box.y, 0, 0);
+  return {
+    x,
+    y,
+    width: Math.max(0, moveWithin(box.x + box.width, 0, 0) - x),
+    height: Math.max(0, moveWithin(box.y + box.height, 0, 0) - y),
+  };
+};
+
+/**
+ * Whether the boxes, turned by any angle about `pivot`, stay within the
+ * limits of the world (see `moveWithin`): every point of a box stays within
+ * the distance from the pivot to its centre, plus half its diagonal.
+ */
+export const turnsWithinWorld = (
+  boxes: (Box | null)[],
+  pivot: { x: number; y: number }
+): boolean =>
+  boxes.every(
+    (box) =>
+      !box ||
+      Math.max(Math.abs(pivot.x), Math.abs(pivot.y)) +
+        Math.hypot(
+          box.x + box.width / 2 - pivot.x,
+          box.y + box.height / 2 - pivot.y
+        ) +
+        Math.hypot(box.width, box.height) / 2 <=
+        MAX_COORDINATE
+  );
 
 /**
  * Whether `inner` lies entirely inside `outer`.

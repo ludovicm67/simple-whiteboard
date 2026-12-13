@@ -16,6 +16,13 @@ export const MAX_COORDINATE = 1_000_000;
 export const MAX_POINTS = 100_000;
 
 /**
+ * Most items on a board. Drawing, hit-testing and undo all go through every
+ * item, so a flood of them would freeze the page; a real board stays far
+ * below.
+ */
+export const MAX_ITEMS = 10_000;
+
+/**
  * Most times a freehand stroke may cross any one horizontal or vertical line.
  * Filling a stroke costs about that many edges on each row of pixels, so a
  * zigzag of a few thousand points could take seconds on every redraw; a real
@@ -243,23 +250,25 @@ export const optionValue: Validator = (value, path) => {
 
 /**
  * Rough.js drawing options. The numbers that decide how much work drawing a
- * shape takes, or how wild it looks, are kept to sane ranges; any other option
- * must at least be a plain value.
+ * shape takes, or how wild it looks, are kept to sane ranges (the Rough.js
+ * defaults, which the tools use, sit well inside them: wilder values draw
+ * ink far outside the shape, or take seconds to draw); any other option must
+ * at least be a plain value.
  */
 export const roughOptions: Validator = object(
   {
     strokeWidth: optional(number(0, 100)),
-    roughness: optional(number(0, 10)),
-    bowing: optional(number(-10, 10)),
+    roughness: optional(number(0, 3)),
+    bowing: optional(number(-2, 2)),
     // Rough.js reads a negative gap or weight as "derive from the stroke".
     // How many fill lines a shape takes, and its fill style, are kept in check
     // when it is drawn (see `fillOptions`), so that no item is refused.
     hachureGap: optional(number(-1, 1000)),
-    fillWeight: optional(number(-1, 100)),
+    fillWeight: optional(number(-1, 10)),
     hachureAngle: optional(number(-360, 360)),
     curveStepCount: optional(number(1, 100)),
     curveFitting: optional(number(0, 1)),
-    maxRandomnessOffset: optional(number(0, 100)),
+    maxRandomnessOffset: optional(number(0, 5)),
     simplification: optional(number(0, 1)),
     dashOffset: optional(number(-1, 1000)),
     dashGap: optional(number(-1, 1000)),

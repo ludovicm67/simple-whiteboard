@@ -57,7 +57,17 @@ test("malformed items are left out, and nothing left means nothing", () => {
   const text = JSON.stringify({
     type: CLIPBOARD_FORMAT,
     id: "x",
-    items: [rect, null, "rect", { id: "b" }, { id: 1, type: "rect", data: {} }],
+    items: [
+      rect,
+      null,
+      "rect",
+      { id: "b" },
+      { id: 1, type: "rect", data: {} },
+      // Data that is not an object.
+      { id: "c", type: "rect", data: null },
+      { id: "d", type: "rect", data: "x" },
+      { id: "e", type: "rect", data: [1, 2] },
+    ],
   });
   assert.deepEqual(parseClipboard(text), { id: "x", items: [rect] });
   assert.equal(

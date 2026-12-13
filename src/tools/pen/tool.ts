@@ -6,7 +6,9 @@ import { PenItem, PenItemOptions, PEN_DATA } from "./item";
 
 import "../../components/colorSelect";
 import { STROKE_COLORS } from "../../lib/palette";
-import { validate } from "../../lib/validate";
+import { MAX_COORDINATE, strokePath, validate } from "../../lib/validate";
+import { clamp } from "../../lib/geometry";
+import type { Point } from "../../lib/types";
 
 export const PEN_TOOL_NAME = "pen";
 
@@ -16,6 +18,12 @@ export class PenTool extends WhiteboardTool<PenItem> {
   }
 
   private currentItemId: string | null = null;
+  /** The points of the stroke being drawn, as they come. */
+  private path: Point[] = [];
+  /** How many of them the item holds. */
+  private sent = 0;
+  /** The frame that gives the item the points that came since. */
+  private frame = 0;
   private currentOptions: PenItemOptions = {
     size: 6,
     smoothing: 0.5,
@@ -46,49 +54,82 @@ export class PenTool extends WhiteboardTool<PenItem> {
     return PEN_TOOL_NAME;
   }
 
-  public override handleDrawingStart(x: number, y: number): void {
-    const whiteboard = this.getSimpleWhiteboardInstance();
-    const { x: whiteboardX, y: whiteboardY } = whiteboard
+  /** A point of the canvas in world coordinates, within the world's limits. */
+  private toWorld(x: number, y: number): Point {
+    const point = this.getSimpleWhiteboardInstance()
       .getCoordsContext()
       .convertFromCanvas(x, y);
+    return {
+      x: clamp(point.x, -MAX_COORDINATE, MAX_COORDINATE),
+      y: clamp(point.y, -MAX_COORDINATE, MAX_COORDINATE),
+    };
+  }
 
+  /** Add a stroke made of these points, and go on drawing it. */
+  private startStroke(path: Point[]): void {
     const item = this.newItem({
-      path: [{ x: whiteboardX, y: whiteboardY }],
+      path,
       options: {
         ...this.getCurrentOptions(),
       },
     });
     this.currentItemId = item.getId();
+    this.path = path;
+    this.sent = path.length;
     this.getSimpleWhiteboardInstance().addItem(item);
+  }
+
+  public override handleDrawingStart(x: number, y: number): void {
+    this.startStroke([this.toWorld(x, y)]);
   }
 
   public override handleDrawingMove(x: number, y: number): void {
     if (!this.currentItemId) {
       return;
     }
+    // Each change carries the whole stroke, to every peer: once a frame at
+    // most, which is as often as it is drawn anyway (and every few dozen
+    // points, so that a stroke never takes too many at once to split it).
+    if (this.path.push(this.toWorld(x, y)) - this.sent >= 64) {
+      this.flush();
+    } else {
+      this.frame ||= requestAnimationFrame(() => this.flush());
+    }
+  }
 
-    const whiteboard = this.getSimpleWhiteboardInstance();
-    const { x: whiteboardX, y: whiteboardY } = whiteboard
-      .getCoordsContext()
-      .convertFromCanvas(x, y);
-
-    const item = whiteboard.getItemById(this.currentItemId);
-    if (!item || !(item instanceof PenItem)) {
+  /**
+   * Give the stroke the points that came since the last time. Peers refuse a
+   * stroke with too many points, or that zigzags too much (see
+   * `strokePath`): rather than break those limits, the stroke ends, and a new
+   * one goes on from its last point.
+   */
+  private flush(): void {
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+    const id = this.currentItemId;
+    const path = this.path;
+    if (!id || path.length === this.sent) {
       return;
     }
-
-    const itemData = item.export().data;
-    whiteboard.partialItemUpdateById(this.currentItemId, {
-      path: [...itemData.path, { x: whiteboardX, y: whiteboardY }],
+    if (strokePath(path, "path")) {
+      this.startStroke(path.slice(this.sent - 1));
+      return;
+    }
+    this.sent = path.length;
+    this.getSimpleWhiteboardInstance().partialItemUpdateById(id, {
+      path: path.slice(),
     });
   }
 
   public override handleDrawingEnd(): void {
+    this.flush();
     this.currentItemId = null;
   }
 
   /** A pinch, not a drawing: the stroke started by the first finger goes. */
   public override handleDrawingCancel(): void {
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
     const id = this.currentItemId;
     this.currentItemId = null;
     if (id) {

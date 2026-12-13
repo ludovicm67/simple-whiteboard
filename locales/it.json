@@ -93,6 +93,7 @@
   "whiteboard-cut": "Tagliato",
   "whiteboard-duplicated": "Duplicato",
   "whiteboard-empty": "La lavagna è vuota",
+  "whiteboard-full": "La lavagna è piena",
   "whiteboard-hint": "Premi Invio per scorrere gli elementi, {{selectAll}} per selezionarli tutti, le frecce per spostare la selezione o la lavagna, Backspace per eliminarla, Esc per deselezionare, Maiusc+F10 per altre azioni. Con uno strumento di disegno, Invio aggiunge la sua forma al centro della vista; Alt+frecce ridimensiona la selezione.",
   "whiteboard-label": "Area di disegno della lavagna",
   "whiteboard-moved": "Selezione spostata",

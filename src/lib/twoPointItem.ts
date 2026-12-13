@@ -121,7 +121,7 @@ export abstract class TwoPointItem<
         y1: this.y1,
         x2: this.x2,
         y2: this.y2,
-        options: this.options,
+        options: { ...this.options },
       } as T,
     };
   }

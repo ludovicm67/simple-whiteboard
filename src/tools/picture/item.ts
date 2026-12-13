@@ -6,6 +6,7 @@ import {
 import { BoundingRect, DrawingContext, ResizeHandle } from "../../lib/types";
 import { fitPointsToBox } from "../../lib/selectionBox";
 import {
+  blobPictureProblem,
   isAllowedPictureSrc,
   pictureSizeProblem,
   pictureSrcProblem,
@@ -23,7 +24,7 @@ import {
 export const PICTURE_ITEM_TYPE = "picture";
 
 /** Longest picture source accepted: about 20 MB, for `data:` URLs. */
-const MAX_PICTURE_SRC_LENGTH = 20_000_000;
+export const MAX_PICTURE_SRC_LENGTH = 20_000_000;
 
 /**
  * The shape of a picture item's data, checked when an item comes from outside the
@@ -146,7 +147,11 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
         resolve();
       };
     });
-    image.src = src;
+    // What a `blob:` URL holds is only known once read: an SVG image there
+    // would be drawn too, however long it takes. Refused, it fails to load.
+    void blobPictureProblem(src).then((problem) =>
+      problem ? image.onerror?.(problem) : (image.src = src)
+    );
   }
 
   public override whenReady(): Promise<void> {

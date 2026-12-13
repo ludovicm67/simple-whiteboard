@@ -93,6 +93,7 @@
   "whiteboard-cut": "Coupé",
   "whiteboard-duplicated": "Dupliqué",
   "whiteboard-empty": "Le tableau est vide",
+  "whiteboard-full": "Le tableau est plein",
   "whiteboard-hint": "Appuyez sur Entrée pour parcourir les éléments, sur {{selectAll}} pour tous les sélectionner, sur les flèches pour déplacer la sélection ou le tableau, sur Retour arrière pour la supprimer, sur Échap pour désélectionner, sur Maj+F10 pour plus d'actions. Avec un outil de dessin, Entrée ajoute sa forme au centre de la vue ; Alt+flèches redimensionne la sélection.",
   "whiteboard-label": "Zone de dessin du tableau blanc",
   "whiteboard-moved": "Sélection déplacée",

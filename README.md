@@ -247,10 +247,12 @@ item, never the ones applied from peers (with `sendEvent = false`, `importItem`,
 Items imported or received from a peer are checked before use: one whose data
 does not fit its tool (a coordinate that is not a number, a shape beyond
 ±1,000,000 units, a stroke zigzagging thousands of times, …) is skipped with a
-console error. Pictures are only loaded from image `data:` URLs (PNG, JPEG,
-GIF or WebP; the picture tool stores these) and `blob:` URLs; any other `src`
-is shown as a placeholder, so a shared board cannot make its viewers' browsers
-fetch other addresses.
+console error. A board holds at most 10,000 items: further items are skipped
+(with a console warning), and `importItems()` refuses a longer list as a whole.
+Pictures are only loaded from image `data:` URLs (PNG, JPEG, GIF or WebP; the
+picture tool stores these) and `blob:` URLs holding such an image; any other
+`src` is shown as a placeholder, so a shared board cannot make its viewers'
+browsers fetch other addresses.
 
 ### Theming
 

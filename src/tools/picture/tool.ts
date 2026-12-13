@@ -2,7 +2,7 @@ import { html, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { WhiteboardTool } from "../../lib/tool";
 import { getIconSvg } from "../../lib/icons";
-import { PictureItem, PICTURE_DATA } from "./item";
+import { MAX_PICTURE_SRC_LENGTH, PictureItem, PICTURE_DATA } from "./item";
 import { validate } from "../../lib/validate";
 import type { Point } from "../../lib/types";
 import { whenIdle } from "../../lib/dom";
@@ -20,7 +20,9 @@ const MIN_PICTURE_SIZE = 64;
  * Scale an image down to fit within a maximum width and height (both of them),
  * keeping its aspect ratio, and encode it as a data URL. JPEG photos stay JPEG,
  * which is several times smaller than PNG for them; everything else becomes PNG
- * so transparency is kept.
+ * so transparency is kept. A data URL longer than peers and saved boards take
+ * (`MAX_PICTURE_SRC_LENGTH`) is made lossy (WebP, which keeps transparency;
+ * PNG where the browser cannot write it), then smaller, until it fits.
  *
  * @param image The decoded image.
  * @param maxWidth The maximum width of the result.
@@ -43,18 +45,22 @@ const resizeImage = (
   const height = Math.max(1, Math.round(image.naturalHeight * scale));
 
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    throw new Error("Canvas context is null");
+  let src = "";
+  // The first time as it is, then lossy, then smaller each time.
+  for (let i = 0; !src || src.length > MAX_PICTURE_SRC_LENGTH; i++) {
+    const factor = 0.7 ** Math.max(0, i - 1);
+    canvas.width = Math.max(1, Math.round(width * factor));
+    canvas.height = Math.max(1, Math.round(height * factor));
+    // Without a context, this throws: the picture is not added.
+    canvas
+      .getContext("2d")!
+      .drawImage(image, 0, 0, canvas.width, canvas.height);
+    src = i
+      ? canvas.toDataURL("image/webp", 0.8)
+      : /^image\/jpe?g$/.test(type)
+      ? canvas.toDataURL("image/jpeg", 0.9)
+      : canvas.toDataURL("image/png");
   }
-  ctx.drawImage(image, 0, 0, width, height);
-
-  const src = /^image\/jpe?g$/.test(type)
-    ? canvas.toDataURL("image/jpeg", 0.9)
-    : canvas.toDataURL("image/png");
   return { src, width, height };
 };
 

@@ -121,8 +121,9 @@ export class EraserItem extends WhiteboardItem<EraserItemType> {
       id: this.getId(),
       type: this.getType(),
       data: {
-        path: this.path,
-        options: this.options,
+        // Copies: whoever gets them may change them.
+        path: pointsOf(this.path),
+        options: { ...this.options },
       },
     };
   }

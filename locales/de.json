@@ -93,6 +93,7 @@
   "whiteboard-cut": "Ausgeschnitten",
   "whiteboard-duplicated": "Dupliziert",
   "whiteboard-empty": "Die Tafel ist leer",
+  "whiteboard-full": "Die Tafel ist voll",
   "whiteboard-hint": "Drücken Sie die Eingabetaste, um die Elemente zu durchlaufen, {{selectAll}}, um alle auszuwählen, die Pfeiltasten, um die Auswahl oder die Tafel zu verschieben, die Rücktaste zum Löschen, Escape zum Aufheben der Auswahl und Umschalt+F10 für weitere Aktionen. Mit einem Zeichenwerkzeug fügt die Eingabetaste seine Form in der Mitte der Ansicht ein; Alt+Pfeiltasten ändern die Größe der Auswahl.",
   "whiteboard-label": "Zeichenfläche des Whiteboards",
   "whiteboard-moved": "Auswahl verschoben",

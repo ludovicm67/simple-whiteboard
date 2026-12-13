@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ItemStore } from "../src/controllers/items.ts";
+import { MAX_ITEMS } from "../src/lib/validate.ts";
 
 // --- Minimal mocks ---------------------------------------------------------
 //
@@ -517,4 +518,115 @@ test("applyItemsOrder emits a reorder event only when asked", () => {
 
   store.applyItemsOrder(["a", "b", "c"], true);
   assert.equal(host.events.at(-1).type, "reorder");
+});
+
+// --- Limits and malformed arguments ----------------------------------------
+
+/** Run `fn` with console warnings and errors silenced; returns them. */
+const quietly = (fn: () => void): string[] => {
+  const said: string[] = [];
+  const { warn, error } = console;
+  console.warn = console.error = (message: string) => said.push(message);
+  try {
+    fn();
+  } finally {
+    Object.assign(console, { warn, error });
+  }
+  return said;
+};
+
+test("adding an item with an id already on the board replaces it", () => {
+  const { host, store, ids0 } = storeWith("a", "b");
+  const first = store.getItemById("a") as any;
+  host.events.length = 0;
+  const again = makeItem("a");
+  store.addItem(again as any);
+  assert.deepEqual(ids0(), ["a", "b"]);
+  assert.equal(store.getItemById("a"), again);
+  assert.equal(first.removed, true);
+  assert.equal(host.events.at(-1).type, "update");
+  // The very same item twice is not disposed.
+  store.addItem(again as any, false);
+  assert.equal(again.removed, false);
+  assert.deepEqual(ids0(), ["a", "b"]);
+});
+
+test("setItems keeps one item per id, the last one", () => {
+  const host = makeHost();
+  const store = new ItemStore(host as any);
+  const [a1, b, a2] = [makeItem("a"), makeItem("b"), makeItem("a")];
+  store.setItems([a1, b, a2, null] as any);
+  assert.deepEqual(store.getItems(), [b, a2]);
+  assert.equal(a1.removed, true);
+  assert.equal(a2.removed, false);
+});
+
+test("a board holds at most MAX_ITEMS items", () => {
+  const host = makeHost();
+  host.tools.set("rect", { import: (e: any) => makeItem(e.id, "rect") });
+  const store = new ItemStore(host as any);
+  const exported = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `i${i}`,
+      type: "rect",
+      data: {},
+    }));
+  // A list of more is refused as a whole, and the board is left as it was.
+  store.importItems(exported(2) as any);
+  const said = quietly(() => {
+    assert.equal(store.importItems(exported(MAX_ITEMS + 1) as any), false);
+  });
+  assert.equal(store.getItems().length, 2);
+  assert.match(said[0], new RegExp(`at most ${MAX_ITEMS}`));
+  assert.throws(
+    () => store.importItems(exported(MAX_ITEMS + 1) as any, true),
+    /at most/
+  );
+  assert.equal(
+    quietly(() =>
+      store.setItems(exported(MAX_ITEMS + 1).map((e) => makeItem(e.id)) as any)
+    ).length,
+    1
+  );
+  assert.equal(store.getItems().length, 2);
+
+  // A full board takes no new item, from a peer or its own tools.
+  assert.equal(store.importItems(exported(MAX_ITEMS) as any), true);
+  quietly(() => {
+    assert.equal(store.addItem(makeItem("new") as any), false);
+    assert.equal(store.addItem(makeItem("new") as any, false), false);
+    assert.equal(
+      store.importItem({ id: "new", type: "rect", data: {} } as any),
+      null
+    );
+  });
+  assert.equal(store.getItems().length, MAX_ITEMS);
+  // Replacing an item it holds is fine.
+  assert.notEqual(
+    store.importItem({ id: "i0", type: "rect", data: {} } as any),
+    null
+  );
+  assert.equal(store.addItem(makeItem("i1") as any), true);
+  assert.equal(store.getItems().length, MAX_ITEMS);
+});
+
+test("malformed arguments are ignored rather than thrown on", () => {
+  const { store, ids0 } = storeWith("a", "b");
+  const said = quietly(() => {
+    store.partialItemUpdateById("a", null as any);
+    store.partialItemUpdateById("a", null as any, false);
+    store.partialItemUpdateById("a", 3 as any);
+    store.updateItem("a", null as any);
+    store.updateItemById("a", undefined as any, true);
+    store.applyItemsOrder(undefined as any);
+    store.applyItemsOrder({} as any);
+    assert.equal(store.importItems(null as any), false);
+    assert.equal(store.importItems({} as any), false);
+    assert.equal(store.setItems(undefined as any), false);
+    assert.equal(store.addItem(null as any), false);
+    assert.equal(store.addItem({ id: "x" } as any), false);
+  });
+  assert.ok(said.length > 0);
+  assert.deepEqual(ids0(), ["a", "b"]);
+  assert.equal((store.getItemById("a") as any).lastUpdate, null);
 });

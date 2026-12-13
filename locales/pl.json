@@ -93,6 +93,7 @@
   "whiteboard-cut": "Wycięto",
   "whiteboard-duplicated": "Zduplikowano",
   "whiteboard-empty": "Tablica jest pusta",
+  "whiteboard-full": "Tablica jest pełna",
   "whiteboard-hint": "Naciśnij Enter, aby przechodzić między elementami, {{selectAll}}, aby zaznaczyć wszystkie, strzałki, aby przesunąć zaznaczenie lub tablicę, Backspace, aby je usunąć, Escape, aby anulować zaznaczenie, Shift+F10, aby wyświetlić więcej działań. Z narzędziem rysowania Enter dodaje jego kształt na środku widoku; Alt+strzałki zmieniają rozmiar zaznaczenia.",
   "whiteboard-label": "Obszar rysowania tablicy",
   "whiteboard-moved": "Przeniesiono zaznaczenie",

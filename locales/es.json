@@ -93,6 +93,7 @@
   "whiteboard-cut": "Cortado",
   "whiteboard-duplicated": "Duplicado",
   "whiteboard-empty": "La pizarra está vacía",
+  "whiteboard-full": "La pizarra está llena",
   "whiteboard-hint": "Pulsa Intro para recorrer los elementos, {{selectAll}} para seleccionarlos todos, las flechas para mover la selección o la pizarra, Retroceso para eliminarla, Escape para deseleccionar y Mayús+F10 para más acciones. Con una herramienta de dibujo, Intro añade su forma en el centro de la vista; Alt+flechas cambia el tamaño de la selección.",
   "whiteboard-label": "Área de dibujo de la pizarra",
   "whiteboard-moved": "Selección movida",
