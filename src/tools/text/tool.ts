@@ -16,6 +16,12 @@ export class TextTool extends WhiteboardTool<TextItem> {
     return validate(data, TEXT_DATA);
   }
 
+  /** A text without characters (only spaces or line breaks) is blank. */
+  public override isBlankData(data: unknown): boolean {
+    const content = (data as { content?: unknown } | null)?.content;
+    return typeof content === "string" && content.trim() === "";
+  }
+
   private lastSelectedItemId: string | null = null;
 
   private currentOptions: TextOptions = {

@@ -49,7 +49,7 @@ test.describe("accessibility", () => {
     }
   }
 
-  for (const path of ["/index.html", "/api.html", "/404.html"]) {
+  for (const path of ["/index.html", "/api.html", "/404.html", "/app.html"]) {
     test(`${path} is clean and does not scroll sideways at 320px`, async ({
       page,
     }) => {

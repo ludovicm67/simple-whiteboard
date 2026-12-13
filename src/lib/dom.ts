@@ -58,3 +58,32 @@ export const whenIdle = async (board: {
   }
   return board.isConnected;
 };
+
+// When a pointer last pressed each control (see `notePointerPress`).
+const pointerPresses = new WeakMap<EventTarget, number>();
+
+/**
+ * Remember that a pointer pressed a control, for `isClickWithoutPointer`: add
+ * it as the control's `pointerdown` listener.
+ */
+export const notePointerPress = (e: PointerEvent): void => {
+  if (e.currentTarget) {
+    pointerPresses.set(e.currentTarget, e.timeStamp);
+  }
+};
+
+/**
+ * Whether a click on a control came without a pointer pressing it first:
+ * from the keyboard (Enter or Space), or from assistive technology, which
+ * may report a click count (`detail`) like a mouse does but presses no
+ * pointer. The control needs `notePointerPress` as its `pointerdown`
+ * listener.
+ */
+export const isClickWithoutPointer = (e: MouseEvent): boolean => {
+  const target = e.currentTarget;
+  const pressedAt = target ? pointerPresses.get(target) : undefined;
+  if (target) {
+    pointerPresses.delete(target);
+  }
+  return pressedAt === undefined || e.timeStamp - pressedAt > 2000;
+};

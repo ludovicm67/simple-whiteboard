@@ -29,6 +29,11 @@ export interface HistoryHost {
   draw(): void;
   requestUpdate(): void;
   dispatchEvent(event: Event): boolean;
+  /**
+   * Whether an item holds nothing worth keeping (a text without characters).
+   * The history never keeps such a state for undo or redo to bring back.
+   */
+  isBlank?(item: ExportedWhiteboardItem<WhiteboardItemType>): boolean;
 }
 
 /** How many undo steps are kept. */
@@ -123,11 +128,20 @@ export class HistoryController {
     }
     const wasPending = this.pending;
     this.pending = false;
+    const steps = this.undoStack.length;
+    const previous = this.baseline;
     const current = this.snapshot();
-    const change = diffSnapshots(this.baseline, current);
+    const change = this.withoutBlankStates(
+      diffSnapshots(previous, current),
+      previous.order,
+      current.order
+    );
     this.baseline = current;
     if (!change) {
-      if (wasPending && this.undoStack.length === 0) {
+      if (
+        (wasPending && this.undoStack.length === 0) ||
+        this.undoStack.length !== steps
+      ) {
         // The change turned out to be no change: nothing to undo after all.
         this.host.requestUpdate();
         this.dispatchChanged();
@@ -180,36 +194,136 @@ export class HistoryController {
   }
 
   /**
-   * Take an item that was removed because it turned out unwanted (a text
-   * left empty) out of the history: when the last steps are adding it and
-   * removing it again, and nothing else, both go, so undo does not bring
-   * the item back. Otherwise its removal stays a step of its own.
-   *
-   * @param itemId The item, already removed from the board.
+   * Whether a recorded state of an item is blank (see `HistoryHost.isBlank`).
    */
-  forgetItem(itemId: string): void {
+  private isBlank(json: string | null): boolean {
+    return json !== null && !!this.host.isBlank?.(JSON.parse(json));
+  }
+
+  /**
+   * Take the blank states of an item out of the recorded steps, latest first,
+   * as long as the item was blank after them (adding a text, emptying it):
+   * strips those entries, and drops the steps left empty.
+   *
+   * @returns The item's state before the earliest step stripped (`null` if
+   * that step added it), or `undefined` if none was.
+   */
+  private stripBlankStates(itemId: string): string | null | undefined {
+    let earliest: string | null | undefined;
+    for (let i = this.undoStack.length - 1; i >= 0; i--) {
+      const change = this.undoStack[i];
+      const entry = change.items.find((item) => item.id === itemId);
+      if (!entry) {
+        continue;
+      }
+      if (!this.isBlank(entry.after)) {
+        break;
+      }
+      earliest = entry.before;
+      change.items = change.items.filter((item) => item !== entry);
+      change.moved = change.moved.filter((id) => id !== itemId);
+      if (change.items.length === 0 && change.moved.length === 0) {
+        this.undoStack.splice(i, 1);
+      }
+    }
+    return earliest;
+  }
+
+  /**
+   * A new step, without the blank states it starts from: an item that was
+   * blank before it (a text just added, then typed into) takes its state
+   * from before the steps that left it blank, so adding it and filling it in
+   * are one step. `null` when nothing is left.
+   */
+  private withoutBlankStates(
+    change: Change | null,
+    orderBefore: string[],
+    orderAfter: string[]
+  ): Change | null {
+    if (!change || !this.host.isBlank) {
+      return change;
+    }
+    for (const entry of change.items) {
+      if (this.isBlank(entry.before)) {
+        const earliest = this.stripBlankStates(entry.id);
+        if (earliest !== undefined) {
+          entry.before = earliest;
+        }
+      }
+    }
+    change.items = change.items.filter((item) => item.before !== item.after);
+    if (change.items.length === 0 && change.moved.length === 0) {
+      return null;
+    }
+    // Now adding an item: undo and redo need to know where it goes.
+    if (
+      change.orderAfter.length === 0 &&
+      change.items.some((item) => item.before === null || item.after === null)
+    ) {
+      change.orderBefore = [...orderBefore];
+      change.orderAfter = [...orderAfter];
+    }
+    return change;
+  }
+
+  /**
+   * Remove an item that turned out unwanted (a text left empty), and keep
+   * the history from ever bringing it back blank: the steps that only left
+   * it blank (adding it, emptying it) go, and its removal is recorded as a
+   * step of its own only if it held something before. Nothing else is
+   * recorded: a change in progress (a drag) stays pending until it ends.
+   *
+   * @param itemId The item to remove.
+   * @param remove Removes it from the board (emitting a `remove` event).
+   */
+  discard(itemId: string, remove: () => void): void {
+    if (this.applying) {
+      remove();
+      return;
+    }
+    const orderBefore = this.host.exportItems().map((item) => item.id);
+    remove();
+    const recorded = this.baseline.items.get(itemId) ?? null;
+    const earliest = this.isBlank(recorded)
+      ? this.stripBlankStates(itemId)
+      : undefined;
+    const last = earliest === undefined ? recorded : earliest;
+    this.baseline.items.delete(itemId);
+    this.baseline.order = this.baseline.order.filter((id) => id !== itemId);
+    if (last !== null && !this.isBlank(last)) {
+      this.undoStack.push({
+        items: [{ id: itemId, before: last, after: null }],
+        moved: [],
+        orderBefore,
+        orderAfter: orderBefore.filter((id) => id !== itemId),
+      });
+      if (this.undoStack.length > LIMIT) {
+        this.undoStack.splice(0, this.undoStack.length - LIMIT);
+      }
+    }
+    this.redoStack = [];
+    // Only what is still in progress elsewhere is left to record.
+    this.pending = diffSnapshots(this.baseline, this.snapshot()) !== null;
+    this.host.requestUpdate();
+    this.dispatchChanged();
+  }
+
+  /**
+   * Take back the local changes not recorded yet (a gesture that turned out
+   * to be a pinch), telling peers as undo does, and record nothing.
+   */
+  revertPending(): void {
     if (this.applying) {
       return;
     }
-    // The removal, as a step (removing an item may have recorded it already).
-    this.commit();
-    const only = (
-      change: Change | undefined,
-      matches: (item: Change["items"][number]) => boolean
-    ) =>
-      change !== undefined &&
-      change.items.length === 1 &&
-      change.items[0].id === itemId &&
-      matches(change.items[0]);
-    const count = this.undoStack.length;
-    if (
-      only(this.undoStack[count - 1], (item) => item.after === null) &&
-      only(this.undoStack[count - 2], (item) => item.before === null)
-    ) {
-      this.undoStack.splice(count - 2, 2);
-      this.host.requestUpdate();
-      this.dispatchChanged();
+    const change = diffSnapshots(this.baseline, this.snapshot());
+    if (change) {
+      this.apply(change, "undo");
+      this.host.draw();
     }
+    this.pending = diffSnapshots(this.baseline, this.snapshot()) !== null;
+    this.host.requestUpdate();
+    this.dispatchChanged();
   }
 
   /**
@@ -268,7 +382,15 @@ export class HistoryController {
     while (from.length > 0) {
       const change = from.pop() as Change;
       if (this.apply(change, direction)) {
-        to.push(change);
+        // A text taken back while still blank: nothing for redo to add.
+        if (direction === "undo" && this.host.isBlank) {
+          change.items = change.items.filter(
+            (item) => item.before !== null || !this.isBlank(item.after)
+          );
+        }
+        if (change.items.length > 0 || change.moved.length > 0) {
+          to.push(change);
+        }
         break;
       }
     }

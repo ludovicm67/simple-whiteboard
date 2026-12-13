@@ -1,10 +1,11 @@
-import { html, noChange, TemplateResult } from "lit";
+import { html, noChange, nothing, TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { live } from "lit/directives/live.js";
 import { getIconSvg } from "../lib/icons";
 import { WhiteboardItem, WhiteboardItemType } from "../lib/item";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
 import { arrangeOrder, type Placement } from "../lib/arrange";
+import { selectionStretchesAlong } from "../lib/group";
 import { MAX_COORDINATE } from "../lib/validate";
 
 /**
@@ -84,6 +85,45 @@ const typing = new WeakMap<
   { side: "width" | "height" | "angle"; selection: string }
 >();
 
+/**
+ * A value a field refused, per board: the field says why, under it, until
+ * something else is typed in it or the selection changes.
+ */
+const refused = new WeakMap<
+  SimpleWhiteboard,
+  { field: "width" | "height" | "angle"; selection: string }
+>();
+
+/**
+ * Boards where an arrow or page key is stepping a field: what each step
+ * changes is announced once the key stops, not at every repeat.
+ */
+const stepping = new WeakSet<SimpleWhiteboard>();
+const STEP_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown"]);
+
+/** Whether a field refused the last value typed in it, for this selection. */
+const isRefused = (
+  board: SimpleWhiteboard,
+  field: "width" | "height" | "angle",
+  selection: string
+): boolean => {
+  const last = refused.get(board);
+  return last?.field === field && last.selection === selection;
+};
+
+/** Typing again in a field takes back what it said about the last value. */
+const typedIn = (
+  board: SimpleWhiteboard,
+  field: "width" | "height" | "angle",
+  selection: string
+): void => {
+  typing.set(board, { side: field, selection });
+  if (refused.get(board)?.field === field) {
+    refused.delete(board);
+    board.requestUpdate();
+  }
+};
+
 /** The selected items' ids, to tell a selection from another. */
 const selectionKey = (board: SimpleWhiteboard): string =>
   board
@@ -107,9 +147,10 @@ function renderSizeControls(board: SimpleWhiteboard): TemplateResult | null {
     const value = Math.round(size[side]);
     const axis = side === "width" ? "x" : "y";
     // A horizontal line has no height to set (and a vertical one no width).
-    const fixed = selectedItems.every((item) => !item.canStretchAlong(axis));
+    const fixed = !selectionStretchesAlong(selectedItems, axis);
     const pending = typing.get(board);
     const isTyping = pending?.side === side && pending.selection === selection;
+    const invalid = isRefused(board, side, selection);
     return html`<label class="size-field">
       <span>${i18n.t(`tool-options-${side}`)}</span>
       <input
@@ -119,8 +160,15 @@ function renderSizeControls(board: SimpleWhiteboard): TemplateResult | null {
         max=${MAX_COORDINATE}
         step="1"
         ?disabled=${fixed}
+        aria-invalid=${invalid ? "true" : nothing}
+        aria-describedby=${invalid ? "tool-options-size-error" : nothing}
         .value=${isTyping ? noChange : live(String(value))}
-        @input=${() => typing.set(board, { side, selection })}
+        @keydown=${(e: KeyboardEvent) => {
+          if (STEP_KEYS.has(e.key)) {
+            stepping.add(board);
+          }
+        }}
+        @input=${() => typedIn(board, side, selection)}
         @blur=${() => {
           // Left without a change (typed back to the same number).
           if (typing.delete(board)) {
@@ -131,6 +179,7 @@ function renderSizeControls(board: SimpleWhiteboard): TemplateResult | null {
           const input = e.currentTarget as HTMLInputElement;
           const typedFor = typing.get(board);
           typing.delete(board);
+          const stepped = stepping.delete(board);
           const current = selectionKey(board);
           const now = board.getSelectionSize();
           const actual = now ? Math.round(now[side]) : value;
@@ -143,9 +192,12 @@ function renderSizeControls(board: SimpleWhiteboard): TemplateResult | null {
           }
           if (!Number.isFinite(typed) || typed < 1) {
             input.value = String(actual);
+            refused.set(board, { field: side, selection: current });
             board.announce(i18n.t("tool-options-size-invalid"));
+            board.requestUpdate();
             return;
           }
+          refused.delete(board);
           if (
             typed !== actual &&
             board.resizeSelectionTo(
@@ -159,7 +211,8 @@ function renderSizeControls(board: SimpleWhiteboard): TemplateResult | null {
                 i18n.t("whiteboard-resized", {
                   width: Math.round(resized.width),
                   height: Math.round(resized.height),
-                })
+                }),
+                stepped
               );
             }
           }
@@ -171,8 +224,16 @@ function renderSizeControls(board: SimpleWhiteboard): TemplateResult | null {
       />
     </label>`;
   };
+  const error =
+    isRefused(board, "width", selection) ||
+    isRefused(board, "height", selection)
+      ? html`<p class="field-error" id="tool-options-size-error">
+          ${i18n.t("tool-options-size-invalid")}
+        </p>`
+      : nothing;
   return html`<p>${i18n.t("tool-options-dimensions")}</p>
-    <div class="size-fields">${field("width")} ${field("height")}</div>`;
+    <div class="size-fields">${field("width")} ${field("height")}</div>
+    ${error}`;
 }
 
 /**
@@ -190,52 +251,74 @@ function renderAngleControl(board: SimpleWhiteboard): TemplateResult | null {
   const value = Math.round(angle) % 360;
   const pending = typing.get(board);
   const isTyping = pending?.side === "angle" && pending.selection === selection;
+  const invalid = isRefused(board, "angle", selection);
   return html`<label class="size-field angle-field">
-    <span>${i18n.t("tool-options-angle")}</span>
-    <input
-      type="number"
-      inputmode="numeric"
-      min="-360"
-      max="720"
-      step="1"
-      .value=${isTyping ? noChange : live(String(value))}
-      @input=${() => typing.set(board, { side: "angle", selection })}
-      @blur=${() => {
-        if (typing.delete(board)) {
-          board.requestUpdate();
-        }
-      }}
-      @change=${(e: Event) => {
-        const input = e.currentTarget as HTMLInputElement;
-        const typedFor = typing.get(board);
-        typing.delete(board);
-        const typed = input.valueAsNumber;
-        const now = board.getSelectionAngle();
-        const actual = now === null ? value : Math.round(now) % 360;
-        if (typedFor && typedFor.selection !== selectionKey(board)) {
-          input.value = String(actual);
-          board.requestUpdate();
-          return;
-        }
-        if (!Number.isFinite(typed)) {
-          input.value = String(actual);
-          board.announce(i18n.t("tool-options-angle-invalid"));
-          return;
-        }
-        if (board.rotateSelectionTo(typed)) {
-          const turned = board.getSelectionAngle();
-          board.announce(
-            i18n.t("whiteboard-turned-to", {
-              angle: Math.round(turned ?? typed) % 360,
-            })
+      <span>${i18n.t("tool-options-angle")}</span>
+      <input
+        type="number"
+        inputmode="numeric"
+        min="-360"
+        max="720"
+        step="1"
+        aria-invalid=${invalid ? "true" : nothing}
+        aria-describedby=${invalid ? "tool-options-angle-error" : nothing}
+        .value=${isTyping ? noChange : live(String(value))}
+        @keydown=${(e: KeyboardEvent) => {
+          if (STEP_KEYS.has(e.key)) {
+            stepping.add(board);
+          }
+        }}
+        @input=${() => typedIn(board, "angle", selection)}
+        @blur=${() => {
+          if (typing.delete(board)) {
+            board.requestUpdate();
+          }
+        }}
+        @change=${(e: Event) => {
+          const input = e.currentTarget as HTMLInputElement;
+          const typedFor = typing.get(board);
+          typing.delete(board);
+          const stepped = stepping.delete(board);
+          const typed = input.valueAsNumber;
+          const now = board.getSelectionAngle();
+          const actual = now === null ? value : Math.round(now) % 360;
+          if (typedFor && typedFor.selection !== selectionKey(board)) {
+            input.value = String(actual);
+            board.requestUpdate();
+            return;
+          }
+          if (!Number.isFinite(typed)) {
+            input.value = String(actual);
+            refused.set(board, {
+              field: "angle",
+              selection: selectionKey(board),
+            });
+            board.announce(i18n.t("tool-options-angle-invalid"));
+            board.requestUpdate();
+            return;
+          }
+          refused.delete(board);
+          if (board.rotateSelectionTo(typed)) {
+            const turned = board.getSelectionAngle();
+            board.announce(
+              i18n.t("whiteboard-turned-to", {
+                angle: Math.round(turned ?? typed) % 360,
+              }),
+              stepped
+            );
+          }
+          const after = board.getSelectionAngle();
+          input.value = String(
+            after === null ? actual : Math.round(after) % 360
           );
-        }
-        const after = board.getSelectionAngle();
-        input.value = String(after === null ? actual : Math.round(after) % 360);
-        board.requestUpdate();
-      }}
-    />
-  </label>`;
+          board.requestUpdate();
+        }}
+      /> </label
+    >${invalid
+      ? html`<p class="field-error" id="tool-options-angle-error">
+          ${i18n.t("tool-options-angle-invalid")}
+        </p>`
+      : nothing}`;
 }
 
 /**

@@ -10,6 +10,36 @@ export const groupBox = (items: Item[]): Box | null =>
   unionBox(items.map((item) => item.getBounds()));
 
 /**
+ * Whether resizing the selection can stretch it along an axis. A single
+ * item says so itself (a horizontal line has no height to set). Several
+ * items stretch like the box around them, as dragging one of its handles
+ * does: so do flat items, which move apart, unless they all lie on one line
+ * across that axis (two lines end to end).
+ */
+export const selectionStretchesAlong = (
+  items: Item[],
+  axis: "x" | "y"
+): boolean => {
+  if (items.some((item) => item.canStretchAlong(axis))) {
+    return true;
+  }
+  if (items.length < 2) {
+    return false;
+  }
+  const centres = items.flatMap((item) => {
+    const box = item.getBounds();
+    if (!box) {
+      return [];
+    }
+    return [axis === "x" ? box.x + box.width / 2 : box.y + box.height / 2];
+  });
+  if (centres.length < 2) {
+    return false;
+  }
+  return Math.max(...centres) - Math.min(...centres) > 0.5;
+};
+
+/**
  * Whether a group of items can be resized with its box: every item has to be
  * able to fill a box of its own.
  */

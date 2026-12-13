@@ -320,8 +320,12 @@ export const styles = css`
     font-size: 12px;
     font-weight: 500;
     border-radius: var(--sw-radius-sm);
-    /* One line per line of text: the label, then any keyboard hint. */
-    white-space: pre;
+    /* One line per line of text: the label, then any keyboard hint, which
+       wraps on a board too narrow for it (it stays inside the board). */
+    white-space: pre-line;
+    max-width: calc(100% - 8px);
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
   }
 
   /* -------------------------------------------------------- options panel */
@@ -386,6 +390,15 @@ export const styles = css`
   .angle-field {
     width: calc(50% - 4px);
     margin-top: 8px;
+  }
+  /* Why a field put its value back, under it. */
+  .field-error {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--sw-danger);
+  }
+  .size-field input[aria-invalid="true"] {
+    border-color: var(--sw-danger);
   }
   .size-field input:focus-visible {
     outline: 2px solid var(--sw-accent);

@@ -109,6 +109,52 @@ test.describe("resizing without dragging", () => {
     await expect(width).toHaveValue("100");
     expect(await selectionSize(page)).toMatchObject({ width: 100, height: 60 });
     await expect.poll(() => status(page)).toBe("Enter a size of at least 1");
+    // Said under the field too, for those who do not hear it.
+    await expect(width).toHaveAttribute("aria-invalid", "true");
+    await expect(width).toHaveAccessibleDescription(
+      "Enter a size of at least 1"
+    );
+    await expect(board(page).locator(".field-error")).toBeVisible();
+    // Gone once something else is typed.
+    await width.fill("120");
+    await expect(board(page).locator(".field-error")).toHaveCount(0);
+    await expect(width).not.toHaveAttribute("aria-invalid", "true");
+    await width.press("Enter");
+    await expect
+      .poll(() => selectionSize(page))
+      .toMatchObject({ width: 120, height: 60 });
+  });
+
+  test("stepping a field with a held arrow key is announced once it stops", async ({
+    page,
+  }) => {
+    await load(page, [rect("a", 0, 0, 100, 60)]);
+    await select(page, ["a"]);
+    // Every message the live region gets.
+    await page.evaluate(() => {
+      const region = (
+        document.getElementById("app") as any
+      ).shadowRoot.querySelector('[role="status"]') as HTMLElement;
+      (window as any).said = [];
+      new MutationObserver(() =>
+        (window as any).said.push(region.textContent?.trim())
+      ).observe(region, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    });
+    const angle = board(page).getByRole("spinbutton", { name: "Rotation (°)" });
+    await angle.focus();
+    for (let i = 0; i < 5; i++) {
+      await angle.press("ArrowUp");
+    }
+    await expect(angle).toHaveValue("5");
+    await expect.poll(() => status(page)).toMatch(/^Turned to 5°/);
+    const said = await page.evaluate(() =>
+      (window as any).said.filter((text: string) => text)
+    );
+    expect(said).toHaveLength(1);
   });
 
   test("a size past the world's limits is capped", async ({ page }) => {
@@ -183,6 +229,46 @@ test.describe("resizing without dragging", () => {
         (document.getElementById("app") as any).getItemById("l").export().data
     );
     expect([data.y1, data.y2]).toEqual([0, 0]);
+  });
+
+  test("flat lines selected together stretch apart, but not end to end", async ({
+    page,
+  }) => {
+    const line = (id: string, y: number) => ({
+      id,
+      type: "line",
+      data: { x1: 0, y1: y, x2: 160, y2: y, options: {} },
+    });
+    await load(page, [
+      line("a", 0),
+      line("b", 100),
+      line("c", 300),
+      { ...line("d", 300), data: { x1: 200, y1: 300, x2: 360, y2: 300 } },
+    ]);
+    const height = board(page).getByRole("spinbutton", { name: "Height" });
+    // Their box has a height, like when dragging one of its handles.
+    await select(page, ["a", "b"]);
+    await expect(height).toBeEnabled();
+    await height.fill("200");
+    await height.press("Enter");
+    const ys = () =>
+      page.evaluate(() =>
+        ["a", "b"].map(
+          (id) =>
+            (document.getElementById("app") as any).getItemById(id).export()
+              .data.y1
+        )
+      );
+    // (The box includes the strokes, so the lines end up a little inside.)
+    await expect
+      .poll(async () => {
+        const [a, b] = await ys();
+        return b - a > 190 && Math.abs(a) < 2;
+      })
+      .toBe(true);
+    // Two lines on one row have none.
+    await select(page, ["c", "d"]);
+    await expect(height).toBeDisabled();
   });
 
   test("a circle keeps its proportions, and several items resize together", async ({

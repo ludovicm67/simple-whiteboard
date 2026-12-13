@@ -3,6 +3,7 @@ import type { WhiteboardTool } from "../lib/tool";
 import type { WhiteboardItem, WhiteboardItemType } from "../lib/item";
 import { ToolbarTooltip } from "../lib/toolbarTooltip";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
+import { isClickWithoutPointer, notePointerPress } from "../lib/dom";
 
 type AnyTool = WhiteboardTool<WhiteboardItem<WhiteboardItemType>>;
 
@@ -244,10 +245,12 @@ export class ToolbarController implements ReactiveController {
           @focus=${(e: FocusEvent) =>
             this.tooltip.show(e.target, this.focusLabel(toolName, tool))}
           @blur=${() => this.tooltip.hide()}
+          @pointerdown=${notePointerPress}
           @click=${(e: MouseEvent) => {
             e.stopPropagation();
-            // A click without a pointer comes from the keyboard.
-            if (e.detail === 0) {
+            // A click without a pointer comes from the keyboard (or from
+            // assistive technology).
+            if (isClickWithoutPointer(e)) {
               this.activateFromKeyboard(
                 e.currentTarget as HTMLElement,
                 toolName,

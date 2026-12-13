@@ -295,6 +295,17 @@ export abstract class WhiteboardTool<
   }
 
   /**
+   * Whether an item's data holds nothing worth keeping, such as a text
+   * without characters. Undo and redo never bring back an item in such a
+   * state (see `discardItem()`). False by default.
+   *
+   * @param _data The data of one of the tool's items, as exported.
+   */
+  public isBlankData(_data: unknown): boolean {
+    return false;
+  }
+
+  /**
    * Whether the tool can edit the content of one of its items (e.g. the
    * words of a text), with `editItem()`. False by default.
    *
@@ -391,8 +402,11 @@ export abstract class WhiteboardTool<
   /**
    * Called instead of `handleDrawingEnd()` when the gesture turns out not to
    * be a drawing: a second finger touching the board makes it a pinch to
-   * pan and zoom. By default it ends the drawing like a release would; a
-   * tool can take back what the first finger started instead.
+   * pan and zoom. Called on the tool the gesture started with, which is
+   * chosen again afterwards. By default it ends the drawing like a release
+   * would; a tool can reset what it keeps of the drawing instead. Whatever
+   * the gesture changed on the board (items added, moved or erased) is then
+   * put back as it was, without an undo step.
    */
   public handleDrawingCancel(): void {
     this.handleDrawingEnd();

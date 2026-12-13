@@ -6,6 +6,7 @@ import {
   groupKeepsAspectRatio,
   isGroupResizable,
   scaleTurnedBox,
+  selectionStretchesAlong,
 } from "../lib/group";
 import { resizeRotatedBox } from "../lib/rotation";
 import { mapBox, resizeBox, type BoxHandle } from "../lib/selectionBox";
@@ -478,7 +479,7 @@ export class KeyboardController implements ReactiveController {
     // Nothing grows along this axis (a horizontal line has no height): a
     // resize would only move the selection.
     const axis = handle === "e" ? "x" : "y";
-    if (items.every((item) => !item.canStretchAlong(axis))) {
+    if (!selectionStretchesAlong(items, axis)) {
       return false;
     }
     const zoom = board.getCoordsContext().getZoom();
@@ -596,7 +597,7 @@ export class KeyboardController implements ReactiveController {
    * queue one message per repeat, spoken long after the key is released.
    * Only the last message is said.
    */
-  private announceLater(message: string): void {
+  announceLater(message: string): void {
     clearTimeout(this.pendingAnnouncement);
     this.pendingAnnouncement = setTimeout(() => this.announce(message), 500);
   }

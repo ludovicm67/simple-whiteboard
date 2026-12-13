@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { getIconSvg } from "../lib/icons";
 import { SimpleWhiteboard } from "../simple-whiteboard";
+import { isClickWithoutPointer, notePointerPress } from "../lib/dom";
 
 /** Zoom levels offered by the picker, as ratios (1 = 100%). */
 const ZOOM_LEVELS = [0.25, 0.5, 0.75, 1, 1.5, 2, 4];
@@ -319,10 +320,12 @@ export class SimpleWhiteboardZoomSelect extends LitElement {
         aria-label=${`${title} ${this.label(this.zoom)}`}
         aria-haspopup="true"
         aria-expanded=${this.isOpen}
+        @pointerdown=${notePointerPress}
         @click=${(e: MouseEvent) => {
           this.isOpen = !this.isOpen;
-          // Opened from the keyboard: the focus goes to the current level.
-          if (this.isOpen && e.detail === 0) {
+          // Opened from the keyboard (or assistive technology): the focus
+          // goes to the current level.
+          if (this.isOpen && isClickWithoutPointer(e)) {
             this.focusLevel("active");
           }
         }}
