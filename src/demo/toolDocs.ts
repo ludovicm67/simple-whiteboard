@@ -55,7 +55,7 @@ const roughOptions = (fill: boolean, strokeWidth: number): FieldDoc => ({
       ? `fill: inside colour, "transparent" (default) or a CSS colour; ` +
         `fillStyle: "hachure" (default, sketchy lines), "solid" or "cross-hatch"; `
       : "") +
-    "roughness: 0 (clean, straight lines) to 10 (wild), Rough.js default 1; " +
+    "roughness: 0 (clean, straight lines) to 3 (wild), Rough.js default 1; " +
     "seed: a fixed number keeps the same wobble on every redraw. " +
     'Palette used by the toolbar: "#000000", "#ff1a40" (red), "#29b312" ' +
     '(green), "#135aa0" (blue), "#fc8653" (orange), "#8b3fd9" (violet)' +

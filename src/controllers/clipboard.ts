@@ -7,7 +7,7 @@ import type {
 } from "../lib/item";
 import type { WhiteboardTool } from "../lib/tool";
 import type { Point } from "../lib/types";
-import { groupBox } from "../lib/group";
+import { groupBox, moveItemsWithinWorld } from "../lib/group";
 import { parseClipboard, serializeClipboard } from "../lib/clipboardData";
 import { whenIdle } from "../lib/dom";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
@@ -585,6 +585,8 @@ export class ClipboardController implements ReactiveController {
     if (items.length === 0) {
       return [];
     }
+    // Peers refuse an item past the world's limits: never make one.
+    [dx, dy] = moveItemsWithinWorld(items, dx, dy);
     items.forEach((item) => {
       const update = item.relativeMoveOperation(dx, dy);
       if (update) {

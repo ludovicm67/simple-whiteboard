@@ -157,8 +157,9 @@ export class PenItem extends WhiteboardItem<PenItemType> {
       type: this.getType(),
       data: {
         ...this.rotationData(),
-        path: this.path,
-        options: this.options,
+        // Copies: whoever gets them may change them.
+        path: pointsOf(this.path),
+        options: { ...this.options },
       },
     };
   }

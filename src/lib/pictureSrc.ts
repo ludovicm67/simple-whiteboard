@@ -142,6 +142,28 @@ export const pictureSrcProblem = (src: string): string | null => {
 };
 
 /**
+ * Whether a picture item may load `src` once it is read: a `blob:` URL must,
+ * as a data URL (see `pictureSrcProblem`), hold a PNG, JPEG, GIF or WebP
+ * image (never an SVG one) no larger than `MAX_PICTURE_PIXELS`. Any other
+ * source is checked beforehand.
+ *
+ * @param src A source `isAllowedPictureSrc` accepts.
+ */
+export const isLoadablePicture = async (src: string): Promise<boolean> => {
+  if (!/^blob:/i.test(src)) {
+    return true;
+  }
+  try {
+    const blob = await (await fetch(src)).blob();
+    const head = await blob.slice(0, HEADER_CHARS).arrayBuffer();
+    const size = imageSize(new Uint8Array(head));
+    return !!size && !pictureSizeProblem(size.width, size.height);
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Why a picture of this size must not be drawn, or `null` when it may.
  *
  * @param width Its width, in pixels.

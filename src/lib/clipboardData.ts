@@ -63,7 +63,7 @@ export const parseClipboard = (text: string): ClipboardEntry | null => {
       isRecord(item) &&
       typeof item.type === "string" &&
       typeof item.id === "string" &&
-      "data" in item
+      isRecord(item.data)
   );
   if (items.length === 0) {
     return null;

@@ -1,4 +1,5 @@
 import { clamp } from "../lib/geometry.ts";
+import { MAX_ITEMS } from "../lib/validate.ts";
 import type { WhiteboardTool } from "../lib/tool";
 import type {
   ExportedWhiteboardItem,
@@ -53,9 +54,12 @@ export const isExportedItem = (
 
 /** Whether the value is a live item rather than exported JSON. */
 const isLiveItem = (
-  value: ItemInput
+  value: ItemInput | null
 ): value is WhiteboardItem<WhiteboardItemType> =>
-  typeof (value as { export?: unknown }).export === "function";
+  typeof (value as { export?: unknown } | null)?.export === "function";
+
+/** Said when items are refused for want of room (see `MAX_ITEMS`). */
+const FULL = `A board holds at most ${MAX_ITEMS} items ; skipping`;
 
 /**
  * The whiteboard's data model: the list of items (in stacking order) plus the
@@ -162,6 +166,11 @@ export class ItemStore {
     }
     const index = this.getItemIndexById(newItem.getId());
     if (index === null) {
+      // No room for one more: see `MAX_ITEMS`.
+      if (this.items.length >= MAX_ITEMS) {
+        console.warn(FULL);
+        return null;
+      }
       this.items.push(newItem);
     } else {
       this.replaceAt(index, newItem);
@@ -173,35 +182,56 @@ export class ItemStore {
   /**
    * Replace every item with the given exported ones. Malformed entries and
    * entries of an unknown type are skipped (or throw, with `shouldThrow`), and
-   * later duplicates of an id replace earlier ones.
+   * of several items with one id, the last one is kept. A list of more than
+   * `MAX_ITEMS` items is refused as a whole.
+   *
+   * @returns Whether the items were loaded.
    */
   importItems(
     items: ExportedWhiteboardItem<WhiteboardItemType>[],
     shouldThrow = false
-  ): void {
-    // Built aside first, so a throw half-way leaves the board untouched.
-    const byId = new Map<string, WhiteboardItem<WhiteboardItemType>>();
-    for (const item of items) {
-      const newItem = this.buildItem(item, shouldThrow);
-      if (newItem) {
-        byId.delete(newItem.getId());
-        byId.set(newItem.getId(), newItem);
+  ): boolean {
+    if (!Array.isArray(items) || items.length > MAX_ITEMS) {
+      if (shouldThrow) {
+        throw new Error(FULL);
       }
+      console.warn(FULL);
+      return false;
     }
-    this.setItems([...byId.values()]);
+    // Built aside first, so a throw half-way leaves the board untouched.
+    return this.setItems(
+      items
+        .map((item) => this.buildItem(item, shouldThrow))
+        .filter((item) => item !== null)
+    );
   }
 
-  setItems(items: WhiteboardItem<WhiteboardItemType>[]): void {
-    const kept = new Set(items);
-    this.items.forEach((item) => {
+  /**
+   * Replace every item with the given live ones. Of several items with one
+   * id, the last one is kept (where the first one was); a list of more than `MAX_ITEMS` items is
+   * refused as a whole.
+   *
+   * @returns Whether the items were set.
+   */
+  setItems(items: WhiteboardItem<WhiteboardItemType>[]): boolean {
+    const given = Array.isArray(items) ? items.filter(isLiveItem) : [];
+    // In the place of the first one, the last one.
+    const byId = new Map(given.map((item) => [item.getId(), item]));
+    if (!Array.isArray(items) || byId.size > MAX_ITEMS) {
+      console.warn(FULL);
+      return false;
+    }
+    const kept = new Set(byId.values());
+    new Set([...this.items, ...given]).forEach((item) => {
       if (!kept.has(item)) {
         item.onRemove();
       }
     });
-    this.items = items;
+    this.items = [...kept];
     this.pruneSelection();
     this.host.draw();
     this.host.requestUpdate();
+    return true;
   }
 
   /**
@@ -255,7 +285,25 @@ export class ItemStore {
     }
   }
 
-  addItem(item: WhiteboardItem<WhiteboardItemType>, sendEvent = true): void {
+  /**
+   * Put a live item on top, or in place of the item with the same id (so
+   * that adding it twice never makes two items of it).
+   *
+   * @returns Whether it was added: not when it is not a live item, nor when
+   * there is no room left for it (see `MAX_ITEMS`).
+   */
+  addItem(item: WhiteboardItem<WhiteboardItemType>, sendEvent = true): boolean {
+    if (!isLiveItem(item)) {
+      return false;
+    }
+    if (this.getItemIndexById(item.getId()) !== null) {
+      this.updateItemById(item.getId(), item, sendEvent);
+      return true;
+    }
+    if (this.items.length >= MAX_ITEMS) {
+      console.warn(FULL);
+      return false;
+    }
     this.commitPending(sendEvent);
     this.items.push(item);
     this.host.draw();
@@ -275,6 +323,7 @@ export class ItemStore {
     if (sendEvent && !this.host.isInteracting()) {
       this.host.commitHistory();
     }
+    return true;
   }
 
   /**
@@ -332,7 +381,7 @@ export class ItemStore {
     sendEvent = true
   ): void {
     const index = this.getItemIndexById(itemId);
-    if (index === null) {
+    if (index === null || typeof updates !== "object" || !updates) {
       return;
     }
     // A change applied silently comes from outside (a peer): check what the
@@ -570,6 +619,9 @@ export class ItemStore {
    * apply a stacking-order change coming from another client.
    */
   applyItemsOrder(orderIds: string[], sendEvent = false): void {
+    if (!Array.isArray(orderIds)) {
+      return;
+    }
     this.commitPending(sendEvent);
     const byId = new Map(this.items.map((item) => [item.getId(), item]));
     const reordered: WhiteboardItem<WhiteboardItemType>[] = [];

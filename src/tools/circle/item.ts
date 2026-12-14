@@ -108,7 +108,7 @@ export class CircleItem extends WhiteboardItem<CircleItemType> {
         x: this.x,
         y: this.y,
         diameter: this.diameter,
-        options: this.options,
+        options: { ...this.options },
       },
     };
   }

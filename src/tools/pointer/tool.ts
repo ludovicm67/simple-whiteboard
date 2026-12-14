@@ -34,6 +34,7 @@ import {
   isGroupResizable,
   scaleTurnedBox,
   showsRotateHandle,
+  turnItemsWithinWorld,
 } from "../../lib/group";
 import { drawAngleLabel, drawMarquee } from "../../render/selection";
 import {
@@ -746,16 +747,18 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
             turn.startRotation;
     }
     const delta = total - turn.applied;
-    if (delta === 0) {
+    const items = turn.ids
+      .map((id) => whiteboard.getItemById(id))
+      .filter((item) => item !== null);
+    // Peers refuse an item past the world's limits: never make one.
+    if (delta === 0 || !turnItemsWithinWorld(items, turn.pivot)) {
       return;
     }
     turn.applied = total;
-    turn.ids.forEach((id) => {
-      const update = whiteboard
-        .getItemById(id)
-        ?.rotateOperation(delta, turn.pivot);
+    items.forEach((item) => {
+      const update = item.rotateOperation(delta, turn.pivot);
       if (update) {
-        whiteboard.partialItemUpdateById(id, update);
+        whiteboard.partialItemUpdateById(item.getId(), update);
       }
     });
   }

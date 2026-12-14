@@ -114,6 +114,8 @@ test("Rough.js options accept what the tools produce", () => {
     { stroke: "#e03131", strokeWidth: 50, fill: "#ffc9c9", fillStyle: "hachure" },
     { strokeWidth: 2, seed: 42, disableMultiStroke: true, strokeLineDash: [5, 5] },
     { hachureGap: -1, fillWeight: -1 },
+    // The Rough.js defaults.
+    { roughness: 1, bowing: 1, maxRandomnessOffset: 2, fillWeight: 1 },
     {},
   ];
   for (const options of fromTools) {
@@ -126,6 +128,12 @@ test("Rough.js options refuse values that would make drawing absurd", () => {
     { strokeWidth: 1e9 },
     { curveStepCount: 1e7 },
     { roughness: -1 },
+    // Wild enough to draw ink far outside the shape, or to stall the page.
+    { roughness: 10 },
+    { bowing: 10 },
+    { bowing: -10 },
+    { maxRandomnessOffset: 100 },
+    { fillWeight: 100 },
     { stroke: { toString: "red" } },
     { fill: "x".repeat(1000) },
     { anythingElse: NaN },

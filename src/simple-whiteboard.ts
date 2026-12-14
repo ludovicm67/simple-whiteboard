@@ -27,7 +27,7 @@ import { renderToolsOptions } from "./render/toolOptions";
 import { ItemStore, type ItemInput } from "./controllers/items";
 import { arrangeOrder, type Placement } from "./lib/arrange";
 import { topmostItemAt } from "./lib/hitTest";
-import { groupBox } from "./lib/group";
+import { groupBox, turnItemsWithinWorld } from "./lib/group";
 import { normalizeDegrees } from "./lib/rotation";
 import { clearArea, panToReveal, type ViewRect } from "./lib/clearArea";
 import { ClipboardController } from "./controllers/clipboard";
@@ -1204,8 +1204,10 @@ export class SimpleWhiteboard extends LitElement {
     options: boolean | { shouldThrow?: boolean; resetHistory?: boolean } = {},
   ): void {
     const { shouldThrow = false, resetHistory = true } =
-      typeof options === "boolean" ? { shouldThrow: options } : options;
-    this.store.importItems(items, shouldThrow);
+      typeof options === "boolean" ? { shouldThrow: options } : options ?? {};
+    if (!this.store.importItems(items, shouldThrow)) {
+      return;
+    }
     if (resetHistory) {
       this.history.reset();
     } else {
@@ -1214,16 +1216,16 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   public setItems(items: WhiteboardItem<WhiteboardItemType>[]) {
-    this.store.setItems(items);
-    this.history.absorb("all");
+    if (this.store.setItems(items)) {
+      this.history.absorb("all");
+    }
   }
 
   public addItem(
     item: WhiteboardItem<WhiteboardItemType>,
     sendEvent: boolean = true,
   ) {
-    this.store.addItem(item, sendEvent);
-    if (!sendEvent) {
+    if (this.store.addItem(item, sendEvent) && !sendEvent) {
       this.history.absorb([item.getId()]);
     }
   }
@@ -1764,6 +1766,10 @@ export class SimpleWhiteboard extends LitElement {
       return;
     }
     const pivot = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    // Peers refuse an item past the world's limits: never make one.
+    if (!turnItemsWithinWorld(items, pivot)) {
+      return;
+    }
     this.batch(() => {
       items.forEach((item) => {
         const update = item.rotateOperation(degrees, pivot);

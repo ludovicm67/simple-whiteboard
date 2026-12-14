@@ -47,6 +47,39 @@ test("a big shape is filled with at most MAX_FILL_LINES lines", () => {
   );
 });
 
+test("thick fill lines and cross-hatches count against MAX_FILL_LINES", () => {
+  // Fill lines one unit thick, for each style and weight.
+  const cost = (options: Parameters<typeof fillOptions>[0]) => {
+    const filled = fillOptions(options, 1_000_000, 1_000_000);
+    const weight =
+      filled.fillWeight < 0
+        ? (options.strokeWidth ?? 1) / 2
+        : filled.fillWeight;
+    const passes = filled.fillStyle === "cross-hatch" ? 2 : 1;
+    return (1_000_000 / filled.hachureGap) * Math.max(1, weight) * passes;
+  };
+  for (const options of [
+    { fillWeight: 10 },
+    { fillWeight: 10, fillStyle: "cross-hatch" },
+    { fillWeight: -1, strokeWidth: 100, fillStyle: "cross-hatch" },
+    { hachureGap: 0.5, fillStyle: "cross-hatch" },
+  ]) {
+    assert.ok(cost(options) <= MAX_FILL_LINES + 1e-6, JSON.stringify(options));
+  }
+});
+
+test("fill lines never overlap", () => {
+  assert.equal(
+    fillOptions({ hachureGap: 1, fillWeight: 8 }, 10, 10).hachureGap,
+    8
+  );
+  assert.equal(
+    fillOptions({ hachureGap: 1, fillWeight: -1, strokeWidth: 20 }, 10, 10)
+      .hachureGap,
+    10
+  );
+});
+
 test("a zero or negative gap does not depend on the stroke width", () => {
   assert.equal(fillOptions({ hachureGap: -1 }, 100, 100).hachureGap, 6);
   assert.equal(fillOptions({ hachureGap: 0 }, 100, 100).hachureGap, 6);

@@ -5,11 +5,17 @@ import {
   groupBox,
   groupKeepsAspectRatio,
   isGroupResizable,
+  moveItemsWithinWorld,
   scaleTurnedBox,
   selectionStretchesAlong,
 } from "../lib/group";
 import { resizeRotatedBox } from "../lib/rotation";
-import { mapBox, resizeBox, type BoxHandle } from "../lib/selectionBox";
+import {
+  clipToWorld,
+  mapBox,
+  resizeBox,
+  type BoxHandle,
+} from "../lib/selectionBox";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
 import type { BoundingRect } from "../lib/types";
 
@@ -497,10 +503,12 @@ export class KeyboardController implements ReactiveController {
       }
       const rotation = single.getRotation();
       const keepAspect = single.keepsAspectRatio();
-      const resized = resizeBox(
-        box,
-        ...fromTopLeft(box, handle, dx, dy, keepAspect),
-        { keepAspect, minSize },
+      // Peers refuse an item past the world's limits: never make one.
+      const resized = clipToWorld(
+        resizeBox(box, ...fromTopLeft(box, handle, dx, dy, keepAspect), {
+          keepAspect,
+          minSize,
+        }),
       );
       const update = single.resizeToBox(
         rotation === 0 ? resized : resizeRotatedBox(box, resized, rotation),
@@ -514,10 +522,11 @@ export class KeyboardController implements ReactiveController {
         return false;
       }
       const keepAspect = groupKeepsAspectRatio(items);
-      const to = resizeBox(
-        from,
-        ...fromTopLeft(from, handle, dx, dy, keepAspect),
-        { keepAspect, minSize },
+      const to = clipToWorld(
+        resizeBox(from, ...fromTopLeft(from, handle, dx, dy, keepAspect), {
+          keepAspect,
+          minSize,
+        }),
       );
       for (const item of items) {
         const box = item.getBoundingBox();
@@ -562,8 +571,10 @@ export class KeyboardController implements ReactiveController {
   /** Nudge the selected items with the arrow keys, as one undo step. */
   private moveSelectedItem(dx: number, dy: number): boolean {
     const board = this.board;
-    const moves = board
-      .getSelectedItems()
+    const items = board.getSelectedItems();
+    // Peers refuse an item past the world's limits: it stops there.
+    [dx, dy] = moveItemsWithinWorld(items, dx, dy);
+    const moves = items
       .map((item) => ({
         id: item.getId(),
         update: item.relativeMoveOperation(dx, dy),

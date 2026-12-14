@@ -406,7 +406,7 @@
             <li><code>simple-whiteboard--tool-pen</code> — freehand pen</li>
             <li><code>simple-whiteboard--tool-text</code> — text</li>
             <li><code>simple-whiteboard--tool-sticky</code> — sticky note</li>
-            <li><code>simple-whiteboard--tool-picture</code> — image. Its <code>maxWidth</code> and <code>maxHeight</code> properties (1200 by default) cap the size a picture is added at, and <code>getToolInstance("picture").insertPicture(file, at?)</code> adds one from your own UI (a <code>Promise</code>, centred on <code>at</code> in world coordinates, or in the view).</li>
+            <li><code>simple-whiteboard--tool-picture</code> — image. Its <code>maxWidth</code> and <code>maxHeight</code> properties (1200 by default) cap the size a picture is added at (a picture whose data would pass 20 MB is stored as WebP, smaller if need be), and <code>getToolInstance("picture").insertPicture(file, at?)</code> adds one from your own UI (a <code>Promise</code>, centred on <code>at</code> in world coordinates, or in the view).</li>
             <li><code>simple-whiteboard--tool-eraser</code> — object eraser</li>
             <li><code>simple-whiteboard--tool-clear</code> — clear the canvas</li>
           </ul>
@@ -450,7 +450,7 @@
                 <tr><td><code>rotateItems(ids, degrees, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Turn items clockwise around the middle of the box around them (an item alone around its own centre), as one undo step. Emits <code>partial-update</code> for each.</td></tr>
                 <tr><td><code>getItemAt(x, y)</code></td><td><span class="badge">Item | null</span></td><td>The topmost item at a point in world coordinates, judged by its shape (near a line’s stroke, not anywhere in its box).</td></tr>
                 <tr><td><code>exportItems()</code></td><td><span class="badge">Exported[]</span></td><td>Serialize every item to plain JSON.</td></tr>
-                <tr><td><code>importItems(items, options?)</code></td><td><span class="badge">void</span></td><td>Replace the board with the given exported items, without emitting events. Starts a fresh undo history, unless <code>{ resetHistory: false }</code> (for syncing with peers).</td></tr>
+                <tr><td><code>importItems(items, options?)</code></td><td><span class="badge">void</span></td><td>Replace the board with the given exported items, without emitting events. Starts a fresh undo history, unless <code>{ resetHistory: false }</code> (for syncing with peers). A list of more than 10,000 items is refused, leaving the board as it is.</td></tr>
                 <tr><td><code>importItem(item, shouldThrow = false)</code></td><td><span class="badge">Item | null</span></td><td>Add a single exported item, or replace the one with the same id, without emitting an event (e.g. a peer’s <code>add</code>). An invalid item is skipped and reported (<code>null</code>), or throws with <code>true</code>.</td></tr>
                 <tr><td><code>updateItem(id, item)</code></td><td><span class="badge">void</span></td><td>Replace an item with an exported one, without emitting an event (e.g. a peer’s <code>update</code>).</td></tr>
                 <tr><td><code>updateItemById(id, item, sendEvent = false)</code></td><td><span class="badge">void</span></td><td>Replace an item with a live or exported one. Silent by default; pass <code>true</code> to emit <code>update</code>.</td></tr>
@@ -458,9 +458,9 @@
                 <tr><td><code>removeItemById(id, sendEvent = false)</code></td><td><span class="badge">void</span></td><td>Remove an item. Silent by default (e.g. a peer’s <code>remove</code>); pass <code>true</code> to emit <code>remove</code>.</td></tr>
                 <tr><td><code>removeItemsByIds(ids, sendEvent = false)</code></td><td><span class="badge">void</span></td><td>Remove several items. With <code>true</code>, emits a <code>remove</code> for each, and the whole removal is one undo step.</td></tr>
                 <tr><td><code>discardItem(id)</code></td><td><span class="badge">void</span></td><td>Remove an item that turned out unwanted (as the board does with a text left empty): emits <code>remove</code>. Undo never brings it back blank (see the tool&rsquo;s <code>isBlankData()</code>): the steps that only left it blank go, and its removal is a step of its own only if it held something before. A change in progress, such as a drag, is not cut short.</td></tr>
-                <tr><td><code>addItem(item, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Put a live item (built by a tool, not exported JSON) on top. Emits <code>add</code> unless <code>sendEvent</code> is <code>false</code>.</td></tr>
+                <tr><td><code>addItem(item, sendEvent = true)</code></td><td><span class="badge">void</span></td><td>Put a live item (built by a tool, not exported JSON) on top, or in place of the item with the same id (then emits <code>update</code>). Emits <code>add</code> unless <code>sendEvent</code> is <code>false</code>. Skipped on a full board (10,000 items).</td></tr>
                 <tr><td><code>clearWhiteboard()</code></td><td><span class="badge">void</span></td><td>Remove everything and reset the view, as the Clear tool does: emits <code>clear</code>, and can be undone.</td></tr>
-                <tr><td><code>setItems(items)</code></td><td><span class="badge">void</span></td><td>Replace every item with live items (built by tools), without emitting events or recording an undo step.</td></tr>
+                <tr><td><code>setItems(items)</code></td><td><span class="badge">void</span></td><td>Replace every item with live items (built by tools), without emitting events or recording an undo step. Of several items with one id, the last one is kept; a list of more than 10,000 items is refused.</td></tr>
                 <tr><td><code>getItemIndexById(id)</code></td><td><span class="badge">number | null</span></td><td>An item’s position in the stacking order (0 is the back).</td></tr>
                 <tr><td><code>clear()</code></td><td><span class="badge">void</span></td><td>Remove everything without emitting an event or recording an undo step (e.g. a peer’s <code>clear</code>).</td></tr>
               </tbody>
@@ -790,7 +790,9 @@ channel.<span class="c-fn">onmessage</span> = ({ data }) =&gt; {
             an update whose data does not fit its tool (a coordinate that is not
             a number, a stroke that is not a list of points or zigzags thousands of
             times, a shape millions of units wide) is skipped and reported in the console, so one bad
-            message cannot break or freeze everyone&rsquo;s board.
+            message cannot break or freeze everyone&rsquo;s board. A board holds
+            at most 10,000 items: further items are skipped, and
+            <code>importItems()</code> refuses a longer list as a whole.
             <code>importItems(items, { shouldThrow: true })</code> throws
             instead, to reject a whole document.
           </p>

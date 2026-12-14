@@ -1,5 +1,11 @@
 import type { WhiteboardItem, WhiteboardItemType } from "./item";
-import { mapPoint, unionBox, type Box } from "./selectionBox";
+import {
+  mapPoint,
+  moveWithinWorld,
+  turnsWithinWorld,
+  unionBox,
+  type Box,
+} from "./selectionBox";
 
 type Item = WhiteboardItem<WhiteboardItemType>;
 
@@ -8,6 +14,25 @@ type Item = WhiteboardItem<WhiteboardItemType>;
  */
 export const groupBox = (items: Item[]): Box | null =>
   unionBox(items.map((item) => item.getBounds()));
+
+/** Each item's own box, before it is turned: where its data lies. */
+const ownBoxes = (items: Item[]) => items.map((item) => item.getBoundingBox());
+
+/**
+ * A move of the items by (`dx`, `dy`), cut short where their data would go
+ * past the world's limits, which peers and imports refuse.
+ */
+export const moveItemsWithinWorld = (
+  items: Item[],
+  dx: number,
+  dy: number
+): [number, number] => moveWithinWorld(unionBox(ownBoxes(items)), dx, dy);
+
+/** Whether the items, turned about `pivot`, stay within the world's limits. */
+export const turnItemsWithinWorld = (
+  items: Item[],
+  pivot: { x: number; y: number }
+): boolean => turnsWithinWorld(ownBoxes(items), pivot);
 
 /**
  * Whether resizing the selection can stretch it along an axis. A single
