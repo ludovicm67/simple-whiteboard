@@ -166,9 +166,8 @@ export class ToolbarController implements ReactiveController {
       }
       return;
     }
+    // An action tool is never the active one: it runs on every press, above.
     if (!this.drawsFromKeyboard(tool)) {
-      // As a click does: picking it again runs it again (an action tool).
-      board.setCurrentTool(toolName);
       return;
     }
     // Focused first: a text editor takes the focus over once it is drawn.
@@ -251,11 +250,15 @@ export class ToolbarController implements ReactiveController {
             // A click without a pointer comes from the keyboard (or from
             // assistive technology).
             if (isClickWithoutPointer(e)) {
-              this.activateFromKeyboard(
-                e.currentTarget as HTMLElement,
-                toolName,
-                tool,
-              );
+              const button = e.currentTarget as HTMLElement;
+              this.activateFromKeyboard(button, toolName, tool);
+              // The control of a label in the button (the picture tool's
+              // file field, shown once the tool is picked) is pressed too,
+              // as a click on the label does.
+              const label = button.querySelector("label");
+              if (label) {
+                void board.updateComplete.then(() => label.control?.click());
+              }
               return;
             }
             board.setCurrentTool(toolName);

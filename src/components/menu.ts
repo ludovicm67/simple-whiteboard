@@ -1,11 +1,12 @@
 import { html, css, LitElement } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { getIconSvg } from "../lib/icons";
 import { SimpleWhiteboard } from "../simple-whiteboard";
 import { isClickWithoutPointer, notePointerPress } from "../lib/dom";
+import { defineElement } from "../lib/dom";
 
-@customElement("simple-whiteboard-menu")
+@defineElement("simple-whiteboard-menu")
 export class SimpleWhiteboardMenu extends LitElement {
   static styles = css`
     /* The tokens (--sw-*) are inherited from the whiteboard. */

@@ -23,7 +23,7 @@ test("each palette fills its row with six presets and a custom picker", async ({
       await expect(row.locator('input[type="color"]')).toHaveCount(1);
       // Everything sits on one line.
       const tops = await row
-        .locator('color-select, input[type="color"]')
+        .locator('simple-whiteboard-color-select, input[type="color"]')
         .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
       expect(new Set(tops).size).toBe(1);
     }
@@ -106,19 +106,17 @@ test("the chosen swatch carries a check mark that shows on its colour", async ({
   await setTool(page, "rect");
   const marks = await page.evaluate(() => {
     const app = document.getElementById("app") as any;
-    return [...app.shadowRoot.querySelectorAll("color-select")].map(
-      (swatch: any) => {
-        const button = swatch.shadowRoot.querySelector("button");
-        return {
-          checked: button.getAttribute("aria-checked") === "true",
-          mark: getComputedStyle(button, "::after").content !== "none",
-          color: swatch.color,
-          ink: getComputedStyle(swatch)
-            .getPropertyValue("--check-color")
-            .trim(),
-        };
-      }
-    );
+    return [
+      ...app.shadowRoot.querySelectorAll("simple-whiteboard-color-select"),
+    ].map((swatch: any) => {
+      const button = swatch.shadowRoot.querySelector("button");
+      return {
+        checked: button.getAttribute("aria-checked") === "true",
+        mark: getComputedStyle(button, "::after").content !== "none",
+        color: swatch.color,
+        ink: getComputedStyle(swatch).getPropertyValue("--check-color").trim(),
+      };
+    });
   });
   // One chosen colour per row, and only those are marked.
   expect(marks.filter((m) => m.checked).length).toBeGreaterThan(0);

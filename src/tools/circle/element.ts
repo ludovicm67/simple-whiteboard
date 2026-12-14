@@ -1,13 +1,13 @@
 import { WhiteboardElement } from "../../lib/element";
-import { customElement } from "lit/decorators.js";
 import { CircleTool } from "./tool";
 import { SimpleWhiteboard } from "../../simple-whiteboard";
 import { itemBuilder } from "./item";
+import { defineElement } from "../../lib/dom";
 
 const toolBuilder = (simpleWhiteboardInstance: SimpleWhiteboard) =>
   new CircleTool(simpleWhiteboardInstance, itemBuilder);
 
-@customElement("simple-whiteboard--tool-circle")
+@defineElement("simple-whiteboard--tool-circle")
 export class CircleElement extends WhiteboardElement<CircleTool> {
   constructor() {
     super(toolBuilder);

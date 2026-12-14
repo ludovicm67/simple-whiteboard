@@ -1,6 +1,7 @@
 import { html, css, LitElement, unsafeCSS } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { property } from "lit/decorators.js";
 import { parseColor } from "../lib/theme";
+import { defineElement } from "../lib/dom";
 
 /** A check mark (the Lucide "Check" icon), as a mask. */
 const CHECK_MASK = `url("data:image/svg+xml,${encodeURIComponent(
@@ -27,7 +28,7 @@ const checkColor = (color: string): string => {
   return (luminance + 0.05) ** 2 > 0.0525 ? "#000" : "#fff";
 };
 
-@customElement("color-select")
+@defineElement("simple-whiteboard-color-select")
 export class ColorSelect extends LitElement {
   static styles = css`
     :host {
@@ -163,11 +164,8 @@ export class ColorSelect extends LitElement {
 
   handleClick() {
     this.dispatchEvent(
-      new CustomEvent("color-click", {
-        detail: { color: this.color },
-        bubbles: true,
-        composed: true,
-      })
+      // Listened to on the swatch itself: it stays in the board.
+      new CustomEvent("color-click", { detail: { color: this.color } })
     );
   }
 

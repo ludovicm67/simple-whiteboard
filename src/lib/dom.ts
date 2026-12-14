@@ -154,3 +154,19 @@ export const openTextEditor = (
   canvas.addEventListener("focus", keep);
   return editor;
 };
+
+/**
+ * Define a custom element, as Lit's `@customElement` decorator does, unless
+ * its name is taken already (by a second copy of this library on the page):
+ * the first definition stays, rather than the second one throwing and leaving
+ * every element after it undefined.
+ *
+ * @param name The element's tag name.
+ */
+export const defineElement =
+  (name: string) =>
+  (element: CustomElementConstructor): void => {
+    if (!customElements.get(name)) {
+      customElements.define(name, element);
+    }
+  };

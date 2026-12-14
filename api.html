@@ -495,7 +495,7 @@
                 <tr><td><code>getSelectedItemId()</code></td><td><span class="badge">string | null</span></td><td>The id of the selected item when exactly one is selected, <code>null</code> otherwise.</td></tr>
                 <tr><td><code>getSelectedItem()</code></td><td><span class="badge">Item | null</span></td><td>The selected item when exactly one is selected, <code>null</code> otherwise.</td></tr>
                 <tr><td><code>isItemSelected(id)</code></td><td><span class="badge">boolean</span></td><td>Whether the item is part of the selection.</td></tr>
-                <tr><td><code>getSelectionSize()</code></td><td><span class="badge">{ x, y, width, height } | null</span></td><td>The size the options panel shows: a single item&rsquo;s own box (before it is turned), or the box around several, with its top-left corner in world coordinates. <code>null</code> when the selection cannot be resized.</td></tr>
+                <tr><td><code>getSelectionSize()</code></td><td><span class="badge">{ x, y, width, height } | null</span></td><td>The size the options panel shows: a single item&rsquo;s own box (before it is turned), or the box around several, with its top-left corner (<code>x</code>, <code>y</code>) in world coordinates. <code>null</code> when the selection cannot be resized.</td></tr>
                 <tr><td><code>resizeSelectionTo(width, height)</code></td><td><span class="badge">boolean</span></td><td>Resize the selection from its top-left corner, as one undo step; <code>null</code> keeps a side. An item that keeps its proportions follows the side given; a side that cannot grow (the height of a horizontal line) is left as it is. Returns whether something changed.</td></tr>
                 <tr><td><code>getSelectionAngle()</code></td><td><span class="badge">number | null</span></td><td>The angle the options panel shows, from 0 to 360 degrees clockwise: how far the selected item is turned, or the direction of a line or arrow. <code>null</code> unless a single item that can turn is selected.</td></tr>
                 <tr><td><code>rotateSelectionTo(degrees)</code></td><td><span class="badge">boolean</span></td><td>Turn the selected item around its centre to an angle, the shorter way round, as one undo step. Returns whether it turned.</td></tr>
@@ -533,15 +533,16 @@
                 <tr><td><code>cancelAreaExport()</code></td><td><span class="badge">void</span></td><td>Leave area-select mode without exporting.</td></tr>
                 <tr><td><code>downloadRegionAsPng(rect, options?)</code></td><td><span class="badge">Promise&lt;void&gt;</span></td><td>Download an arbitrary world-space <code>{x, y, width, height}</code> region as a PNG. A region without a finite, positive size downloads nothing.</td></tr>
                 <tr><td><code>setZoomAtPoint(zoom, x, y)</code></td><td><span class="badge">void</span></td><td>Set the zoom level (0.25–4), keeping the point (<code>x</code>, <code>y</code>), in CSS pixels of the canvas, where it is on screen.</td></tr>
-                <tr><td><code>fitToContent()</code></td><td><span class="badge">void</span></td><td>Zoom and pan so every item shows, clear of the panels, without zooming in past 100% (the zoom list&rsquo;s &ldquo;Fit to content&rdquo;). On an empty board, back to the starting view.</td></tr>
+                <tr><td><code>fitToContent()</code></td><td><span class="badge">void</span></td><td>Zoom and pan so every item shows, clear of the panels, without zooming in past 100% (the zoom list&rsquo;s &ldquo;Fit to content&rdquo;). On an empty board, back to the starting view. A board with no size yet (not in the page, or hidden) is left as it is.</td></tr>
                 <tr><td><code>scrollItemsIntoView(ids)</code></td><td><span class="badge">Promise&lt;void&gt;</span></td><td>Pan as little as needed so the items show clear of the panels (centred when they do not fit), once the board has rendered.</td></tr>
                 <tr><td><code>getClearViewRect()</code></td><td><span class="badge">{ left, top, right, bottom }</span></td><td>The part of the view, in CSS pixels of the canvas, that the menu, toolbar, options panel and footer leave uncovered.</td></tr>
                 <tr><td><code>draw()</code></td><td><span class="badge">void</span></td><td>Ask for a redraw (several calls in one frame draw once). Only needed after changing items or the view through lower-level objects.</td></tr>
                 <tr><td><code>getCoordsContext()</code></td><td><span class="badge">CoordsContext</span></td><td>The view’s pan and zoom, with conversions between world and canvas coordinates (<code>convertToCanvas</code>, <code>convertFromCanvas</code>, <code>getVisibleWorldRect</code>, …).</td></tr>
-                <tr><td><code>confirm(options)</code></td><td><span class="badge">Promise&lt;boolean&gt;</span></td><td>Ask the user to confirm something in the board’s own modal dialog. <code>options</code> is <code>{ title, message, confirmLabel, cancelLabel }</code>; resolves to whether it was confirmed.</td></tr>
+                <tr><td><code>confirm(options)</code></td><td><span class="badge">Promise&lt;boolean&gt;</span></td><td>Ask the user to confirm something in the board’s own modal dialog. <code>options</code> is <code>{ title, message, confirmLabel?, cancelLabel? }</code>; the buttons say &ldquo;OK&rdquo; and &ldquo;Cancel&rdquo; (in the board&rsquo;s language) when their labels are left out. Resolves to whether it was confirmed: <code>false</code> when the board is not in the page, or is taken out of it before an answer.</td></tr>
                 <tr><td><code>registerTool(tool)</code></td><td><span class="badge">void</span></td><td>Add a tool to the board (what the tool elements do when slotted).</td></tr>
+                <tr><td><code>unregisterTool(tool)</code></td><td><span class="badge">void</span></td><td>Remove a tool added with <code>registerTool(tool)</code> (what a tool element does when taken out of the board). When it was the active tool, the default tool takes over.</td></tr>
                 <tr><td><code>getToolInstance(name)</code></td><td><span class="badge">Tool | undefined</span></td><td>The tool registered under a name (e.g. <code>"picture"</code>), to call its own methods. In TypeScript, <code>"picture"</code> gives a <code>PictureTool</code>.</td></tr>
-                <tr><td><code>setCurrentTool(name)</code></td><td><span class="badge">void</span></td><td>Activate a tool by its name (e.g. <code>"pen"</code>). <code>getPreviousTool()</code> gives the one active before.</td></tr>
+                <tr><td><code>setCurrentTool(name, updatePreviousTool?)</code></td><td><span class="badge">boolean</span></td><td>Activate a tool by its name (e.g. <code>"pen"</code>). <code>getPreviousTool()</code> gives the one active before, unless <code>updatePreviousTool</code> is <code>false</code>. The active tool picked again changes nothing; an action tool (Clear) runs, and the active tool stays. Before <code>ready</code>, the tool is activated once the tools have registered. Returns <code>false</code>, with a warning, when no tool has that name.</td></tr>
                 <tr><td><code>getCurrentTool()</code></td><td><span class="badge">string</span></td><td>The name of the active tool.</td></tr>
                 <tr><td><code>isInteracting()</code></td><td><span class="badge">boolean</span></td><td>Whether a pointer gesture (drawing, dragging) is in progress, e.g. to hold back a peer&rsquo;s changes until it ends.</td></tr>
                 <tr><td><code>getDefaultToolName()</code></td><td><span class="badge">string</span></td><td>The tool the board goes back to after drawing a shape (<code>"pointer"</code>).</td></tr>
@@ -575,7 +576,7 @@
                 <tr>
                   <td><code>ready</code></td>
                   <td><code>{ status }</code></td>
-                  <td>The element is initialized and ready.</td>
+                  <td>The element is initialized and its tool elements have registered, so items can be imported. The tool asked for with <code>setCurrentTool()</code>, or else the default tool, is active. An element in the tools slot that is still not defined after 10 seconds is left out, with a warning; defined later, it registers then.</td>
                 </tr>
                 <tr>
                   <td><code>tool-registered</code></td>
@@ -813,7 +814,8 @@ channel.<span class="c-fn">onmessage</span> = ({ data }) =&gt; {
             drawn, saved and sent to peers), a <strong>tool</strong> (its
             toolbar button and what pressing on the board does) and an
             <strong>element</strong> that registers the tool on the board it is
-            slotted in. The base classes are exported as
+            slotted in, as soon as it is connected, and removes it again when
+            it is taken out of the board. The base classes are exported as
             <code>ItemLib</code>, <code>ToolLib</code> and
             <code>ElementLib</code>, and the types they use
             (<code>DrawingContext</code>, <code>Point</code>,
@@ -944,7 +946,7 @@ customElements.<span class="c-fn">define</span>(
             <li>The button uses the <code>tool-tooltip-&lt;name&gt;</code> translation, or the tool&rsquo;s name, capitalized (&ldquo;Dot&rdquo;); announcements name its items with <code>item-&lt;name&gt;</code>, or the button&rsquo;s label. Add your own translations to the board&rsquo;s i18next instance: <code>board.getI18nContext().getInstance().addResource("fr", "translation", "item-dot", "Point")</code>.</li>
             <li>Return the press and release points of a drag from <code>keyboardGesture(center)</code>, so <kbd>Enter</kbd> draws with the tool; leave it returning <code>null</code> for tools a single drag cannot express. Make a click do something too (as the dot does), so drawing needs no drag.</li>
             <li>An item that resizes as a box gets the <strong>Width</strong> and <strong>Height</strong> fields, the handles and <kbd>Alt</kbd>+arrow keys.</li>
-            <li>Return <code>true</code> from <code>isAction()</code> when the button runs a one-off action (like Clear) instead of switching to a mode, so it is not announced as a toggle.</li>
+            <li>Return <code>true</code> from <code>isAction()</code> when the button runs a one-off action (like Clear) instead of switching to a mode, so it is not announced as a toggle. Pressing it runs <code>onToolSelected()</code>, and the active tool stays.</li>
             <li>Use <code>announce(message)</code> on the board for anything else worth saying.</li>
           </ul>
 
