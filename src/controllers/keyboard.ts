@@ -125,7 +125,12 @@ export class KeyboardController implements ReactiveController {
 
     const board = this.board;
     const isModifier = e.metaKey || e.ctrlKey;
-    const key = e.key.toLowerCase();
+    // On a layout that types no Latin letter there (Cyrillic, Greek, …), the
+    // key at the place of the letter: Ctrl+Z still undoes. Not with Alt,
+    // which types characters of its own (AltGr).
+    const key = (
+      !e.altKey && e.key > "~" && /^Key/.test(e.code) ? e.code[3] : e.key
+    ).toLowerCase();
 
     // Escape cancels an in-progress "export selected area" gesture, and
     // Enter picks the area without dragging: the selection, or the view.
@@ -141,6 +146,13 @@ export class KeyboardController implements ReactiveController {
         this.bridge.exportAreaFromKeyboard();
         return;
       }
+    }
+
+    // Escape during a drag (a stroke, a move) takes it back.
+    if (e.key === "Escape" && board.isInteracting()) {
+      e.preventDefault();
+      board.handleDrawingCancel();
+      return;
     }
 
     // Undo / redo shortcuts (Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z, Ctrl+Y).
@@ -164,8 +176,13 @@ export class KeyboardController implements ReactiveController {
     }
 
     // Clipboard and stacking-order shortcuts, on the selection. Text fields
-    // keep their own.
-    if (isModifier && !e.altKey && !isEditableTarget(e)) {
+    // keep their own. Alt is allowed for the brackets, typed with AltGr (or
+    // Option) on many layouts.
+    if (
+      isModifier &&
+      (!e.altKey || "[]{}".includes(key)) &&
+      !isEditableTarget(e)
+    ) {
       if (this.handleSelectionShortcut(e, key)) {
         return;
       }
@@ -637,14 +654,19 @@ export class KeyboardController implements ReactiveController {
 
 /**
  * Whether the event originates from a text input, so we can let the browser
- * handle shortcuts (like undo) natively instead of hijacking them.
+ * handle shortcuts (like undo) natively instead of hijacking them. A slider
+ * or a colour picker has no text, and no such shortcuts.
  */
 function isEditableTarget(e: Event): boolean {
   const path = (e.composedPath && e.composedPath()) || [];
-  const el = (path[0] as HTMLElement) || (e.target as HTMLElement);
+  const el = (path[0] as HTMLInputElement) || (e.target as HTMLInputElement);
   if (!el || !el.tagName) {
     return false;
   }
   const tag = el.tagName;
-  return tag === "TEXTAREA" || tag === "INPUT" || el.isContentEditable;
+  return (
+    tag === "TEXTAREA" ||
+    (tag === "INPUT" && !/^(range|color)$/.test(el.type)) ||
+    el.isContentEditable
+  );
 }

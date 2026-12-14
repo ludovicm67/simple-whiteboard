@@ -566,6 +566,7 @@ test("a cancelled touch ends the gesture", async ({ page, browserName }) => {
       canvas.dispatchEvent(
         new TouchEvent(type, {
           touches,
+          targetTouches: touches,
           changedTouches: [touch],
           bubbles: true,
           cancelable: true,

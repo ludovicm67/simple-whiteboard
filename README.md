@@ -30,7 +30,7 @@ This allows the whiteboard to be easily embedded in any web application regardle
 - Resize items with the handles of the selection (`Shift` keeps the
   proportions; a picture keeps them from a corner unless `Shift` is held)
 - Right-click menu, copy / cut / paste (between tabs too, and pictures or text
-  from other apps) and duplicate
+  from other apps) and duplicate; pictures can be dropped on the board too
 - Reorder items in the stacking order (bring forward / send backward / to front / to back)
 - Erase items by dragging the Eraser over them
 - Clear the canvas
@@ -190,8 +190,10 @@ whiteboard.getItemById("a").getRotation(); // 90
 
 Right-click an item (or the selection) for a menu to edit its text, cut, copy,
 paste, duplicate, turn, arrange or delete it; right-click the empty board to
-paste or select everything. From the keyboard, the context menu key or `Shift`+`F10`
-opens it. Double-clicking a text or a sticky note edits it.
+paste or select everything. On a touch screen, a long press opens it with
+the selection or move tool. From the
+keyboard, the context menu key or `Shift`+`F10` opens it. Double-clicking (or
+double-tapping) a text or a sticky note edits it.
 
 In the toolbar, `Enter` on the chosen drawing tool adds its shape in the middle
 of the view and moves the focus to the board.
@@ -208,7 +210,7 @@ of the view and moves the focus to the board.
 | `Enter` with a drawing tool               | Add its shape in the middle of the view              |
 | Arrow keys (`Shift` for bigger steps)     | Move the selection, or pan                           |
 | `Alt`+arrow keys (`Shift` for bigger steps) | Resize the selection                               |
-| `Escape`                                  | Deselect, stop editing a text, cancel an area export |
+| `Escape`                                  | Deselect, stop editing a text, cancel an area export or a drag |
 | `Shift`+`F10`, context menu key           | Open the context menu                                |
 | `Ctrl`/`Cmd`+wheel                        | Zoom around the pointer                              |
 

@@ -37,7 +37,7 @@ import { clearArea, panToReveal, type ViewRect } from "./lib/clearArea";
 import { ClipboardController } from "./controllers/clipboard";
 import { ContextMenuController } from "./controllers/contextMenu";
 import { HIT_TOLERANCE } from "./lib/canvas";
-import { isApple, defineElement } from "./lib/dom";
+import { clientToElement, isApple, defineElement } from "./lib/dom";
 import { MAX_COORDINATE } from "./lib/validate";
 import { styles } from "./styles";
 
@@ -237,7 +237,10 @@ export class SimpleWhiteboard extends LitElement {
   // too, but they are no gesture.
   private batching = 0;
   // The tool the current interaction started with: the text and sticky note
-  // tools hand over to the default one as soon as they add their item.
+  // tools hand over to the default one as soon as they add their item. The
+  // rest of the gesture still goes to it. `null` while that tool starts or
+  // ends it: a tool switch it makes then is its own, not another tool picked
+  // mid-gesture.
   private interactionTool: string | null = null;
 
   // Bound event handlers, kept as stable references so they can actually be
@@ -512,7 +515,8 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   handleDrawingStart(x: number, y: number) {
-    const tool = this.registeredTools.get(this.currentTool);
+    const name = this.currentTool;
+    const tool = this.registeredTools.get(name);
     if (!tool) {
       return;
     }
@@ -520,29 +524,42 @@ export class SimpleWhiteboard extends LitElement {
     // before starting a new interaction.
     this.commitHistory();
     this.interacting = true;
-    this.interactionTool = this.currentTool;
     tool.handleDrawingStart(x, y);
+    this.interactionTool = name;
     this.draw();
   }
 
-  handleDrawingMove(x: number, y: number) {
+  /**
+   * The pointer moved: during a gesture, the tool that started it follows;
+   * otherwise the current tool (to show what is under the pointer).
+   *
+   * @param x The x-coordinate, in CSS pixels of the canvas.
+   * @param y The y-coordinate, in CSS pixels of the canvas.
+   * @param e The mouse event, given to the tool's `handleMouseMove()`.
+   */
+  handleDrawingMove(x: number, y: number, e?: MouseEvent) {
     const { x: mouseX, y: mouseY } = this.coordsContext.convertFromCanvas(x, y);
     this.mouseCoords = { x: mouseX, y: mouseY };
-    const tool = this.registeredTools.get(this.currentTool);
+    const tool = this.registeredTools.get(
+      this.interactionTool ?? this.currentTool
+    );
     if (!tool) {
       return;
     }
     tool.handleDrawingMove(x, y);
+    if (e) {
+      tool.handleMouseMove(e);
+    }
     this.draw();
   }
 
   handleDrawingEnd() {
-    const tool = this.registeredTools.get(this.currentTool);
-    if (!tool) {
-      this.interacting = false;
+    const name = this.interactionTool;
+    if (!this.interacting) {
       return;
     }
-    tool.handleDrawingEnd();
+    this.interactionTool = null;
+    this.registeredTools.get(name!)?.handleDrawingEnd();
     this.interacting = false;
     this.draw();
     // Record the whole interaction (draw / drag / resize) as a single step.
@@ -551,18 +568,18 @@ export class SimpleWhiteboard extends LitElement {
 
   /**
    * End a gesture that turned out not to be a drawing (a second finger made
-   * it a pinch): the tool that started it takes back what it started, and
-   * whatever the gesture still changed on the board (an item added, moved or
-   * erased) is put back as it was, with that tool chosen again.
+   * it a pinch, a long press opened the context menu, Escape took it back):
+   * the tool that started it takes back what it started, and whatever the
+   * gesture still changed on the board (an item added, moved or erased) is
+   * put back as it was, with that tool chosen again.
    */
   handleDrawingCancel() {
-    const started = this.interactionTool ?? this.currentTool;
-    const tool = this.registeredTools.get(started);
-    if (!this.interacting || !tool) {
-      this.interacting = false;
+    const started = this.interactionTool!;
+    if (!this.interacting) {
       return;
     }
-    tool.handleDrawingCancel();
+    this.interactionTool = null;
+    this.registeredTools.get(started)?.handleDrawingCancel();
     this.interacting = false;
     this.history.revertPending();
     if (this.currentTool !== started) {
@@ -621,12 +638,15 @@ export class SimpleWhiteboard extends LitElement {
       }
       return;
     }
-    this.input.mouseUp();
+    this.input.mouseUp(e);
   }
+
+  // While picking an area to export, one finger picks it, and two pan and
+  // zoom the view as usual (to reach a far corner).
 
   /** @internal */
   handleTouchStart(e: TouchEvent) {
-    if (this.exporter.isSelectingArea) {
+    if (this.isPickingAreaByTouch(e)) {
       this.exportAreaTouch(e, (x, y) => this.exporter.pointerDown(x, y));
       return;
     }
@@ -635,7 +655,7 @@ export class SimpleWhiteboard extends LitElement {
 
   /** @internal */
   handleTouchMove(e: TouchEvent) {
-    if (this.exporter.isSelectingArea) {
+    if (this.isPickingAreaByTouch(e)) {
       this.exportAreaTouch(e, (x, y) => this.exporter.pointerMove(x, y));
       return;
     }
@@ -644,16 +664,25 @@ export class SimpleWhiteboard extends LitElement {
 
   /** @internal */
   handleTouchEnd(e: TouchEvent) {
-    if (this.exporter.isSelectingArea) {
+    if (this.isPickingAreaByTouch(e)) {
       this.exporter.pointerUp();
       return;
     }
     this.input.touchEnd(e);
   }
 
+  /** Whether a touch picks the area to export, rather than a pinch. */
+  private isPickingAreaByTouch(e: TouchEvent): boolean {
+    return (
+      this.exporter.isSelectingArea &&
+      !this.input.pinching &&
+      !e.targetTouches[1]
+    );
+  }
+
   /** @internal */
   handleTouchCancel(e: TouchEvent) {
-    this.input.touchCancel(e);
+    this.input.touchEnd(e);
   }
 
   /** @internal */
@@ -663,21 +692,29 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
-   * A right-click (or a long press) on the canvas opens the context menu
-   * instead of the browser's own.
+   * A right-click (or, with the selection or move tool, a long press) on the
+   * canvas opens the context menu instead of the browser's own. Not during a
+   * drag: a right-click then does nothing. Nor when the menu is open: a press elsewhere would have closed
+   * it first, so the menu key opened it, and its own event (on Windows)
+   * leaves it, and the selection, as they are.
    *
    * @internal
    */
   handleContextMenu(e: MouseEvent) {
     e.preventDefault();
-    if (this.exporter.isSelectingArea) {
+    if (
+      this.exporter.isSelectingArea ||
+      this.interacting ||
+      this.contextMenu.isOpen
+    ) {
       return;
     }
     this.contextMenu.openAtPointer(e.offsetX, e.offsetY);
   }
 
   /**
-   * Double-clicking a text or a sticky note with the selection tool edits it.
+   * Double-clicking (or double-tapping) a text or a sticky note with the
+   * selection tool edits it.
    *
    * @internal
    */
@@ -696,6 +733,29 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
+   * Files dropped on the board are given to the tools that take pasted ones
+   * (a picture is added where it is dropped), rather than opened by the
+   * browser in place of the page.
+   *
+   * @param e The `dragover` event (which only accepts the drop), or `drop`.
+   */
+  private handleDrop(e: DragEvent) {
+    const data = e.dataTransfer;
+    if (!this.canvas || !data?.types.includes("Files")) {
+      return;
+    }
+    e.preventDefault();
+    if (e.type === "drop") {
+      const point = clientToElement(this.canvas, e.clientX, e.clientY);
+      const at = this.coordsContext.convertFromCanvas(point.x, point.y);
+      const files = [...data.files];
+      [...this.registeredTools.values()].some((tool) =>
+        tool.pasteFiles(files, at)
+      );
+    }
+  }
+
+  /**
    * Route a one-finger touch to the export-area marquee, in canvas-relative
    * coordinates.
    */
@@ -703,13 +763,13 @@ export class SimpleWhiteboard extends LitElement {
     e: TouchEvent,
     apply: (x: number, y: number) => void,
   ): void {
-    if (e.touches.length < 1 || !this.canvas) {
+    const touch = e.targetTouches[0];
+    if (!touch || !this.canvas) {
       return;
     }
     e.preventDefault();
-    const rect = this.canvas.getBoundingClientRect();
-    const touch = e.touches[0];
-    apply(touch.clientX - rect.left, touch.clientY - rect.top);
+    const point = clientToElement(this.canvas, touch.clientX, touch.clientY);
+    apply(point.x, point.y);
   }
 
   /**
@@ -824,12 +884,13 @@ export class SimpleWhiteboard extends LitElement {
    * Set the zoom level, anchored on the center of the canvas.
    * Used for programmatic zoom changes such as the zoom dropdown.
    *
-   * @param zoom The new zoom level (clamped between 25% and 400%).
+   * @param zoom The new zoom level (clamped between 25% and 400%). Ignored
+   * when not a finite number.
    */
   setZoom(zoom: number) {
     if (this.canvas) {
       this.setZoomAtPoint(zoom, this.viewport.width / 2, this.viewport.height / 2);
-    } else {
+    } else if (Number.isFinite(zoom)) {
       this.coordsContext.setZoom(clamp(zoom, 0.25, 4));
       this.draw();
     }
@@ -843,8 +904,13 @@ export class SimpleWhiteboard extends LitElement {
    * @param zoom The new zoom level (clamped between 25% and 400%).
    * @param screenX The x-coordinate to anchor, in CSS pixels of the canvas.
    * @param screenY The y-coordinate to anchor, in CSS pixels of the canvas.
+   * Ignored when any of them is not a finite number.
    */
   setZoomAtPoint(zoom: number, screenX: number, screenY: number) {
+    // NaN or ±Infinity in any of them makes the sum one too.
+    if (!Number.isFinite(zoom + screenX + screenY)) {
+      return;
+    }
     this.coordsContext.zoomToScreenPoint(
       clamp(zoom, 0.25, 4),
       screenX,
@@ -868,7 +934,6 @@ export class SimpleWhiteboard extends LitElement {
     if (!root || !canvas) {
       return view;
     }
-    const origin = canvas.getBoundingClientRect();
     const panels = [
       ...root.querySelectorAll(
         ":scope > .menu, :scope > .tools, :scope > .tools-options, :scope > .footer-tools"
@@ -876,12 +941,12 @@ export class SimpleWhiteboard extends LitElement {
     ]
       .map((panel) => panel.getBoundingClientRect())
       .filter((rect) => rect.width > 0 && rect.height > 0)
-      .map((rect) => ({
-        left: rect.left - origin.left,
-        top: rect.top - origin.top,
-        right: rect.right - origin.left,
-        bottom: rect.bottom - origin.top,
-      }));
+      .map((rect) => {
+        // In the view's CSS pixels, even under a CSS transform.
+        const from = clientToElement(canvas, rect.left, rect.top);
+        const to = clientToElement(canvas, rect.right, rect.bottom);
+        return { left: from.x, top: from.y, right: to.x, bottom: to.y };
+      });
     return clearArea(view, panels);
   }
 
@@ -1118,7 +1183,7 @@ export class SimpleWhiteboard extends LitElement {
 
   render() {
     return html`
-      <div class="root" lang=${this.locale} style="cursor: ${this.cursor}">
+      <div class="root" lang=${this.locale} style="cursor: ${this.cursor}" @dragover=${this.handleDrop} @drop=${this.handleDrop}>
         ${this.renderMenu()}
 
         <slot name="tools"></slot>
@@ -1376,7 +1441,8 @@ export class SimpleWhiteboard extends LitElement {
    * active tool picked again changes nothing. An action tool (see
    * `WhiteboardTool.isAction()`, like Clear) runs, and the active tool stays.
    * Before the tool elements have registered (before `ready`), the tool is
-   * activated once they have.
+   * activated once they have. Picking a tool leaves "export selected area"
+   * mode, and ends a gesture made with another tool.
    *
    * @param tool The name of the tool.
    * @param updatePreviousTool Whether the tool active until now becomes the
@@ -1392,6 +1458,13 @@ export class SimpleWhiteboard extends LitElement {
     if (!toolInstance) {
       console.warn(`simple-whiteboard: no tool is named "${tool}".`);
       return false;
+    }
+    // Picking a tool leaves "export selected area" mode, and ends a gesture
+    // made with another tool (a shortcut, the API): that tool finishes it,
+    // rather than the new one getting the rest of it.
+    this.exporter.cancelAreaExport();
+    if (this.interactionTool && this.interactionTool !== tool) {
+      this.handleDrawingEnd();
     }
     // A one-off action is not a mode: the active tool stays, and so does
     // what it was doing (the selection, a text being edited).

@@ -1,11 +1,25 @@
 import type { ReactiveController } from "lit";
+import { clientToElement, isApple } from "../lib/dom";
 import { distance, midpoint } from "../lib/geometry";
 import { Point } from "../lib/types";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
 
+/** How long a finger stays down for a long press, in milliseconds. */
+const LONG_PRESS_DELAY = 500;
+/** The most time between two taps of a double tap, in milliseconds. */
+const DOUBLE_TAP_DELAY = 300;
+/**
+ * How far a finger may move, in pixels of the page, and still be a tap or a
+ * long press; and how close the two taps of a double tap are.
+ */
+const TAP_SLOP = 10;
+
 /**
  * Handles pointer input for the whiteboard: mouse drawing, middle-click panning,
- * one-finger drawing, two-finger pan + pinch-to-zoom, and wheel pan/zoom.
+ * one-finger drawing, two-finger pan + pinch-to-zoom, and wheel pan/zoom. On
+ * touch, with the selection and move tools, a long press opens the context
+ * menu; a double tap edits an item. They are a right-click and a
+ * double-click on the canvas.
  *
  * It is a Lit {@link ReactiveController} so it can clean up an in-progress pan
  * (which listens on the window) when the host is detached. The component keeps
@@ -25,10 +39,18 @@ export class PointerInputController implements ReactiveController {
   private touchDrawing = false;
 
   // Two-finger pinch/zoom state: whether fingers are pinching (until the
-  // last one is lifted), and where they were.
-  private pinching = false;
+  // last one is lifted; read by the board), and where they were.
+  pinching = false;
   private lastDistance = 0;
   private lastOrigin: Point = { x: 0, y: 0 };
+
+  // Where the finger went down on the page, while it may still be a tap or a
+  // long press (it has not moved away, and no other finger came), and the
+  // long press waiting to happen.
+  private press: Point | null = null;
+  private pressTimer: ReturnType<typeof setTimeout> | undefined;
+  // The last tap, to tell a double tap.
+  private lastTap: (Point & { time: number }) | null = null;
 
   // Bound window listeners for the pan gesture (kept stable so they can be
   // removed again).
@@ -45,19 +67,29 @@ export class PointerInputController implements ReactiveController {
     // The board ends a drawing cut short itself; touches start afresh.
     this.touchDrawing = false;
     this.pinching = false;
+    this.cancelPress();
   }
 
   // --- Mouse -----------------------------------------------------------------
 
   mouseDown(e: MouseEvent): void {
-    // Middle-click pans the canvas, regardless of the currently selected tool.
+    // No autoscroll on a middle-click.
     if (e.button === 1) {
       e.preventDefault();
+    }
+    // One gesture at a time: another button pressed during a drag or a pan
+    // does nothing (its release would otherwise leave the first one stuck).
+    if (this.panning || this.drawing) {
+      return;
+    }
+    // Middle-click pans the canvas, regardless of the currently selected tool.
+    if (e.button === 1) {
       this.startPan(e);
       return;
     }
-    // Only the main button draws: the right one opens the context menu.
-    if (e.button !== 0) {
+    // Only the main button draws: the right one opens the context menu, and
+    // so does Ctrl+click on a Mac.
+    if (e.button !== 0 || (e.ctrlKey && isApple())) {
       return;
     }
     this.drawing = true;
@@ -72,25 +104,33 @@ export class PointerInputController implements ReactiveController {
     if (this.panning) {
       return;
     }
+    // The button was released where the board could not see it (another
+    // window, a dialog): the drag ends here, rather than going on.
+    if (this.drawing && !(e.buttons & 1)) {
+      this.endDrawing();
+    }
 
     // Only the debug readout of the pointer position needs a re-render on every
     // move; anything else that changes (hover, selection) asks for one itself.
     if (this.host.debug) {
       this.host.requestUpdate();
     }
-    this.host.handleDrawingMove(e.offsetX, e.offsetY);
-
-    // Forward the event to the tool (used e.g. for hover highlighting).
-    const tool = this.host.getToolInstance(this.host.getCurrentTool());
-    tool?.handleMouseMove(e);
+    // The tool sees the event itself too (used e.g. for hover highlighting).
+    this.host.handleDrawingMove(e.offsetX, e.offsetY, e);
   }
 
-  mouseUp(): void {
-    if (this.panning || !this.drawing) {
-      return;
+  mouseUp(e: MouseEvent): void {
+    if (e.button === 0) {
+      this.endDrawing();
     }
-    this.drawing = false;
-    this.host.handleDrawingEnd();
+  }
+
+  /** End the drag of the main button, if there is one. */
+  private endDrawing(): void {
+    if (this.drawing) {
+      this.drawing = false;
+      this.host.handleDrawingEnd();
+    }
   }
 
   // --- Middle-click pan ------------------------------------------------------
@@ -157,26 +197,28 @@ export class PointerInputController implements ReactiveController {
   }
 
   // --- Touch -----------------------------------------------------------------
+  //
+  // Only the fingers on the canvas count (`targetTouches`): one resting on the
+  // toolbar or the page is neither a pinch nor still drawing.
 
   touchStart(e: TouchEvent): void {
-    const canvas = this.host.getCanvasElement();
-    if (e.touches.length < 1 || !canvas) {
+    const touches = e.targetTouches;
+    if (touches.length < 1) {
       return;
     }
 
-    // Prevent the default action to prevent scrolling.
+    // Prevent the default action to prevent scrolling. That also keeps the
+    // canvas from taking the focus, as a click gives it: it is given here.
     e.preventDefault();
-
-    const rect = canvas.getBoundingClientRect();
+    (e.currentTarget as HTMLElement).focus({ preventScroll: true });
 
     // Two fingers or more: a pinch to pan and zoom, not a drawing. What the
     // first finger started is taken back, and the extra fingers draw nothing.
-    if (e.touches.length >= 2) {
-      this.rememberPinch(e, rect);
-      if (this.touchDrawing) {
-        this.touchDrawing = false;
-        this.host.handleDrawingCancel();
-      }
+    if (touches.length >= 2) {
+      this.cancelPress();
+      this.rememberPinch(touches);
+      this.touchDrawing = false;
+      this.host.handleDrawingCancel();
       this.pinching = true;
       return;
     }
@@ -184,47 +226,51 @@ export class PointerInputController implements ReactiveController {
       return;
     }
 
-    const touch = e.touches[0];
+    const touch = touches[0];
+    const point = this.touchPoint(touch);
     this.touchDrawing = true;
-    this.host.handleDrawingStart(
-      touch.clientX - rect.left,
-      touch.clientY - rect.top
-    );
+    this.press = { x: touch.clientX, y: touch.clientY };
+    // A long press only opens the menu with the tools that draw nothing on a
+    // press (selecting, moving the view): with the others, a finger resting
+    // before a stroke goes on drawing. No tool says so itself: by name.
+    if (/^(pointer|move)$/.test(this.host.getCurrentTool())) {
+      this.pressTimer = setTimeout(() => this.longPress(), LONG_PRESS_DELAY);
+    }
+    this.host.handleDrawingStart(point.x, point.y);
   }
 
   touchMove(e: TouchEvent): void {
-    const canvas = this.host.getCanvasElement();
-    if (e.touches.length < 1 || !canvas) {
+    const touches = e.targetTouches;
+    if (touches.length < 1) {
       return;
     }
 
     // Prevent the default action to prevent scrolling.
     e.preventDefault();
 
-    const rect = canvas.getBoundingClientRect();
-
     // Two fingers: pan by the pinch-center movement and zoom by the spread.
-    if (e.touches.length === 2) {
-      const touchA = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-      const touchB = { x: e.touches[1].clientX, y: e.touches[1].clientY };
-
-      const center = midpoint(touchA, touchB);
-      const origin = { x: center.x - rect.left, y: center.y - rect.top };
-
-      const dx = origin.x - this.lastOrigin.x;
-      const dy = origin.y - this.lastOrigin.y;
-      this.lastOrigin = origin;
+    if (touches.length >= 2) {
+      const touchA = this.touchPoint(touches[0]);
+      const touchB = this.touchPoint(touches[1]);
+      const origin = midpoint(touchA, touchB);
 
       const coords = this.host.getCoordsContext();
       const { x, y } = coords.getCoords();
-      coords.setCoords(x + dx, y + dy);
+      coords.setCoords(
+        x + origin.x - this.lastOrigin.x,
+        y + origin.y - this.lastOrigin.y
+      );
 
-      // Zoom anchored on the pinch center so the content scales around fingers.
-      const touchDistance = distance(touchA, touchB);
-      const zoomFactor = touchDistance / this.lastDistance;
-      this.lastDistance = touchDistance;
-
-      this.host.setZoomAtPoint(coords.getZoom() * zoomFactor, origin.x, origin.y);
+      // Zoom anchored on the pinch center so the content scales around
+      // fingers. Fingers that were (or are) on the same point give no
+      // spread to compare: a zoom infinite or not a number (0 made one),
+      // which `setZoomAtPoint()` ignores, and only the pan applies.
+      const spread = distance(touchA, touchB);
+      const zoom = (coords.getZoom() * spread) / this.lastDistance;
+      this.lastOrigin = origin;
+      this.lastDistance = spread;
+      this.host.draw();
+      this.host.setZoomAtPoint(zoom || NaN, origin.x, origin.y);
       return;
     }
 
@@ -233,49 +279,103 @@ export class PointerInputController implements ReactiveController {
       return;
     }
 
-    const touch = e.touches[0];
-    this.host.handleDrawingMove(
-      touch.clientX - rect.left,
-      touch.clientY - rect.top
-    );
-  }
-
-  touchEnd(e: TouchEvent): void {
-    this.liftTouch(e);
-  }
-
-  touchCancel(e: TouchEvent): void {
-    // A cancelled touch (a system gesture, palm rejection, …) still ends the
-    // gesture: otherwise the board would stay "interacting", and later changes
-    // would be merged into its undo step.
-    this.liftTouch(e);
-  }
-
-  /** A finger leaves the board: the gesture ends with the last one. */
-  private liftTouch(e: TouchEvent): void {
-    if (e.touches.length === 2) {
-      // Back to two fingers: the pinch goes on from where they are now.
-      const canvas = this.host.getCanvasElement();
-      if (canvas) {
-        this.rememberPinch(e, canvas.getBoundingClientRect());
-      }
+    const touch = touches[0];
+    // Moved away: neither a tap nor a long press.
+    if (
+      this.press &&
+      distance({ x: touch.clientX, y: touch.clientY }, this.press) > TAP_SLOP
+    ) {
+      this.cancelPress();
     }
-    if (e.touches.length > 0) {
+    const point = this.touchPoint(touch);
+    this.host.handleDrawingMove(point.x, point.y);
+  }
+
+  /**
+   * A finger leaves the board (`touchend`), or is taken from it
+   * (`touchcancel`): the gesture ends with the last one. A cancelled touch (a
+   * system gesture, palm rejection, …) still ends it: otherwise the board
+   * would stay "interacting", and later changes would be merged into its
+   * undo step.
+   */
+  touchEnd(e: TouchEvent): void {
+    const touches = e.targetTouches;
+    if (touches.length >= 2) {
+      // Back to two fingers: the pinch goes on from where they are now.
+      this.rememberPinch(touches);
+    }
+    if (touches.length > 0) {
       return;
     }
     this.pinching = false;
-    if (this.touchDrawing) {
-      this.touchDrawing = false;
-      this.host.handleDrawingEnd();
+    const press = this.press;
+    this.cancelPress();
+    if (!this.touchDrawing) {
+      return;
+    }
+    this.touchDrawing = false;
+    this.host.handleDrawingEnd();
+    if (press) {
+      this.tap(press);
     }
   }
 
+  /**
+   * The finger stayed down without moving: what it started is taken back,
+   * and the context menu opens under it, as with a right-click.
+   */
+  private longPress(): void {
+    // Still set: lifting or moving the finger would have cancelled this.
+    const press = this.press!;
+    this.press = null;
+    this.touchDrawing = false;
+    this.host.handleDrawingCancel();
+    this.click("contextmenu", press);
+  }
+
+  /** A tap: the second one, close in time and place, is a double tap. */
+  private tap(point: Point): void {
+    const time = Date.now();
+    const last = this.lastTap;
+    if (
+      last &&
+      time - last.time <= DOUBLE_TAP_DELAY &&
+      distance(last, point) <= TAP_SLOP
+    ) {
+      this.lastTap = null;
+      this.click("dblclick", point);
+      return;
+    }
+    this.lastTap = { ...point, time };
+  }
+
+  /** Click on the canvas, where the finger is, as with the mouse. */
+  private click(type: string, { x, y }: Point): void {
+    this.host
+      .getCanvasElement()!
+      .dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y }));
+  }
+
+  /** The finger is no longer a tap or a long press. */
+  private cancelPress(): void {
+    clearTimeout(this.pressTimer);
+    this.press = null;
+  }
+
+  /** Where a finger is, in canvas CSS pixels (the canvas got its touch). */
+  private touchPoint(touch: Touch): Point {
+    return clientToElement(
+      this.host.getCanvasElement()!,
+      touch.clientX,
+      touch.clientY
+    );
+  }
+
   /** The pinch center and finger spacing, to follow a two-finger gesture. */
-  private rememberPinch(e: TouchEvent, rect: DOMRect): void {
-    const touchA = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-    const touchB = { x: e.touches[1].clientX, y: e.touches[1].clientY };
-    const center = midpoint(touchA, touchB);
-    this.lastOrigin = { x: center.x - rect.left, y: center.y - rect.top };
+  private rememberPinch(touches: TouchList): void {
+    const touchA = this.touchPoint(touches[0]);
+    const touchB = this.touchPoint(touches[1]);
+    this.lastOrigin = midpoint(touchA, touchB);
     this.lastDistance = distance(touchA, touchB);
   }
 
@@ -289,9 +389,10 @@ export class PointerInputController implements ReactiveController {
 
     const coords = this.host.getCoordsContext();
 
-    // Ctrl/Cmd + wheel zooms, anchored on the cursor position.
+    // Ctrl/Cmd + wheel zooms, anchored on the cursor position. A sideways
+    // scroll (no vertical delta) does not zoom either way.
     if (e.ctrlKey || e.metaKey) {
-      const zoomFactor = e.deltaY > 0 ? 1 - scaleFactor : 1 + scaleFactor;
+      const zoomFactor = 1 - Math.sign(e.deltaY) * scaleFactor;
       this.host.setZoomAtPoint(coords.getZoom() * zoomFactor, e.offsetX, e.offsetY);
       return;
     }
