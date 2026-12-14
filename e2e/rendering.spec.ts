@@ -1,6 +1,5 @@
-import { test } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { openApp, drawShape, expect } from "./helpers";
+import { test, openApp, drawShape, expect } from "./helpers";
 import type { Page } from "@playwright/test";
 
 /** Wait until the scheduled redraw (one animation frame) has happened. */

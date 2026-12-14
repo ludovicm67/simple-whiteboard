@@ -1,6 +1,5 @@
-import { test } from "@playwright/test";
 import type { Browser, Page } from "@playwright/test";
-import { openApp, worldToClient, expect } from "./helpers";
+import { test, openApp, worldToClient, expect } from "./helpers";
 
 const rect = (id: string, x1: number, y1: number, x2: number, y2: number) => ({
   id,

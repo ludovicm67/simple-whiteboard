@@ -1,5 +1,4 @@
-import { test } from "@playwright/test";
-import { openApp, worldToClient, expect } from "./helpers";
+import { test, openApp, worldToClient, expect } from "./helpers";
 import type { Page } from "@playwright/test";
 
 /** The selection box is drawn this far outside the item, at 100% zoom. */

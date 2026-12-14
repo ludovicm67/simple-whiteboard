@@ -1,5 +1,4 @@
-import { test } from "@playwright/test";
-import { openApp, expect } from "./helpers";
+import { test, openApp, expect } from "./helpers";
 import type { Page } from "@playwright/test";
 
 /** A solid black square around the origin, at the centre of the view. */

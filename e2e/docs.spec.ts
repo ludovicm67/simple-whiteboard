@@ -1,5 +1,4 @@
-import { test } from "@playwright/test";
-import { openApp, drawShape, expect } from "./helpers";
+import { test, openApp, drawShape, expect } from "./helpers";
 import type { Page } from "@playwright/test";
 
 /** The exported items of a board, to compare two boards. */

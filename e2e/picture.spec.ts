@@ -1,6 +1,13 @@
-import { test } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { openApp, setTool, itemCount, selectedId, expect } from "./helpers";
+import {
+  test,
+  openApp,
+  setTool,
+  itemCount,
+  selectedId,
+  readPng,
+  expect,
+} from "./helpers";
 import type { Page } from "@playwright/test";
 
 /** Draw a solid-colour image in the page and return its encoded bytes. */
@@ -196,6 +203,31 @@ test.describe("inserting a picture", () => {
     expect(size.width).toBeLessThanOrEqual(100);
     expect(size.height).toBeLessThanOrEqual(40);
   });
+
+  test("the element's maxWidth and maxHeight properties cap the size", async ({
+    page,
+  }) => {
+    await page.evaluate(async () => {
+      const element = document.querySelector(
+        "simple-whiteboard--tool-picture"
+      ) as any;
+      element.maxWidth = 150;
+      element.maxHeight = 50;
+      await element.updateComplete;
+    });
+    await pickFile(page, {
+      name: "wide.png",
+      mimeType: "image/png",
+      buffer: await makeImage(page, 300, 200),
+    });
+    await expect.poll(() => itemCount(page)).toBe(1);
+    const { width, height } = await readPng(
+      page,
+      Buffer.from((await firstItem(page)).data.src.split(",")[1], "base64")
+    );
+    // The height binds: 300 × 200 scaled by 1/4, keeping its proportions.
+    expect({ width, height }).toEqual({ width: 75, height: 50 });
+  });
 });
 
 test.describe("loading pictures", () => {
@@ -215,18 +247,12 @@ test.describe("loading pictures", () => {
       }, red),
     ]);
 
-    const png = readFileSync(await download.path()).toString("base64");
-    const centre = await page.evaluate(async (b64) => {
-      const blob = await (await fetch(`data:image/png;base64,${b64}`)).blob();
-      const bitmap = await createImageBitmap(blob);
-      const canvas = document.createElement("canvas");
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
-      const ctx = canvas.getContext("2d")!;
-      ctx.drawImage(bitmap, 0, 0);
-      const { data } = ctx.getImageData(bitmap.width >> 1, bitmap.height >> 1, 1, 1);
-      return [data[0], data[1], data[2]];
-    }, png);
+    const { pixels } = await readPng(
+      page,
+      readFileSync(await download.path()),
+      [[0.5, 0.5]]
+    );
+    const centre = pixels[0];
     // Red, not the white background.
     expect(centre[0]).toBeGreaterThan(200);
     expect(centre[1]).toBeLessThan(60);
@@ -234,11 +260,12 @@ test.describe("loading pictures", () => {
   });
 
   test("remote pictures are never requested", async ({ page }) => {
-    let requests = 0;
-    await page.route("https://pictures.example.test/**", (route) => {
-      requests++;
-      return route.fulfill({ status: 404, body: "" });
-    });
+    // Every request the page makes from here on, whatever its host.
+    const requests: string[] = [];
+    page.on("request", (request) => requests.push(request.url()));
+    await page.route("https://pictures.example.test/**", (route) =>
+      route.fulfill({ status: 404, body: "" })
+    );
 
     for (const src of [
       "https://pictures.example.test/cat.png",
@@ -249,7 +276,7 @@ test.describe("loading pictures", () => {
     }
     await page.evaluate(() => (document.getElementById("app") as any).draw());
     await page.waitForTimeout(200);
-    expect(requests).toBe(0);
+    expect(requests).toEqual([]);
   });
 
   test("a picture that fails to load is decoded once, not every frame", async ({

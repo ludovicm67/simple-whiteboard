@@ -1,5 +1,4 @@
-import { test } from "@playwright/test";
-import { openApp, expect } from "./helpers";
+import { test, openApp, expect } from "./helpers";
 
 test("the toolbar separates groups of related tools", async ({ page }) => {
   await openApp(page);

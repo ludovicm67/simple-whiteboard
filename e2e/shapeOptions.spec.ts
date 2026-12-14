@@ -1,5 +1,11 @@
-import { test } from "@playwright/test";
-import { openApp, drawShape, setTool, itemCount, expect } from "./helpers";
+import {
+  test,
+  openApp,
+  drawShape,
+  setTool,
+  itemCount,
+  expect,
+} from "./helpers";
 import type { Page } from "@playwright/test";
 
 /** The options of the only item on the board. */

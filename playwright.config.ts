@@ -14,14 +14,20 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 1 : undefined,
+  // A stuck run fails well before the job's own time limit, with its report.
+  globalTimeout: process.env.CI ? 20 * 60_000 : undefined,
   // On CI, also emit the HTML report so the workflow can upload it as an
-  // artifact (the `line` reporter alone writes no `playwright-report/` folder).
+  // artifact (the `line` reporter alone writes no `playwright-report/` folder),
+  // and GitHub annotations: a failing test, and one that only passed on its
+  // retry (flaky), is marked on the pull request, without failing the job.
   reporter: process.env.CI
-    ? [["line"], ["html", { open: "never" }]]
+    ? [["line"], ["github"], ["html", { open: "never" }]]
     : "list",
   use: {
     baseURL: "http://localhost:5173",
-    trace: "on-first-retry",
+    // The trace of the first failure, kept even when the retry passes, so a
+    // flaky test can be looked into.
+    trace: "retain-on-first-failure",
     viewport: { width: 1280, height: 800 },
   },
   projects: [

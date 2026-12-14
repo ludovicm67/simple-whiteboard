@@ -1,6 +1,5 @@
-import { test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { openApp, pressTab, expect } from "./helpers";
+import { test, openApp, pressTab, animationsDone, expect } from "./helpers";
 
 /** WCAG 2.0, 2.1 and 2.2 A + AA violations on whatever is rendered. */
 const violations = async (page: import("@playwright/test").Page) => {
@@ -19,6 +18,29 @@ const setTheme = (page: import("@playwright/test").Page, theme: string) =>
     app.theme = t;
     await app.updateComplete;
   }, theme);
+
+/**
+ * Wait for a page to settle before checking it: loaded, its fonts ready, its
+ * custom elements rendered, and every animation that ends (fade-ins) done.
+ */
+const settle = (page: import("@playwright/test").Page) =>
+  page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(
+      [...document.querySelectorAll("*")]
+        .filter((el) => el.localName.includes("-"))
+        .map(async (el) => {
+          await customElements.whenDefined(el.localName);
+          await (el as any).updateComplete;
+        })
+    );
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+        .map((a) => a.finished.catch(() => undefined))
+    );
+  });
 
 /** What currently has focus, looked up through shadow roots. */
 const focused = (page: import("@playwright/test").Page) =>
@@ -43,7 +65,7 @@ test.describe("accessibility", () => {
       test(`${path} has no WCAG violations (${scheme})`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
         await page.goto(path);
-        await page.waitForTimeout(600);
+        await settle(page);
         expect(await violations(page)).toEqual([]);
       });
     }
@@ -55,7 +77,7 @@ test.describe("accessibility", () => {
     }) => {
       await page.setViewportSize({ width: 320, height: 640 });
       await page.goto(path);
-      await page.waitForTimeout(600);
+      await settle(page);
       expect(await violations(page)).toEqual([]);
       // Whatever sticks out past the right edge (and is not clipped).
       const sticking = await page.evaluate(() =>
@@ -85,56 +107,75 @@ test.describe("accessibility", () => {
   }
 
   for (const theme of ["light", "dark"] as const) {
-    test(`the tool panels and menus stay clean (${theme})`, async ({ page }) => {
+    // One test per panel, so a failure names it and stays within the time
+    // limit on a slow runner.
+    for (const tool of ["rect", "pen", "text", "sticky", "picture", "eraser"]) {
+      test(`the ${tool} options panel is clean (${theme})`, async ({ page }) => {
+        await openApp(page);
+        await setTheme(page, theme);
+        await page.evaluate(async (t) => {
+          const app = document.getElementById("app") as any;
+          app.setCurrentTool(t);
+          await app.updateComplete;
+        }, tool);
+        expect(await violations(page)).toEqual([]);
+      });
+    }
+
+    // The panel of a selected item: size and angle fields, stacking order,
+    // delete; then of several items.
+    for (const [what, ids] of [
+      ["an item", ["a"]],
+      ["a flat line", ["b"]],
+      ["several items", ["a", "b"]],
+    ] as const) {
+      test(`the panel of ${what} is clean (${theme})`, async ({ page }) => {
+        await openApp(page);
+        await setTheme(page, theme);
+        await page.evaluate(async (ids) => {
+          const app = document.getElementById("app") as any;
+          app.importItems([
+            {
+              id: "a",
+              type: "rect",
+              data: { x1: 0, y1: 0, x2: 100, y2: 60, options: {} },
+            },
+            {
+              id: "b",
+              type: "line",
+              data: { x1: 200, y1: 0, x2: 300, y2: 0, options: {} },
+            },
+          ]);
+          app.setCurrentTool("pointer");
+          app.setSelectedItemIds(ids);
+          await app.updateComplete;
+        }, ids as unknown as string[]);
+        expect(await violations(page)).toEqual([]);
+      });
+    }
+
+    // Checked once they have popped in, as they are read.
+    test(`the open menu is clean (${theme})`, async ({ page }) => {
       await openApp(page);
       await setTheme(page, theme);
-      for (const tool of ["rect", "pen", "text", "sticky", "picture", "eraser"]) {
-        await page.evaluate(
-          (t) => (document.getElementById("app") as any).setCurrentTool(t),
-          tool
-        );
-        expect(await violations(page), `tool ${tool}`).toEqual([]);
-      }
-
-      // The panel of a selected item: size and angle fields, stacking order,
-      // delete; then of several items.
-      await page.evaluate(() => {
-        const app = document.getElementById("app") as any;
-        app.importItems([
-          {
-            id: "a",
-            type: "rect",
-            data: { x1: 0, y1: 0, x2: 100, y2: 60, options: {} },
-          },
-          {
-            id: "b",
-            type: "line",
-            data: { x1: 200, y1: 0, x2: 300, y2: 0, options: {} },
-          },
-        ]);
-        app.setCurrentTool("pointer");
-        app.setSelectedItemIds(["a"]);
-      });
-      expect(await violations(page), "item selected").toEqual([]);
-      await page.evaluate(() =>
-        (document.getElementById("app") as any).setSelectedItemIds(["b"])
-      );
-      expect(await violations(page), "flat line selected").toEqual([]);
-      await page.evaluate(() =>
-        (document.getElementById("app") as any).setSelectedItemIds(["a", "b"])
-      );
-      expect(await violations(page), "items selected").toEqual([]);
-      await page.evaluate(() =>
-        (document.getElementById("app") as any).setSelectedItemIds([])
-      );
-
       await page.locator("simple-whiteboard-menu .menu-button").click();
       await page.locator("simple-whiteboard-menu .menu-item").first().click();
-      expect(await violations(page), "menu open").toEqual([]);
-      await page.keyboard.press("Escape");
+      const submenu = page.locator(
+        "simple-whiteboard-menu .menu-item-wrap.open > .submenu"
+      );
+      await expect(submenu).toBeVisible();
+      await animationsDone(page.locator("simple-whiteboard-menu .dropdown"));
+      expect(await violations(page)).toEqual([]);
+    });
 
+    test(`the open zoom picker is clean (${theme})`, async ({ page }) => {
+      await openApp(page);
+      await setTheme(page, theme);
       await page.locator(".footer-tools .zoom-button").click();
-      expect(await violations(page), "zoom open").toEqual([]);
+      const list = page.locator(".footer-tools .dropdown");
+      await expect(list).toBeVisible();
+      await animationsDone(list);
+      expect(await violations(page)).toEqual([]);
     });
 
     test(`the confirmation dialog is modal and clean (${theme})`, async ({ page }) => {
@@ -174,6 +215,28 @@ test.describe("accessibility", () => {
       expect(await focused(page)).toBe("Clear whiteboard");
     });
   }
+
+  test("with reduced motion, the confirmation dialog does not animate", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openApp(page);
+    await page.evaluate(() =>
+      (document.getElementById("app") as any).importItems([
+        {
+          id: "a",
+          type: "rect",
+          data: { x1: 0, y1: 0, x2: 100, y2: 60, options: {} },
+        },
+      ])
+    );
+    await page.locator("simple-whiteboard").locator(".tools button").last().click();
+    const dialog = page.locator("simple-whiteboard").locator("dialog.confirm");
+    await expect(dialog).toBeVisible();
+    expect(
+      await dialog.evaluate((d) => d.getAnimations({ subtree: true }).length)
+    ).toBe(0);
+  });
 
   test("the site can be entered with a skip link", async ({ page }) => {
     await page.goto("/index.html");

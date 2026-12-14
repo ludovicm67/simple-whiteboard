@@ -1,5 +1,5 @@
-import { test } from "@playwright/test";
 import {
+  test,
   openApp,
   drawShape,
   setTool,
@@ -297,10 +297,21 @@ test("undo / redo via the footer buttons", async ({ page }) => {
   await drawShape(page, "rect", -80, -40, 40, 40);
 
   const buttons = page.locator("simple-whiteboard").locator(".history-button");
+  // Each step is checked on its own, so a failure says which one broke: the
+  // drawing, the button's state, or the action itself.
+  await expect
+    .poll(() => itemCount(page), { message: "the rectangle was drawn" })
+    .toBe(1);
+  await expect(buttons.nth(0), "undo is offered").toBeEnabled();
   await buttons.nth(0).click(); // undo
-  expect(await itemCount(page)).toBe(0);
+  await expect
+    .poll(() => itemCount(page), { message: "undo took it away" })
+    .toBe(0);
+  await expect(buttons.nth(1), "redo is offered").toBeEnabled();
   await buttons.nth(1).click(); // redo
-  expect(await itemCount(page)).toBe(1);
+  await expect
+    .poll(() => itemCount(page), { message: "redo brought it back" })
+    .toBe(1);
 });
 
 const clearButton = (page: import("@playwright/test").Page) =>
@@ -820,6 +831,9 @@ test.describe("a text left empty", () => {
     await setTool(page, "text");
     const at = await worldToClient(page, 0, 0);
     await page.mouse.click(at.x, at.y);
+    await expect(
+      page.locator("#simple-whiteboard-text-tool-edit-zone")
+    ).toBeFocused();
     await page.keyboard.type("abc");
     await page.keyboard.press("Escape");
     // Opened again, emptied, and closed by a click on the board, which
@@ -869,6 +883,9 @@ test.describe("a text left empty", () => {
     await setTool(page, "text");
     const at = await worldToClient(page, 0, 0);
     await page.mouse.click(at.x, at.y);
+    await expect(
+      page.locator("#simple-whiteboard-text-tool-edit-zone")
+    ).toBeFocused();
     await page.keyboard.type("Exported");
     // Drawn on another canvas while its editor is open on the board.
     const drawn = await page.evaluate(() => {
@@ -897,9 +914,15 @@ test.describe("a text left empty", () => {
     await setTool(page, "text");
     const at = await worldToClient(page, 0, 0);
     await page.mouse.click(at.x, at.y);
+    await expect(
+      page.locator("#simple-whiteboard-text-tool-edit-zone")
+    ).toBeFocused();
     await page.keyboard.type("Hi");
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(100);
+    // Editing has ended (the blank-text check runs then).
+    await expect(
+      page.locator("#simple-whiteboard-text-tool-edit-zone")
+    ).toBeHidden();
     expect(await itemTypes(page)).toEqual(["text"]);
     expect(await canUndo(page)).toBe(true);
   });

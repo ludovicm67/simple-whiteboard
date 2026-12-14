@@ -77,6 +77,13 @@
     "a11y"
   ],
   "license": "MIT",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=22.18",
+      "onFail": "warn"
+    }
+  },
   "publishConfig": {
     "access": "public",
     "provenance": true

@@ -1,6 +1,12 @@
-import { test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { openApp, worldToClient, expect, itemCount, setTool } from "./helpers";
+import {
+  test,
+  openApp,
+  worldToClient,
+  expect,
+  itemCount,
+  setTool,
+} from "./helpers";
 import type { Page } from "@playwright/test";
 
 const rect = (id: string, x1: number, y1: number, x2: number, y2: number) => ({
@@ -110,13 +116,15 @@ test("right-clicking an item selects it and opens its menu", async ({
   await page.keyboard.press("Escape");
   await expect(menu(page)).toHaveCount(0);
   expect(await selectedIds(page)).toEqual(["a"]);
-  expect(
-    await page.evaluate(
-      () =>
-        (document.getElementById("app") as any).shadowRoot.activeElement
-          ?.tagName
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (document.getElementById("app") as any).shadowRoot.activeElement
+            ?.tagName
+      )
     )
-  ).toBe("CANVAS");
+    .toBe("CANVAS");
 });
 
 test("clicking elsewhere closes the menu", async ({ page }) => {
@@ -296,16 +304,16 @@ test("from the keyboard: Shift+F10 opens it, arrows move, Enter runs", async ({
   await focusCanvas(page);
   await page.keyboard.press("Shift+F10");
   await expect(menu(page)).toBeVisible();
-  expect(await focusedAction(page)).toBe("cut");
+  await expect.poll(() => focusedAction(page)).toBe("cut");
   await page.keyboard.press("ArrowDown");
-  expect(await focusedAction(page)).toBe("copy");
+  await expect.poll(() => focusedAction(page)).toBe("copy");
   // Paste is disabled: it is skipped.
   await page.keyboard.press("ArrowDown");
-  expect(await focusedAction(page)).toBe("duplicate");
+  await expect.poll(() => focusedAction(page)).toBe("duplicate");
   await page.keyboard.press("End");
-  expect(await focusedAction(page)).toBe("delete");
+  await expect.poll(() => focusedAction(page)).toBe("delete");
   await page.keyboard.press("ArrowDown");
-  expect(await focusedAction(page)).toBe("cut");
+  await expect.poll(() => focusedAction(page)).toBe("cut");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   expect(await order(page)).toEqual(["a"]);
@@ -482,17 +490,28 @@ test.describe("on a short board", () => {
     await focusCanvas(page);
     await page.keyboard.press("Shift+F10");
     await expect(menu(page)).toBeVisible();
-    const focused = await page.evaluate(() => {
-      const active = (document.getElementById("app") as any).shadowRoot.activeElement;
-      return active?.classList.contains("context-menu") || !!active?.closest(".context-menu");
-    });
-    expect(focused).toBe(true);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const active = (document.getElementById("app") as any).shadowRoot
+            .activeElement;
+          return (
+            active?.classList.contains("context-menu") ||
+            !!active?.closest(".context-menu")
+          );
+        })
+      )
+      .toBe(true);
     await page.keyboard.press("Escape");
     await expect(menu(page)).toBeHidden();
-    expect(
-      await page.evaluate(
-        () => (document.getElementById("app") as any).shadowRoot.activeElement?.tagName
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (document.getElementById("app") as any).shadowRoot.activeElement
+              ?.tagName
+        )
       )
-    ).toBe("CANVAS");
+      .toBe("CANVAS");
   });
 });

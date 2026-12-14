@@ -1,5 +1,4 @@
-import { test } from "@playwright/test";
-import { expect } from "./helpers";
+import { test, expect } from "./helpers";
 
 const SITE = "https://simple-whiteboard.ludovicm67.fr";
 const PAGES = ["/index.html", "/app.html", "/api.html", "/404.html"];

@@ -1,5 +1,4 @@
-import { test } from "@playwright/test";
-import { openApp, expect } from "./helpers";
+import { test, openApp, animationsDone, expect } from "./helpers";
 import type { Page } from "@playwright/test";
 
 test.describe("menu & i18n (app.html)", () => {
@@ -201,6 +200,8 @@ test("on a short board the language list stays inside the board", async ({ page 
   await menu.locator(".menu-item", { hasText: "Language" }).hover();
   const list = menu.locator(".submenu-scroll").last();
   await expect(list).toBeVisible();
+  // Measured once it has popped in: mid-animation it is scaled down.
+  await animationsDone(list);
   const bottoms = await list.evaluate((el) => ({
     list: el.getBoundingClientRect().bottom,
     board: document.getElementById("app")!.getBoundingClientRect().bottom,
@@ -221,6 +222,8 @@ test("on a narrow board, submenus open inside the menu", async ({ page }) => {
     await menu.locator(".menu-item", { hasText: name }).first().click();
     const list = menu.locator(".menu-item-wrap.open > .submenu");
     await expect(list).toBeVisible();
+    // Measured once it has popped in: mid-animation it is scaled down.
+    await animationsDone(list);
     const sides = await list.evaluate((el) => ({
       right: el.getBoundingClientRect().right,
       bottom: el.getBoundingClientRect().bottom,
