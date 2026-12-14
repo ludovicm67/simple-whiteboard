@@ -110,8 +110,8 @@ export class ColorSelect extends LitElement {
 
     /*
      * High contrast (forced colours): a swatch keeps its own colour (it is
-     * the whole point), with a system border, and the chosen one is marked
-     * with the system highlight rather than a shadow (which is dropped).
+     * the whole point), with a system border, and the chosen one gets a
+     * ring in the system highlight, inside the focus outline.
      */
     @media (forced-colors: active) {
       button {
@@ -119,8 +119,12 @@ export class ColorSelect extends LitElement {
         border: 1px solid CanvasText;
       }
       button[aria-checked="true"] {
-        outline: 2px solid Highlight;
-        outline-offset: 3px;
+        box-shadow:
+          0 0 0 2px Canvas,
+          0 0 0 4px Highlight;
+      }
+      button:focus-visible {
+        outline-color: CanvasText;
       }
     }
   `;

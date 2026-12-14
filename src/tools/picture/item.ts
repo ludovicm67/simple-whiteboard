@@ -26,6 +26,9 @@ export const PICTURE_ITEM_TYPE = "picture";
 /** Longest picture source accepted: about 20 MB, for `data:` URLs. */
 export const MAX_PICTURE_SRC_LENGTH = 20_000_000;
 
+/** Longest description (`alt`) accepted. */
+export const MAX_PICTURE_ALT_LENGTH = 1000;
+
 /**
  * The shape of a picture item's data, checked when an item comes from outside the
  * board (an import, a peer's change) before it is built.
@@ -38,6 +41,7 @@ export const PICTURE_DATA: Validator = object({
   y2: coordinate,
   // A picture may be a large `data:` URL.
   src: nullable(string(MAX_PICTURE_SRC_LENGTH)),
+  alt: optional(string(MAX_PICTURE_ALT_LENGTH)),
 });
 
 export const itemBuilder = (item: PictureItemType, id?: string) =>
@@ -52,6 +56,8 @@ export interface PictureItemType extends RotatableItemType {
   y1: number;
   y2: number;
   src: string | null;
+  /** What the picture shows, for assistive technology (optional). */
+  alt?: string;
 }
 
 /** Where the picture's image is at. */
@@ -76,6 +82,7 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
   private y1: number;
   private y2: number;
   private src: string | null;
+  private alt: string;
 
   constructor(item: PictureItemType, id?: string) {
     super(item, id);
@@ -85,6 +92,7 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
     this.y1 = item.y1;
     this.y2 = item.y2;
     this.src = item.src;
+    this.alt = item.alt ?? "";
     this.load();
   }
 
@@ -187,6 +195,8 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
         y1: this.y1,
         y2: this.y2,
         src: this.src,
+        // Left out (of JSON) when empty.
+        alt: this.alt || undefined,
       },
     };
   }
@@ -207,6 +217,7 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
     this.y2 = item.y2 ?? this.y2;
     // `null` takes the picture away; only a missing source keeps it.
     this.src = item.src === undefined ? this.src : item.src;
+    this.alt = item.alt ?? this.alt;
 
     if (this.src !== previousSrc) {
       this.load();
@@ -228,6 +239,7 @@ export class PictureItem extends WhiteboardItem<PictureItemType> {
     this.y1 = item.y1;
     this.y2 = item.y2;
     this.src = item.src;
+    this.alt = item.alt ?? "";
 
     if (this.src !== previousSrc) {
       this.load();

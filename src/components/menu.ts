@@ -5,11 +5,42 @@ import { getIconSvg } from "../lib/icons";
 import { SimpleWhiteboard } from "../simple-whiteboard";
 import { isClickWithoutPointer, notePointerPress } from "../lib/dom";
 import { defineElement } from "../lib/dom";
+import { fileStamp } from "../lib/time";
+import { dropdownStyles, listStep } from "./dropdown";
+
+/** The languages' own names, for the language menu. */
+const LANGUAGE_NAMES: Record<string, string> = {
+  cs: "Čeština",
+  de: "Deutsch",
+  en: "English",
+  es: "Español",
+  fr: "Français",
+  it: "Italiano",
+  pl: "Polski",
+  pt: "Português",
+  tr: "Türkçe",
+};
+
+/**
+ * The language menu's entries, e.g. "Español (MX)" for `es-MX`. An entry, once
+ * offered, is never taken away: a board may be set to it.
+ */
+const LOCALES = (
+  "cs-CZ cs de-DE de en-US en es-AR es-CL es-CO es-ES es-MX es-PE es " +
+  "fr-FR fr it-IT it pl-PL pl pt-BR pt-PT pt tr-TR tr"
+)
+  .split(" ")
+  .map((value) => {
+    const [language, region] = value.split("-");
+    const name = LANGUAGE_NAMES[language];
+    return { value, label: region ? `${name} (${region})` : name };
+  });
 
 @defineElement("simple-whiteboard-menu")
 export class SimpleWhiteboardMenu extends LitElement {
-  static styles = css`
-    /* The tokens (--sw-*) are inherited from the whiteboard. */
+  static styles = [
+    dropdownStyles,
+    css`
     :host {
       color: var(--sw-text);
     }
@@ -63,20 +94,6 @@ export class SimpleWhiteboardMenu extends LitElement {
       outline-offset: -2px;
     }
 
-    /* Dropdown panels (top-level and submenus). */
-    .dropdown,
-    .submenu {
-      list-style-type: none;
-      margin: 0;
-      padding: 4px;
-      background-color: var(--sw-surface-translucent);
-      -webkit-backdrop-filter: var(--sw-glass);
-      backdrop-filter: var(--sw-glass);
-      box-shadow: var(--sw-highlight), var(--sw-shadow);
-      border: 1px solid var(--sw-border);
-      border-radius: var(--sw-radius);
-    }
-
     .dropdown {
       margin-top: 8px;
       min-width: 200px;
@@ -90,21 +107,9 @@ export class SimpleWhiteboardMenu extends LitElement {
     /* Menu rows: [icon] [label] [chevron/spacer]. */
     .menu-item,
     .submenu-item {
-      width: 100%;
-      font: inherit;
-      text-align: left;
-      background: none;
-      border: none;
-      display: flex;
-      align-items: center;
       gap: 10px;
-      font-size: 13.5px;
       padding: 8px 10px;
-      cursor: pointer;
-      border-radius: var(--sw-radius-sm);
       position: relative;
-      white-space: nowrap;
-      color: inherit;
     }
     .menu-item:hover,
     .submenu-item:hover,
@@ -142,6 +147,12 @@ export class SimpleWhiteboardMenu extends LitElement {
       left: calc(100% + 4px);
       min-width: 170px;
       display: none;
+    }
+    /* Lets the pointer cross over to the submenu. */
+    .menu-item-wrap.open::after {
+      content: "";
+      position: absolute;
+      inset: 0 -10px 0 100%;
     }
     .menu-item-wrap {
       position: relative;
@@ -195,14 +206,8 @@ export class SimpleWhiteboardMenu extends LitElement {
         transform: none;
       }
     }
-    /* The board's own rule does not reach into this shadow root. */
-    @media (prefers-reduced-motion: reduce) {
-      .dropdown,
-      .submenu {
-        animation: none;
-      }
-    }
-  `;
+  `,
+  ];
 
   @property()
   instance: SimpleWhiteboard | null = null;
@@ -334,19 +339,10 @@ export class SimpleWhiteboardMenu extends LitElement {
     if (index < 0) {
       return;
     }
-    let next: number | null = null;
-    switch (e.key) {
-      case "ArrowDown":
-        next = (index + 1) % level.length;
-        break;
-      case "ArrowUp":
-        next = (index - 1 + level.length) % level.length;
-        break;
-      case "Home":
-        next = 0;
-        break;
-      case "End":
-        next = level.length - 1;
+    const next = listStep(e.key, index, level.length);
+    switch (next === undefined ? e.key : "move") {
+      case "move":
+        level[next!].focus();
         break;
       case "ArrowRight": {
         const id = active?.parentElement?.dataset.submenu;
@@ -366,8 +362,12 @@ export class SimpleWhiteboardMenu extends LitElement {
         break;
       }
       case "Tab":
+        // Closed now, before the browser moves the focus on, from the menu
+        // button: Firefox drops the focus of a hidden entry to the page.
         this.isMenuOpen = false;
         this.setSubmenu(null);
+        this.performUpdate();
+        this.shadowRoot?.querySelector<HTMLElement>(".menu-button")?.focus();
         return;
       default:
         return;
@@ -375,9 +375,6 @@ export class SimpleWhiteboardMenu extends LitElement {
     e.preventDefault();
     // The board's own arrow keys (nudging, panning) stay out of it.
     e.stopPropagation();
-    if (next !== null) {
-      level[next].focus();
-    }
   }
 
   /**
@@ -394,34 +391,12 @@ export class SimpleWhiteboardMenu extends LitElement {
 
     const i18nContext = this.instance.getI18nContext();
 
-    const locales = [
-      { value: "cs-CZ", label: "Čeština (CZ)" },
-      { value: "cs", label: "Čeština" },
-      { value: "de-DE", label: "Deutsch (DE)" },
-      { value: "de", label: "Deutsch" },
-      { value: "en-US", label: "English (US)" },
-      { value: "en", label: "English" },
-      { value: "es-AR", label: "Español (AR)" },
-      { value: "es-CL", label: "Español (CL)" },
-      { value: "es-CO", label: "Español (CO)" },
-      { value: "es-ES", label: "Español (ES)" },
-      { value: "es-MX", label: "Español (MX)" },
-      { value: "es-PE", label: "Español (PE)" },
-      { value: "es", label: "Español" },
-      { value: "fr-FR", label: "Français (FR)" },
-      { value: "fr", label: "Français" },
-      { value: "it-IT", label: "Italiano (IT)" },
-      { value: "it", label: "Italiano" },
-      { value: "pl-PL", label: "Polski (PL)" },
-      { value: "pl", label: "Polski" },
-      { value: "pt-BR", label: "Português (BR)" },
-      { value: "pt-PT", label: "Português (PT)" },
-      { value: "pt", label: "Português" },
-      { value: "tr-TR", label: "Türkçe (TR)" },
-      { value: "tr", label: "Türkçe" },
-    ];
-
-    const currentLocale = i18nContext.getLocale();
+    // The language asked for when the menu has it (fr-FR), else the one
+    // shown (en for en-GB).
+    const asked = i18nContext.getLocale();
+    const currentLocale = LOCALES.some((locale) => locale.value === asked)
+      ? asked
+      : i18nContext.getResolvedLocale();
 
     return html`
       <li
@@ -448,7 +423,7 @@ export class SimpleWhiteboardMenu extends LitElement {
           <span class="menu-item-chevron">${this.icon("ChevronRight")}</span>
         </button>
         <ul class="submenu submenu-scroll" role="menu">
-          ${locales.map((locale) => {
+          ${LOCALES.map((locale) => {
             const isActive = currentLocale === locale.value;
             return html`<li role="none">
               <button
@@ -475,9 +450,11 @@ export class SimpleWhiteboardMenu extends LitElement {
     `;
   }
 
+  /** E.g. `whiteboard-full-2026-12-13T14-05-09.png`, in the board's language. */
   private exportFileName(suffix = ""): string {
-    const dateTime = new Date().toISOString().replace(/:/g, "-");
-    return `whiteboard${suffix}-${dateTime}.png`;
+    return `${this.instance
+      ?.getI18nContext()
+      .t("whiteboard-roledescription")}${suffix}-${fileStamp(new Date())}.png`;
   }
 
   exportCurrentCanvasAsPng() {

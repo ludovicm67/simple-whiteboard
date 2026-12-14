@@ -2,10 +2,11 @@ import i18next, { i18n, TFunction } from "i18next";
 
 // One file per distinct translation. Regional variants that read exactly like
 // their base language (fr-FR, en-US, pt-BR, …) have no file of their own:
-// i18next falls back from `fr-FR` to `fr` (then to `en`) by itself.
-const locales = import.meta.glob<{ default: Record<string, unknown> }>(
+// i18next falls back from `fr-FR` to `fr` (then to `en`) by itself. A regional
+// file (pt-PT, es-AR) only holds what reads differently from its language.
+const locales = import.meta.glob<Record<string, unknown>>(
   "../../locales/*.json",
-  { eager: true }
+  { eager: true, import: "default" }
 );
 
 export class I18nContext {
@@ -19,6 +20,9 @@ export class I18nContext {
         fallbackLng: "en",
         debug: false,
         resources: {},
+        // Everything is rendered as text by Lit, which escapes it already:
+        // escaping here too would show "&amp;" for an "&" in an item's text.
+        interpolation: { escapeValue: false },
       },
       (err, _t) => {
         if (err) {
@@ -34,7 +38,15 @@ export class I18nContext {
   public async init(): Promise<void> {
     for (const [path, content] of Object.entries(locales)) {
       const locale = path.slice(path.lastIndexOf("/") + 1, -".json".length);
-      this.instance.addResourceBundle(locale, "translation", content.default);
+      // Latin American Spanish (es-419) also goes to the regions the language
+      // menu offers. A `fallbackLng` entry would not do: i18next tries `es`
+      // before any fallback, so the Spain wording would win. Each gets its
+      // own copy, as a host may add translations to one of them.
+      for (const code of locale === "es-419"
+        ? "es-419 es-CL es-CO es-MX es-PE".split(" ")
+        : [locale]) {
+        this.instance.addResourceBundle(code, "translation", { ...content });
+      }
     }
   }
 
@@ -49,10 +61,8 @@ export class I18nContext {
     key: string,
     params?: Record<string, string | number>
   ): string {
-    if (!this || !this._t) {
-      console.error(
-        "I18nContext is not initialized, please call it the following way: const i18n = whiteboard.getI18nContext(); i18n.t('your_key')"
-      );
+    if (!this) {
+      console.error("Call t() on the I18nContext: board.getI18nContext().t(key)");
       return key;
     }
     // The i18next overloads do not describe "key plus interpolation values",
@@ -95,21 +105,48 @@ export class I18nContext {
     return label && label !== key ? label : this.toolLabel(type);
   }
 
+  /**
+   * An item as announced: the name of its kind (see `itemLabel()`), with the
+   * first words of what it says, if anything (a text's or a sticky note's
+   * content, a picture's `alt`; at most 60 characters), e.g.
+   * "Text: Shopping list".
+   *
+   * @param item The item.
+   * @returns The text to announce.
+   */
+  public itemDescription(item: {
+    getType(): string;
+    export(): { data: unknown };
+  }): string {
+    const { content, alt } = item.export().data as Record<string, unknown>;
+    const words = String(content || alt || "").replace(/\s+/g, " ").trim();
+    const name = this.itemLabel(item.getType());
+    return words ? `${name}: ${words.slice(0, 60)}` : name;
+  }
+
   public async setLocale(lng: string): Promise<TFunction> {
     return this.instance.changeLanguage(lng);
   }
 
   /**
-   * The languages translations are looked up in for the current locale, most
-   * specific first, ending with the fallback (e.g. `["fr", "en"]`): i18next's
-   * `languages`. Despite the name, not every locale the board can show.
+   * The languages the board has translations for (e.g. `fr`, `pt-PT`),
+   * including any a host added to the i18next instance.
    */
   public getSupportedLocales(): readonly string[] {
-    return [...this.instance.languages];
+    return Object.keys(this.instance.store.data);
   }
 
+  /** The language asked for, e.g. `fr-FR` (see `getResolvedLocale()`). */
   public getLocale(): string {
     return this.instance.language;
+  }
+
+  /**
+   * The language the board is shown in: the requested one's closest
+   * translation (`fr` for `fr-FR`, `en` for an unknown language).
+   */
+  public getResolvedLocale(): string {
+    return this.instance.resolvedLanguage ?? "en";
   }
 
   public getInstance(): i18n {

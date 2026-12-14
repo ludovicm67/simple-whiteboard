@@ -385,7 +385,6 @@ function layerButtons(
   ) => html`<button
     class="layer-button"
     title=${i18n.t(labelKey)}
-    aria-label=${i18n.t(labelKey)}
     aria-disabled=${disabled ? "true" : "false"}
     @click=${() => {
       if (!disabled) {

@@ -22,3 +22,16 @@ export const throttle = <T extends (...args: any[]) => void>(
     }
   } as T;
 };
+
+/**
+ * A date as it reads on the user's clock, for a file name:
+ * `2026-12-13T14-05-09` (no colons, which some systems refuse in names).
+ *
+ * @param date The date.
+ * @returns The local date and time.
+ */
+export const fileStamp = (date: Date): string =>
+  new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 19)
+    .replace(/:/g, "-");

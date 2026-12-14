@@ -44,8 +44,9 @@ This allows the whiteboard to be easily embedded in any web application regardle
   themes
 - Light and dark themes (or follow the system), restyled with CSS custom
   properties
-- Translated into Czech, German, English, Spanish (and its Argentinian
-  variant), French, Italian, Polish, Portuguese and Turkish
+- Translated into Czech, German, English, Spanish (with Argentinian and Latin
+  American wording), French, Italian, Polish, Portuguese (with Portugal's
+  wording) and Turkish
 - Real-time collaboration over any channel: every change is an event that
   another board can apply
 - Items from imports and peers are checked before use
@@ -81,8 +82,11 @@ unless the rotation handle is dragged.
   description of its shortcuts. Adding, selecting, moving, resizing, turning
   and deleting items, undo, redo, exporting an area and clearing are announced
   through a live region, in the board's language, with items named by what
-  they are ("Drawing deleted"). Host apps can announce their own messages
-  with `announce(message)`.
+  they are ("Drawing deleted"), followed by the first words of a text or a
+  sticky note, or by a picture's description ("Picture: Team photo
+  selected, 2 of 5"). A selected picture's options panel has an **Alt text**
+  field for that description, kept in the item's optional `alt`. Host apps
+  can announce their own messages with `announce(message)`.
 - **Real menus and controls.** The main menu, zoom list, context menu and
   colour swatches follow the WAI-ARIA keyboard patterns; `Escape` closes the
   menus and the zoom list, and the focus lands back where it makes sense.

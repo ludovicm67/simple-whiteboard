@@ -338,7 +338,8 @@ export const styles = css`
     left: 16px;
     width: 240px;
     padding: 14px 16px 16px;
-    max-height: calc(100% - 160px);
+    /* Padding and border included, it ends 6px above the footer. */
+    max-height: calc(100% - 172px);
     overflow-y: auto;
     scrollbar-width: thin;
   }
@@ -370,7 +371,8 @@ export const styles = css`
     font-size: 12px;
     color: var(--sw-text-muted);
   }
-  .size-field input {
+  .size-field input,
+  .text-field {
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
@@ -400,9 +402,14 @@ export const styles = css`
   .size-field input[aria-invalid="true"] {
     border-color: var(--sw-danger);
   }
-  .size-field input:focus-visible {
+  .size-field input:focus-visible,
+  .text-field:focus-visible {
     outline: 2px solid var(--sw-accent);
     outline-offset: 1px;
+  }
+  .size-field input:disabled {
+    color: var(--sw-text-disabled);
+    border-style: dashed;
   }
 
   /* A row of colour swatches: the presets, then the custom colour picker. */
@@ -652,7 +659,7 @@ export const styles = css`
     .tools-options {
       width: auto;
       right: 16px;
-      max-height: min(calc(100% - 160px), 40%);
+      max-height: min(calc(100% - 172px), 40%);
     }
   }
 
@@ -861,13 +868,25 @@ export const styles = css`
     }
 
     .color-custom--active {
-      outline: 2px solid Highlight;
-      outline-offset: 2px;
+      box-shadow:
+        0 0 0 2px Canvas,
+        0 0 0 4px Highlight;
+    }
+    .color-custom:focus-visible {
+      outline-color: CanvasText;
+    }
+
+    .tools-options input[type="range"] {
+      forced-color-adjust: none;
+      --sw-swatch-outline: CanvasText;
+      --sw-accent: Highlight;
     }
 
     .layer-button[aria-disabled="true"],
-    .history-button[aria-disabled="true"] {
+    .history-button[aria-disabled="true"],
+    .size-field input:disabled {
       color: GrayText;
+      border-color: GrayText;
     }
   }
 

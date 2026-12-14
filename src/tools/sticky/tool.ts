@@ -130,40 +130,29 @@ export class StickyTool extends WhiteboardTool<StickyItem> {
     const whiteboard = this.getSimpleWhiteboardInstance();
     const i18n = whiteboard.getI18nContext();
 
-    // Case: no item selected = new note
-    if (!item) {
-      return html`
-        <p>${i18n.t("tool-options-color")}</p>
-        ${this.renderColorSelect(
-          i18n.t("tool-options-color"),
-          NOTE_COLORS,
-          this.getCurrentOptions().backgroundColor,
-          (color) => {
-            this.updateCurrentOptions({ backgroundColor: color });
-          }
-        )}
-      `;
-    }
-
-    // Case: note selected
-    const currentOptions = item.getOptions();
-    const itemId = item.getId();
+    // The selected note's options, or (with none) the ones a new note gets.
+    const currentOptions = item ? item.getOptions() : this.getCurrentOptions();
+    const set = (options: Partial<StickyToolOptions>) => {
+      this.updateCurrentOptions(options);
+      if (item) {
+        whiteboard.partialItemUpdateById(item.getId(), options);
+      }
+    };
     return html`
-      <button
-        class="button width-100-percent"
-        @click=${() => this.editItem(item)}
-      >
-        ${i18n.t("tool-sticky-edit")}
-      </button>
+      ${item
+        ? html`<button
+            class="button width-100-percent"
+            @click=${() => this.editItem(item)}
+          >
+            ${i18n.t("tool-sticky-edit")}
+          </button>`
+        : null}
       <p>${i18n.t("tool-options-color")}</p>
       ${this.renderColorSelect(
         i18n.t("tool-options-color"),
         NOTE_COLORS,
         currentOptions.backgroundColor,
-        (color) => {
-          this.updateCurrentOptions({ backgroundColor: color });
-          whiteboard.partialItemUpdateById(itemId, { backgroundColor: color });
-        }
+        (backgroundColor) => set({ backgroundColor })
       )}
       <p>${i18n.t("tool-options-size")}</p>
       <input
@@ -174,14 +163,12 @@ export class StickyTool extends WhiteboardTool<StickyItem> {
         max="48"
         step="4"
         .value=${currentOptions.fontSize}
-        @input=${(e: Event) => {
-          const target = e.target as HTMLInputElement;
-          const value = parseInt(target.value, 10);
-          this.updateCurrentOptions({ fontSize: value });
-          whiteboard.partialItemUpdateById(itemId, { fontSize: value });
-        }}
+        @input=${(e: Event) =>
+          set({
+            fontSize: parseInt((e.target as HTMLInputElement).value, 10),
+          })}
       />
-      ${this.renderDeleteButton(item)}
+      ${item ? this.renderDeleteButton(item) : null}
     `;
   }
 

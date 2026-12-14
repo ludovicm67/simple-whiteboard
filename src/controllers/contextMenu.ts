@@ -47,15 +47,22 @@ type Entry = {
 /** The menu's distance from the edges of the board, in pixels. */
 const EDGE_MARGIN = 8;
 
-/** A shortcut as shown to the user: "⇧⌘]" on Apple devices, "Ctrl+Shift+]". */
-export const formatShortcut = (shortcut: Shortcut, apple: boolean): string => {
+/**
+ * A shortcut as shown to the user: "⇧⌘]" on Apple devices, "Ctrl+Shift+]"
+ * (with the key names of the board's language: "Strg+Umschalt+]").
+ */
+export const formatShortcut = (
+  shortcut: Shortcut,
+  apple: boolean,
+  t: (key: string) => string
+): string => {
   if (apple) {
     return `${shortcut.shift ? "⇧" : ""}${shortcut.mod ? "⌘" : ""}${shortcut.key}`;
   }
   return [
-    shortcut.mod ? "Ctrl" : null,
-    shortcut.shift ? "Shift" : null,
-    shortcut.key,
+    shortcut.mod ? t("key-ctrl") : null,
+    shortcut.shift ? t("key-shift") : null,
+    shortcut.key === "Del" ? t("key-del") : shortcut.key,
   ]
     .filter(Boolean)
     .join("+");
@@ -460,6 +467,8 @@ export class ContextMenuController implements ReactiveController {
       return null;
     }
     const apple = isApple();
+    const i18n = this.board.getI18nContext();
+    const t = (key: string) => i18n.t(key);
     const icon = (name: string) =>
       unsafeHTML(getIconSvg(name, { width: 16, height: 16 }));
 
@@ -493,7 +502,7 @@ export class ContextMenuController implements ReactiveController {
               <span class="context-menu-label">${entry.label}</span>
               ${entry.shortcut
                 ? html`<kbd class="context-menu-shortcut" aria-hidden="true"
-                    >${formatShortcut(entry.shortcut, apple)}</kbd
+                    >${formatShortcut(entry.shortcut, apple, t)}</kbd
                   >`
                 : null}
             </button>`

@@ -557,6 +557,16 @@ test.describe("keeping what the keyboard reaches in view", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 400, height: 700 });
+    // The board only places the text in the middle of what it knows of its
+    // size: wait for it to see the resize, or a slow runner puts the text
+    // where the wide board's middle was, off the narrow one.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (document.getElementById("app") as any).getViewSize().width
+        )
+      )
+      .toBe(400);
     await setTool(page, "text");
     await focusCanvas(page);
     await page.keyboard.press("Enter");

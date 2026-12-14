@@ -631,9 +631,9 @@ export class KeyboardController implements ReactiveController {
     this.pendingAnnouncement = setTimeout(() => this.announce(message), 500);
   }
 
-  /** The localized name of an item's kind, e.g. "Rectangle". */
+  /** An item as announced, e.g. "Rectangle" or "Text: Shopping list". */
   private itemLabel(item: WhiteboardItem<WhiteboardItemType>): string {
-    return this.board.getI18nContext().itemLabel(item.getType());
+    return this.board.getI18nContext().itemDescription(item);
   }
 
   /** Whether the keyboard event happened in the tool options panel. */

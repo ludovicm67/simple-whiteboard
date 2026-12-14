@@ -35,7 +35,7 @@ test("the custom picker sets any colour, and shows it while in use", async ({
 }) => {
   const panel = page.locator("simple-whiteboard .tools-options");
   const stroke = panel.getByRole("radiogroup", { name: "Stroke" });
-  const custom = panel.getByLabel("Stroke: Custom color");
+  const custom = panel.getByTitle("Stroke: Custom color");
 
   await setTool(page, "rect");
   await drawShape(page, "rect", -100, -60, 60, 40);
@@ -66,7 +66,7 @@ test("the custom picker sets any colour, and shows it while in use", async ({
 test("the custom picker works for sticky notes", async ({ page }) => {
   const panel = page.locator("simple-whiteboard .tools-options");
   await setTool(page, "sticky");
-  await panel.getByLabel("Color: Custom color").fill("#c0ffee");
+  await panel.getByTitle("Color: Custom color").fill("#c0ffee");
   await drawShape(page, "sticky", -100, -60, 60, 40);
   expect((await itemData(page)).backgroundColor).toBe("#c0ffee");
 });
@@ -94,7 +94,7 @@ test("a colour that is not hex never reaches the picker's style", async ({
   });
   const custom = page
     .locator("simple-whiteboard .tools-options")
-    .getByLabel("Stroke: Custom color");
+    .getByTitle("Stroke: Custom color");
   await expect(custom).toBeVisible();
   await expect(custom).not.toHaveClass(/color-custom--active/);
   expect(await custom.getAttribute("style")).not.toContain("url");

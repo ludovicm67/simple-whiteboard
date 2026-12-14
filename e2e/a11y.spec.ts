@@ -457,10 +457,10 @@ test.describe("accessibility", () => {
     expect(await style(".tools .tools--active", "background-color")).not.toBe(
       await style(".tools button:not(.tools--active)", "background-color")
     );
-    // The chosen swatch is outlined, and the swatches keep their colour.
+    // The chosen swatch is ringed, and the swatches keep their colour.
     expect(
-      await style('[role="radio"][aria-checked="true"]', "outline-style")
-    ).toBe("solid");
+      await style('[role="radio"][aria-checked="true"]', "box-shadow")
+    ).not.toBe("none");
     expect(await style('[role="radio"]', "forced-color-adjust")).toBe("none");
   });
 

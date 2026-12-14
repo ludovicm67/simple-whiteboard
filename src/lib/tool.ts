@@ -149,9 +149,7 @@ export abstract class WhiteboardTool<
       @click=${() => {
         whiteboard.removeItemById(item.getId(), true);
         whiteboard.announce(
-          i18n.t("whiteboard-removed", {
-            name: i18n.itemLabel(item.getType()),
-          })
+          i18n.t("whiteboard-removed", { name: i18n.itemDescription(item) })
         );
         // The button goes with the item: the focus stays on the board.
         whiteboard.getCanvasElement()?.focus({ preventScroll: true });
@@ -234,6 +232,10 @@ export abstract class WhiteboardTool<
       void whiteboard.updateComplete.then(() => swatches[to!].focus());
     };
 
+    // The picker is named by its title alone (an `aria-label` too would
+    // make the title a repeated description), and holds the colour in use
+    // when it can (not black for every preset); a colour input cannot be
+    // empty, so "no fill" still leaves it black.
     return html`<div class="color-row">
       <div role="radiogroup" aria-label=${label} @keydown=${onKeyDown}>
         ${colors.map(
@@ -250,9 +252,8 @@ export abstract class WhiteboardTool<
         type="color"
         class=${custom ? "color-custom color-custom--active" : "color-custom"}
         style=${styleMap(custom ? { "--custom-color": custom } : {})}
-        aria-label=${`${label}: ${customLabel}`}
-        title=${customLabel}
-        .value=${custom ?? "#000000"}
+        title=${`${label}: ${customLabel}`}
+        .value=${custom ?? (isHexColor(current) ? current : "#000000")}
         @input=${(e: Event) => pick((e.target as HTMLInputElement).value)}
       />
     </div>`;
