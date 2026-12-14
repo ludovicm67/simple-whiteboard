@@ -1,35 +1,36 @@
 /**
  * Pure helpers behind the per-item undo history: describing what a change did
- * to the board, and putting items back in the right place in the stacking
- * order when it is undone or redone. Kept free of the DOM and of the
- * whiteboard so they can be unit-tested on their own.
+ * to the board, taking back only the fields a change set, and putting items
+ * back in the right place in the stacking order when it is undone or redone.
+ * Kept free of the DOM and of the whiteboard so they can be unit-tested on
+ * their own.
  */
 
 /**
- * The board as the history sees it: each item's exported JSON, by id, plus
- * the stacking order (first id at the back).
+ * The board as the history sees it: each item's state, by id, plus the
+ * stacking order (first id at the back).
  */
-export interface BoardSnapshot {
-  items: Map<string, string>;
+export interface BoardSnapshot<T = unknown> {
+  items: Map<string, T>;
   order: string[];
 }
 
 /**
- * One item's state before and after a change: its exported JSON, or `null`
- * when it did not exist (so `before: null` is an addition, `after: null` a
- * removal, and both set is an update).
+ * One item's state before and after a change, or `null` when it did not
+ * exist (so `before: null` is an addition, `after: null` a removal, and both
+ * set is an update).
  */
-export interface ItemChange {
+export interface ItemChange<T = unknown> {
   id: string;
-  before: string | null;
-  after: string | null;
+  before: T | null;
+  after: T | null;
 }
 
 /**
  * Everything one undo step changed.
  */
-export interface Change {
-  items: ItemChange[];
+export interface Change<T = unknown> {
+  items: ItemChange<T>[];
   /** Ids whose place in the stacking order changed. */
   moved: string[];
   /**
@@ -40,6 +41,83 @@ export interface Change {
   orderBefore: string[];
   orderAfter: string[];
 }
+
+/** An item as exported: what the history keeps of it. */
+export interface ItemState {
+  id: string;
+  type: string;
+  data: object;
+}
+
+type Fields = Record<string, unknown>;
+
+const isObject = (value: unknown): value is Fields =>
+  typeof value === "object" && value !== null;
+
+/**
+ * Whether two values of an item's data are the same. Objects (options, a
+ * list of points) are compared by content.
+ */
+export const sameValue = (a: unknown, b: unknown): boolean =>
+  a === b ||
+  (isObject(a) && isObject(b) && JSON.stringify(a) === JSON.stringify(b));
+
+/**
+ * Whether two states of an item are the same, field by field: a field that
+ * did not change (a picture's source) is not compared by content.
+ */
+export const sameItem = (a: ItemState | null, b: ItemState | null): boolean =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    a.type === b.type &&
+    !revertFields(b.data as Fields, a.data as Fields, b.data as Fields));
+
+/**
+ * A copy of an item's state that later changes to the item cannot reach:
+ * objects in its data are copied, while strings (a picture's source, often
+ * megabytes) are shared rather than duplicated. Fields set to `undefined`
+ * are left out.
+ */
+export const detachItem = <T extends ItemState>(item: T): T => ({
+  ...item,
+  data: Object.fromEntries(
+    Object.entries(item.data).flatMap(([key, value]) =>
+      value === undefined ? [] : [[key, copy(value)]]
+    )
+  ),
+});
+
+/** A copy of an object; any other value as it is. */
+const copy = (value: unknown): unknown =>
+  isObject(value) ? JSON.parse(JSON.stringify(value)) : value;
+
+/**
+ * The fields to set on an item to take back a change that set it from
+ * `wanted` to `set`: every field the change set goes back to its value in
+ * `wanted`, but only where `current` still holds what the change set, so a
+ * later change by someone else (to that field, or to any other) is kept.
+ *
+ * @param current The item's data now.
+ * @param wanted The data to go back to.
+ * @param set The data the change left.
+ * @returns The fields to set, as copies (`undefined` for a field to
+ * remove), or `null` when there is none.
+ */
+export const revertFields = (
+  current: Fields,
+  wanted: Fields,
+  set: Fields
+): Fields | null => {
+  let patch: Fields | null = null;
+  for (const key of Object.keys({ ...wanted, ...set })) {
+    const [was, left, now] = [wanted[key], set[key], current[key]];
+    if (!sameValue(was, left) && sameValue(now, left)) {
+      (patch ??= {})[key] = copy(was);
+    }
+  }
+  return patch;
+};
 
 /**
  * Which items moved between two stacking orders.
@@ -92,16 +170,19 @@ export const movedIds = (before: string[], after: string[]): string[] => {
  *
  * @param before The board before.
  * @param after The board after.
+ * @param same Whether two states of an item are the same (by default, the
+ * same value).
  * @returns The change, or `null` when nothing changed.
  */
-export const diffSnapshots = (
-  before: BoardSnapshot,
-  after: BoardSnapshot
-): Change | null => {
-  const items: ItemChange[] = [];
+export const diffSnapshots = <T>(
+  before: BoardSnapshot<T>,
+  after: BoardSnapshot<T>,
+  same: (a: T, b: T) => boolean = (a, b) => a === b
+): Change<T> | null => {
+  const items: ItemChange<T>[] = [];
   for (const [id, json] of before.items) {
     const next = after.items.get(id) ?? null;
-    if (next !== json) {
+    if (next === null || !same(json, next)) {
       items.push({ id, before: json, after: next });
     }
   }

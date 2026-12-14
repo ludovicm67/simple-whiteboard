@@ -239,8 +239,19 @@ availability changes, so a host application can keep its own controls in sync.
 
 Undo is per user: it only reverts the changes made on this board, item by
 item, never the ones applied from peers (with `sendEvent = false`, `importItem`,
-`updateItem` or `clear()`). `importItems()` starts a fresh history; pass
-`{ resetHistory: false }` when syncing with peers to keep it.
+`updateItem` or `clear()`). Of an item, only the fields this user changed go
+back, and only those still holding what this user set: undoing a move keeps
+the words a peer typed meanwhile. `importItems()` starts a fresh history; pass
+`{ resetHistory: false }` when syncing with peers to keep it. Undoing a clear
+brings the items back, not the view.
+
+Peers' changes are applied in the order they arrive. Changes to different
+items, or to different fields of an item, end up the same on every board;
+changes that cross on the way may not: two items added at the same time are
+stacked in opposite orders, and an item moved on two boards at once swaps
+places. See
+[Collaboration](https://simple-whiteboard.ludovicm67.fr/api.html#collab) for
+how to keep boards exactly in step when that matters.
 
 ### Items from elsewhere
 
@@ -287,7 +298,12 @@ The whiteboard is designed to stay light on the CPU:
 
 - redraws are coalesced with `requestAnimationFrame`, so many updates in the
   same frame only trigger a single render;
-- items that are outside the visible viewport are skipped (viewport culling);
+- items that are outside the visible viewport are skipped (viewport culling),
+  selected ones included;
+- items are found by id through a map, so moving, deleting or undoing
+  thousands of items at once stays quick;
+- the undo history keeps the state of each item it changed, shared between
+  steps: a picture moved many times is not copied for each move;
 - the dotted background only computes and draws the dots that are visible;
 - shapes are built once and reused on every frame until they change, instead of
   being rebuilt on each pan or zoom.

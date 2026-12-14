@@ -1,27 +1,41 @@
 import {
+  detachItem,
   diffSnapshots,
   placeAfterPredecessors,
   reconcileOrder,
+  revertFields,
+  sameItem,
   type BoardSnapshot,
   type Change,
 } from "../lib/changes.ts";
 import type { ExportedWhiteboardItem, WhiteboardItemType } from "../lib/item";
+
+/** An item's state, as exported. */
+type State = ExportedWhiteboardItem<WhiteboardItemType>;
 
 /**
  * The slice of the whiteboard that the history controller needs to read the
  * board, change items while undoing or redoing, and notify listeners.
  */
 export interface HistoryHost {
-  /** Serialize every item to plain JSON, in stacking order. */
-  exportItems(): ExportedWhiteboardItem<WhiteboardItemType>[];
   /**
-   * Replace the item with the same id, or insert it at `index` when there is
+   * The id of every item, in stacking order: the same array as long as the
+   * order does not change. Not to be modified.
+   */
+  getOrder(): string[];
+  /**
+   * An item's state, exported, or `null` when there is no such item: the same
+   * object as long as the item does not change, which later changes to the
+   * item do not reach (see `detachItem`). Not to be modified.
+   */
+  getItemState(itemId: string): State | null;
+  /**
+   * Update the item with the same id, or insert it at `index` when there is
    * none, emitting an `update` or `add` event.
    */
-  putItem(
-    item: ExportedWhiteboardItem<WhiteboardItemType>,
-    index?: number
-  ): boolean;
+  putItem(item: State, index?: number): boolean;
+  /** Change some fields of an item, emitting a `partial-update` event. */
+  patchItem(itemId: string, updates: Partial<WhiteboardItemType>): boolean;
   /** Remove an item, emitting a `remove` event when `sendEvent` is set. */
   removeItemById(itemId: string, sendEvent: boolean): void;
   /** Apply a stacking order, emitting a `reorder` event when `sendEvent` is set. */
@@ -33,7 +47,7 @@ export interface HistoryHost {
    * Whether an item holds nothing worth keeping (a text without characters).
    * The history never keeps such a state for undo or redo to bring back.
    */
-  isBlank?(item: ExportedWhiteboardItem<WhiteboardItemType>): boolean;
+  isBlank?(item: State): boolean;
 }
 
 /** How many undo steps are kept. */
@@ -42,25 +56,30 @@ const LIMIT = 50;
 /**
  * Owns the undo/redo history for a whiteboard.
  *
- * Each step records what *this* user changed, item by item: the exported JSON
- * of every item it added, removed or updated, before and after, plus where
- * items sat in the stacking order when that matters. Undoing puts those items
- * back and leaves every other item alone, so changes made meanwhile by other
+ * Each step records what *this* user changed, item by item: the state of
+ * every item it added, removed or updated, before and after, plus where items
+ * sat in the stacking order when that matters. Undoing puts back only the
+ * fields this user changed, and only where they still hold what this user
+ * set, and leaves every other item alone: changes made meanwhile by other
  * people (applied with `absorb`, never recorded) are never undone or deleted.
  *
+ * Items that did not change are not exported again: the host hands the same
+ * state back until they change, and steps share it (a picture's source is
+ * kept once, however often the picture is moved).
+ *
  * Undo and redo change the board through the host's regular methods, so they
- * emit the usual `add` / `update` / `remove` / `reorder` events, which
- * collaborators apply like any other change.
+ * emit the usual `add` / `update` / `partial-update` / `remove` / `reorder`
+ * events, which collaborators apply like any other change.
  */
 export class HistoryController {
-  private undoStack: Change[] = [];
-  private redoStack: Change[] = [];
+  private undoStack: Change<State>[] = [];
+  private redoStack: Change<State>[] = [];
 
   /**
    * The board as of the last recorded or absorbed change. The next commit
    * records the difference between it and the board.
    */
-  private baseline: BoardSnapshot = { items: new Map(), order: [] };
+  private baseline: BoardSnapshot<State> = { items: new Map(), order: [] };
 
   // `true` while undoing or redoing, so the changes this makes are not
   // themselves recorded as new steps.
@@ -90,14 +109,21 @@ export class HistoryController {
   /**
    * The current board, as the history compares it.
    */
-  private snapshot(): BoardSnapshot {
-    const items = new Map<string, string>();
-    const order: string[] = [];
-    for (const item of this.host.exportItems()) {
-      items.set(item.id, JSON.stringify(item));
-      order.push(item.id);
+  private snapshot(): BoardSnapshot<State> {
+    const order = this.host.getOrder();
+    const items = new Map<string, State>();
+    for (const id of order) {
+      const state = this.host.getItemState(id);
+      if (state) {
+        items.set(id, state);
+      }
     }
     return { items, order };
+  }
+
+  /** What changed since the baseline (see `diffSnapshots`). */
+  private diff(current = this.snapshot()): Change<State> | null {
+    return diffSnapshots(this.baseline, current, sameItem);
   }
 
   /**
@@ -132,7 +158,7 @@ export class HistoryController {
     const previous = this.baseline;
     const current = this.snapshot();
     const change = this.withoutBlankStates(
-      diffSnapshots(previous, current),
+      this.diff(current),
       previous.order,
       current.order
     );
@@ -166,6 +192,9 @@ export class HistoryController {
    * Only the given items are taken in: a local change still in progress (e.g.
    * a drag) on other items stays pending, and is recorded by the next commit.
    *
+   * Only those items are read, so a change to one item costs the same on a
+   * large board as on a small one.
+   *
    * @param itemIds The items the change touched, or `"all"` for every item.
    * The stacking order is always brought up to date.
    */
@@ -173,31 +202,26 @@ export class HistoryController {
     if (this.applying) {
       return;
     }
-    const current = this.snapshot();
+    const { items } = this.baseline;
+    const order = this.host.getOrder();
     const ids =
-      itemIds === "all"
-        ? new Set([...this.baseline.items.keys(), ...current.items.keys()])
-        : itemIds;
+      itemIds === "all" ? new Set([...items.keys(), ...order]) : itemIds;
     for (const id of ids) {
-      const json = current.items.get(id);
-      if (json === undefined) {
-        this.baseline.items.delete(id);
+      const state = this.host.getItemState(id);
+      if (state) {
+        items.set(id, state);
       } else {
-        this.baseline.items.set(id, json);
+        items.delete(id);
       }
     }
-    this.baseline.order = reconcileOrder(
-      this.baseline.order,
-      current.order,
-      this.baseline.items
-    );
+    this.baseline.order = reconcileOrder(this.baseline.order, order, items);
   }
 
   /**
    * Whether a recorded state of an item is blank (see `HistoryHost.isBlank`).
    */
-  private isBlank(json: string | null): boolean {
-    return json !== null && !!this.host.isBlank?.(JSON.parse(json));
+  private isBlank(state: State | null): boolean {
+    return state !== null && !!this.host.isBlank?.(state);
   }
 
   /**
@@ -208,8 +232,8 @@ export class HistoryController {
    * @returns The item's state before the earliest step stripped (`null` if
    * that step added it), or `undefined` if none was.
    */
-  private stripBlankStates(itemId: string): string | null | undefined {
-    let earliest: string | null | undefined;
+  private stripBlankStates(itemId: string): State | null | undefined {
+    let earliest: State | null | undefined;
     for (let i = this.undoStack.length - 1; i >= 0; i--) {
       const change = this.undoStack[i];
       const entry = change.items.find((item) => item.id === itemId);
@@ -236,10 +260,10 @@ export class HistoryController {
    * are one step. `null` when nothing is left.
    */
   private withoutBlankStates(
-    change: Change | null,
+    change: Change<State> | null,
     orderBefore: string[],
     orderAfter: string[]
-  ): Change | null {
+  ): Change<State> | null {
     if (!change || !this.host.isBlank) {
       return change;
     }
@@ -251,7 +275,9 @@ export class HistoryController {
         }
       }
     }
-    change.items = change.items.filter((item) => item.before !== item.after);
+    change.items = change.items.filter(
+      (item) => !sameItem(item.before, item.after)
+    );
     if (change.items.length === 0 && change.moved.length === 0) {
       return null;
     }
@@ -281,7 +307,7 @@ export class HistoryController {
       remove();
       return;
     }
-    const orderBefore = this.host.exportItems().map((item) => item.id);
+    const orderBefore = this.host.getOrder();
     remove();
     const recorded = this.baseline.items.get(itemId) ?? null;
     const earliest = this.isBlank(recorded)
@@ -303,7 +329,7 @@ export class HistoryController {
     }
     this.redoStack = [];
     // Only what is still in progress elsewhere is left to record.
-    this.pending = diffSnapshots(this.baseline, this.snapshot()) !== null;
+    this.pending = this.diff() !== null;
     this.host.requestUpdate();
     this.dispatchChanged();
   }
@@ -316,12 +342,12 @@ export class HistoryController {
     if (this.applying) {
       return;
     }
-    const change = diffSnapshots(this.baseline, this.snapshot());
+    const change = this.diff();
     if (change) {
       this.apply(change, "undo");
       this.host.draw();
     }
-    this.pending = diffSnapshots(this.baseline, this.snapshot()) !== null;
+    this.pending = this.diff() !== null;
     this.host.requestUpdate();
     this.dispatchChanged();
   }
@@ -378,9 +404,13 @@ export class HistoryController {
    * longer changes anything (everything it touched was since removed by
    * someone else) is dropped, and the one before it is applied instead.
    */
-  private step(from: Change[], to: Change[], direction: "undo" | "redo"): void {
+  private step(
+    from: Change<State>[],
+    to: Change<State>[],
+    direction: "undo" | "redo"
+  ): void {
     while (from.length > 0) {
-      const change = from.pop() as Change;
+      const change = from.pop() as Change<State>;
       if (this.apply(change, direction)) {
         // A text taken back while still blank: nothing for redo to add.
         if (direction === "undo" && this.host.isBlank) {
@@ -404,54 +434,57 @@ export class HistoryController {
    * it.
    *
    * - An item to remove is removed if it is still there.
-   * - An item to restore is replaced if it is there, re-inserted where it was
-   *   if it had been added or removed by the step, and skipped if the step
-   *   only updated it and someone has deleted it since.
+   * - An item the step updated gets back the fields the step changed, those
+   *   that still hold what it set; it is skipped if someone has deleted it
+   *   since.
+   * - An item the step added or removed is put back wholly: updated if it is
+   *   there, re-inserted where it was otherwise.
    * - Items the step moved are put back after their former neighbour.
    *
    * @returns Whether anything was changed.
    */
-  private apply(change: Change, direction: "undo" | "redo"): boolean {
+  private apply(change: Change<State>, direction: "undo" | "redo"): boolean {
     const undo = direction === "undo";
     const reference = undo ? change.orderBefore : change.orderAfter;
     const touched: string[] = [];
 
     this.applying = true;
     try {
-      const present = new Set(this.host.exportItems().map((item) => item.id));
-      const inserts = new Map<string, ExportedWhiteboardItem<WhiteboardItemType>>();
+      const inserts = new Map<string, State>();
 
       for (const item of change.items) {
         const target = undo ? item.before : item.after;
+        const source = undo ? item.after : item.before;
+        const current = this.host.getItemState(item.id);
         if (target === null) {
-          if (present.has(item.id)) {
+          if (current) {
             this.host.removeItemById(item.id, true);
             touched.push(item.id);
           }
-        } else if (present.has(item.id)) {
+        } else if (current) {
           // Only what was put back counts: an item the board now refuses
           // (data that no longer validates) leaves the step as it was.
-          if (this.host.putItem(JSON.parse(target))) {
+          if (this.restore(current, target, source)) {
             touched.push(item.id);
           }
         } else if (item.before === null || item.after === null) {
-          inserts.set(item.id, JSON.parse(target));
+          inserts.set(item.id, target);
         }
       }
 
       if (inserts.size > 0) {
-        const current = this.host.exportItems().map((item) => item.id);
+        const current = this.host.getOrder();
         const order = placeAfterPredecessors(current, [...inserts.keys()], reference);
         // In final order, so every item before an insertion is already there.
         order.forEach((id, index) => {
           const item = inserts.get(id);
-          if (item && this.host.putItem(item, index)) {
+          if (item && this.host.putItem(detachItem(item), index)) {
             touched.push(id);
           }
         });
       }
 
-      const current = this.host.exportItems().map((item) => item.id);
+      const current = this.host.getOrder();
       const stillThere = new Set(current);
       const moved = change.moved.filter((id) => stillThere.has(id));
       let reordered = false;
@@ -478,6 +511,33 @@ export class HistoryController {
     // What was just applied is now the known state of those items.
     this.absorb(touched);
     return touched.length > 0;
+  }
+
+  /**
+   * Put an item back in the `target` state. When the step changed it from
+   * `source`, only the fields it changed go back, and only those that still
+   * hold what it set: someone else's later change (a word typed while this
+   * user's move is undone) stays. Otherwise it is put back wholly.
+   *
+   * @returns Whether anything was put back.
+   */
+  private restore(current: State, target: State, source: State | null): boolean {
+    if (source === null || current.type !== target.type || source.type !== target.type) {
+      return this.host.putItem(detachItem(target));
+    }
+    const patch = revertFields(
+      current.data as Record<string, unknown>,
+      target.data as Record<string, unknown>,
+      source.data as Record<string, unknown>
+    );
+    if (!patch) {
+      return false;
+    }
+    // A field to take away (a rotation back to none): only a whole update
+    // can.
+    return Object.values(patch).includes(undefined)
+      ? this.host.putItem(detachItem({ ...target, data: { ...current.data, ...patch } }))
+      : this.host.patchItem(target.id, patch);
   }
 
   private dispatchChanged(): void {

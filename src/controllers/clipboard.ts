@@ -317,7 +317,7 @@ export class ClipboardController implements ReactiveController {
       this.expected = null;
       this.fellBack = { kind, at: Date.now() };
       if (kind === "paste") {
-        this.announcePaste(this.paste().length > 0);
+        this.pasteWhenIdle(() => this.paste().length > 0);
       } else if (kind === "copy") {
         this.copy();
       } else {
@@ -424,11 +424,20 @@ export class ClipboardController implements ReactiveController {
       return;
     }
     const data = e.clipboardData;
-    this.announcePaste(
-      this.pasteContent({
-        files: data ? pastedFiles(data) : [],
-        text: data?.getData("text/plain") ?? "",
-      }),
+    const content = {
+      files: data ? pastedFiles(data) : [],
+      text: data?.getData("text/plain") ?? "",
+    };
+    this.pasteWhenIdle(() => this.pasteContent(content));
+  }
+
+  /**
+   * Paste, and announce it, once the board is not in the middle of a gesture
+   * (a drag), which a paste must not land in.
+   */
+  private pasteWhenIdle(paste: () => boolean): void {
+    void whenIdle(this.board).then(
+      (connected) => connected && this.announcePaste(paste()),
     );
   }
 
@@ -564,13 +573,18 @@ export class ClipboardController implements ReactiveController {
 
   /**
    * Live items built from exported ones, under new ids. Items whose tool is
-   * missing on this board, or whose data it refuses, are left out.
+   * missing on this board, whose data it refuses, or that hold nothing (a
+   * text without characters) are left out.
    */
   private build(exported: Exported[]): Item[] {
     return exported.flatMap((item) => {
       const tool = this.board.getToolInstance(item.type);
       // A tool that does not extend `WhiteboardTool` may not check data.
-      if (!tool || tool.validateData?.(item.data)) {
+      if (
+        !tool ||
+        tool.validateData?.(item.data) ||
+        tool.isBlankData?.(item.data)
+      ) {
         return [];
       }
       return [tool.import({ ...structuredClone(item), id: uuidv4() })];

@@ -1,10 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  detachItem,
   diffSnapshots,
   movedIds,
   placeAfterPredecessors,
   reconcileOrder,
+  revertFields,
+  sameItem,
 } from "../src/lib/changes.ts";
 
 const snapshot = (items: Record<string, string>, order = Object.keys(items)) => ({
@@ -93,4 +96,38 @@ test("reconcileOrder follows the board and keeps known missing items", () => {
     reconcileOrder(["a", "b", "c"], ["a", "c", "n", "r"], known),
     ["a", "b", "c", "r"]
   );
+});
+
+test("revertFields takes back only the fields still as the change left them", () => {
+  // Moved from x 1 to 2; someone typed meanwhile, and moved y.
+  const patch = revertFields(
+    { x: 2, y: 9, content: "typed" },
+    { x: 1, y: 0, content: "" },
+    { x: 2, y: 5, content: "" }
+  );
+  assert.deepEqual(patch, { x: 1 });
+  // Nothing left to take back.
+  assert.equal(revertFields({ x: 3 }, { x: 1 }, { x: 2 }), null);
+  // A field the change added goes, as `undefined`; objects come back as copies.
+  const options = { color: "red" };
+  const back = revertFields(
+    { rotation: 90, options: { color: "blue" } },
+    { options },
+    { rotation: 90, options: { color: "blue" } }
+  )!;
+  assert.deepEqual(back, { rotation: undefined, options: { color: "red" } });
+  assert.notEqual(back.options, options);
+});
+
+test("sameItem compares field by field, and detachItem shares strings only", () => {
+  const src = "data:image/png;base64,AAAA";
+  const a = { id: "p", type: "picture", data: { x: 1, src, path: [{ x: 0 }] } };
+  const copy = detachItem(a);
+  assert.ok(sameItem(a, copy));
+  assert.notEqual(copy.data.path, a.data.path);
+  assert.equal(copy.data.src, src);
+  assert.ok(!sameItem(a, { ...a, data: { ...a.data, x: 2 } }));
+  assert.ok(!sameItem(a, { ...a, type: "other" }));
+  assert.ok(!sameItem(a, null));
+  assert.ok(sameItem(null, null));
 });
