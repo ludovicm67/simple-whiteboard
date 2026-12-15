@@ -29,6 +29,9 @@ This allows the whiteboard to be easily embedded in any web application regardle
 - Turn items with the handle above the selection (`Shift` snaps to 15°)
 - Resize items with the handles of the selection (`Shift` keeps the
   proportions; a picture keeps them from a corner unless `Shift` is held)
+- Curve lines and arrows: drag the handle in the middle of one to bend it,
+  double-click it to add a bend (or on a bend to take it away), or use the
+  Curve slider of the options panel
 - Right-click menu, copy / cut / paste (between tabs too, and pictures or text
   from other apps) and duplicate; pictures can be dropped on the board too
 - Reorder items in the stacking order (bring forward / send backward / to front / to back)
@@ -74,7 +77,8 @@ unless the rotation handle is dragged.
   can be undone.
 - **Alternatives to dragging.** A click with a shape tool adds the shape, the
   options panel's Width and Height fields resize the selection and its
-  Rotation field turns a selected item to any angle (a line to any slope), a
+  Rotation field turns a selected item to any angle (a line to any slope), its
+  Curve slider bends a line or an arrow, a
   click with the move tool centres the view, "Fit to content" in the zoom list
   shows every item, and two clicks pick an area to export. (`hide-tool-options`
   hides those fields along with the panel.)

@@ -2,9 +2,10 @@ import type { Drawable } from "roughjs/bin/core";
 import type { RoughGenerator } from "roughjs/bin/generator";
 import {
   SEGMENT_DATA,
-  TwoPointItem,
-  type TwoPointItemType,
-} from "../../lib/twoPointItem";
+  SegmentItem,
+  type SegmentItemType,
+} from "../../lib/segmentItem";
+import { endTangentFrom } from "../../lib/curve";
 import type { BoundingRect, Point, RoughCanvasOptions } from "../../lib/types";
 import type { Validator } from "../../lib/validate";
 import { distanceToSegment } from "../../lib/geometry";
@@ -30,14 +31,15 @@ export const itemBuilder = (item: ArrowItemType, id?: string) =>
   new ArrowItem(item, id);
 
 /**
- * Type for an arrow item: its start and its end, where the head is.
+ * Type for an arrow item: its start, its end (where the head is), and the
+ * bends it curves through.
  */
-export interface ArrowItemType extends TwoPointItemType {}
+export interface ArrowItemType extends SegmentItemType {}
 
 /**
  * Class for an arrow item: a line with an arrowhead at its end point.
  */
-export class ArrowItem extends TwoPointItem<ArrowItemType> {
+export class ArrowItem extends SegmentItem<ArrowItemType> {
   public override getType(): string {
     return ARROW_ITEM_TYPE;
   }
@@ -49,14 +51,16 @@ export class ArrowItem extends TwoPointItem<ArrowItemType> {
   /**
    * The two arrowhead barb tips, in world coordinates.
    *
-   * The head sits at the end point and points along the shaft direction. Its
+   * The head sits at the end point and points along the end of the shaft
+   * (straight, or curved). Its
    * size grows a bit with the stroke width, but it does not depend on the zoom
    * level, so it can be expressed in world units. Returns an empty list when
    * the arrow is too short to have a meaningful direction.
    */
   private getHeadPoints(): Point[] {
-    const dx = this.x2 - this.x1;
-    const dy = this.y2 - this.y1;
+    const from = endTangentFrom(this.allPoints());
+    const dx = this.x2 - from.x;
+    const dy = this.y2 - from.y;
     if (dx === 0 && dy === 0) {
       return [];
     }
@@ -78,14 +82,14 @@ export class ArrowItem extends TwoPointItem<ArrowItemType> {
   }
 
   protected override buildDrawables(generator: RoughGenerator): Drawable[] {
-    const { x1, y1, x2, y2 } = this;
+    const { x2, y2 } = this;
     const options: RoughCanvasOptions = {
       ...this.options,
       strokeWidth: this.options.strokeWidth ?? 1,
     };
     return [
       // The shaft…
-      generator.line(x1, y1, x2, y2, options),
+      this.shaft(generator, options),
       // …and the arrowhead at the end point, along the shaft direction.
       ...this.getHeadPoints().map(({ x, y }) =>
         generator.line(x2, y2, x, y, options)
@@ -99,11 +103,7 @@ export class ArrowItem extends TwoPointItem<ArrowItemType> {
    * stroke that straddles them.
    */
   public override getBoundingBox(): BoundingRect {
-    return this.strokedBoxAround([
-      { x: this.x1, y: this.y1 },
-      { x: this.x2, y: this.y2 },
-      ...this.getHeadPoints(),
-    ]);
+    return this.strokedBoxAround([...this.segment(), ...this.getHeadPoints()]);
   }
 
   /**

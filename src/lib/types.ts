@@ -43,4 +43,15 @@ export type Point = {
 export type RoughCanvas = LocalRoughCanvas;
 export type RoughCanvasOptions = LocalRoughCanvasOptions;
 
-export type ResizeHandle = { name: string; x: number; y: number };
+/**
+ * A handle of an item's own, dragged to reshape it (see
+ * `getResizeHandles()`). `kind` sets how it is drawn: `"add"` for a small
+ * handle that adds a point once dragged (the middle of a line, to bend it),
+ * `"bend"` for a point a curve goes through; an end of a line by default.
+ */
+export type ResizeHandle = {
+  name: string;
+  x: number;
+  y: number;
+  kind?: "add" | "bend";
+};

@@ -68,6 +68,7 @@
   "tool-options-size": "Dimensione",
   "tool-options-stroke": "Tratto",
   "tool-options-stroke-width": "Larghezza del tratto",
+  "tool-options-curve": "Curvatura",
   "tool-options-width": "Larghezza",
   "tool-pointer-no-item-selected": "Clicca su un elemento per selezionarlo, o trascina intorno a più elementi. Tieni premuto Maiusc per aggiungere alla selezione.",
   "tool-sticky-edit": "Modifica nota",

@@ -66,6 +66,7 @@
   "tool-options-size": "Rozmiar",
   "tool-options-stroke": "Linia",
   "tool-options-stroke-width": "Grubość linii",
+  "tool-options-curve": "Krzywizna",
   "tool-options-width": "Szerokość",
   "tool-pointer-no-item-selected": "Kliknij element, aby go zaznaczyć, lub przeciągnij wokół kilku. Przytrzymaj Shift, aby dodać do zaznaczenia.",
   "tool-sticky-edit": "Edytuj notatkę",

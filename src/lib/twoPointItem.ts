@@ -6,7 +6,7 @@ import {
   RotatableItemType,
 } from "./item";
 import { drawInWorld, drawRough } from "./canvas";
-import { distanceToSegment } from "./geometry";
+import { distanceToSegment, pointsBounds } from "./geometry";
 import { fitPointsToBox, mapPoint } from "./selectionBox";
 import { rotatePoint } from "./rotation";
 import type {
@@ -20,7 +20,6 @@ import {
   optional,
   angle,
   coordinate,
-  number,
   object,
   roughOptions,
   roughOptionsOf,
@@ -48,20 +47,6 @@ export interface TwoPointItemType extends RotatableItemType {
 /** The shape of a two-point item's data, checked for items from outside. */
 export const TWO_POINT_DATA: Validator = object({
   rotation: optional(angle),
-  x1: coordinate,
-  y1: coordinate,
-  x2: coordinate,
-  y2: coordinate,
-  options: roughOptions,
-});
-
-/**
- * Data of a line or an arrow. They are turned by moving their ends, so they
- * never have a rotation of their own: one would turn their end handles away
- * from the ends.
- */
-export const SEGMENT_DATA: Validator = object({
-  rotation: optional(number(0, 0)),
   x1: coordinate,
   y1: coordinate,
   x2: coordinate,
@@ -193,12 +178,17 @@ export abstract class TwoPointItem<
   }
 
   public override relativeMoveOperation(dx: number, dy: number): Partial<T> {
-    return {
-      x1: this.x1 + dx,
-      y1: this.y1 + dy,
-      x2: this.x2 + dx,
-      y2: this.y2 + dy,
-    } as Partial<T>;
+    return this.mapPoints(({ x, y }) => ({ x: x + dx, y: y + dy }));
+  }
+
+  /**
+   * The update that moves every point the shape is defined by (its two
+   * ends, and a curve's bends) to where `map` sends it.
+   */
+  protected mapPoints(map: (point: Point) => Point): Partial<T> {
+    const p1 = map({ x: this.x1, y: this.y1 });
+    const p2 = map({ x: this.x2, y: this.y2 });
+    return { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y } as Partial<T>;
   }
 
   public override isResizable(): boolean {
@@ -252,9 +242,7 @@ export abstract class TwoPointItem<
     if (this.resizesAsBox() || this.rotation !== 0) {
       return super.rotateOperation(degrees, pivot);
     }
-    const p1 = rotatePoint({ x: this.x1, y: this.y1 }, pivot, degrees);
-    const p2 = rotatePoint({ x: this.x2, y: this.y2 }, pivot, degrees);
-    return { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y } as Partial<T>;
+    return this.mapPoints((point) => rotatePoint(point, pivot, degrees));
   }
 
   public override canResizeToBox(): boolean {
@@ -266,7 +254,8 @@ export abstract class TwoPointItem<
     if (this.resizesAsBox() || this.rotation !== 0) {
       return true;
     }
-    return axis === "x" ? this.x1 !== this.x2 : this.y1 !== this.y2;
+    const { width, height } = pointsBounds(this.segment());
+    return (axis === "x" ? width : height) > 0;
   }
 
   /**
@@ -281,12 +270,7 @@ export abstract class TwoPointItem<
     if (!outer) {
       return null;
     }
-    const inner = {
-      x: Math.min(this.x1, this.x2),
-      y: Math.min(this.y1, this.y2),
-      width: Math.abs(this.x2 - this.x1),
-      height: Math.abs(this.y2 - this.y1),
-    };
+    const inner = pointsBounds(this.segment());
     // Along one axis: the room left for the segment once the stroke and
     // decorations sticking out on both sides are taken off, centred.
     const fit = (
@@ -315,12 +299,13 @@ export abstract class TwoPointItem<
       inner.height
     );
     const to = { x, y, width, height };
-    const p1 = mapPoint({ x: this.x1, y: this.y1 }, inner, to);
-    const p2 = mapPoint({ x: this.x2, y: this.y2 }, inner, to);
-    return { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y } as Partial<T>;
+    return this.mapPoints((point) => mapPoint(point, inner, to));
   }
 
-  /** The segment between the two points, along which lines are outlined. */
+  /**
+   * The path between the two points, along which lines are outlined: a
+   * straight segment here, the flattened curve of a bent line.
+   */
   protected segment(): Point[] {
     return [
       { x: this.x1, y: this.y1 },
@@ -359,11 +344,13 @@ export abstract class TwoPointItem<
    * merely its (possibly large and mostly empty) bounding box.
    */
   protected isSegmentHitByEraser(x: number, y: number, radius: number): boolean {
-    const distance = distanceToSegment(
-      { x, y },
-      { x: this.x1, y: this.y1 },
-      { x: this.x2, y: this.y2 }
-    );
-    return distance <= radius + this.halfStrokeWidth();
+    const path = this.segment();
+    const reach = radius + this.halfStrokeWidth();
+    for (let i = 1; i < path.length; i++) {
+      if (distanceToSegment({ x, y }, path[i - 1], path[i]) <= reach) {
+        return true;
+      }
+    }
+    return false;
   }
 }

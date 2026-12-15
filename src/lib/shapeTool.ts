@@ -6,6 +6,7 @@ import { getIconSvg, type IconName } from "./icons";
 import type { WhiteboardItem, WhiteboardItemType } from "./item";
 import type { Point, RoughCanvasOptions } from "./types";
 import { validate, type Validator } from "./validate";
+import { SegmentItem } from "./segmentItem";
 
 import "../components/colorSelect";
 
@@ -224,6 +225,26 @@ export abstract class ShapeTool<
           change({ strokeWidth: parseInt(target.value, 10) });
         }}
       />
+      ${item instanceof SegmentItem && item.getCurve() !== null
+        ? html`<p>${i18n.t("tool-options-curve")}</p>
+            <input
+              class="width-100-percent"
+              type="range"
+              aria-label=${i18n.t("tool-options-curve")}
+              min="-100"
+              max="100"
+              step="5"
+              .value=${String(item.getCurve())}
+              @input=${(e: Event) => {
+                const update = item.curveOperation(
+                  parseInt((e.target as HTMLInputElement).value, 10)
+                );
+                if (update) {
+                  whiteboard.partialItemUpdateById(item.getId(), update);
+                }
+              }}
+            />`
+        : null}
       <p>${i18n.t("tool-options-stroke")}</p>
       ${this.renderColorSelect(
         i18n.t("tool-options-stroke"),

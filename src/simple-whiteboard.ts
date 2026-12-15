@@ -36,7 +36,7 @@ import { normalizeDegrees } from "./lib/rotation";
 import { clearArea, panToReveal, type ViewRect } from "./lib/clearArea";
 import { ClipboardController } from "./controllers/clipboard";
 import { ContextMenuController } from "./controllers/contextMenu";
-import { HIT_TOLERANCE } from "./lib/canvas";
+import { HIT_TOLERANCE, RESIZE_HANDLE_HIT_SIZE } from "./lib/canvas";
 import { clientToElement, isApple, defineElement } from "./lib/dom";
 import { MAX_COORDINATE } from "./lib/validate";
 import { styles } from "./styles";
@@ -713,8 +713,10 @@ export class SimpleWhiteboard extends LitElement {
   }
 
   /**
-   * Double-clicking (or double-tapping) a text or a sticky note with the
-   * selection tool edits it.
+   * Double-clicking (or double-tapping) with the selection tool reshapes an
+   * item that does something with it (a line adds a bend, or takes one
+   * away: see `doubleClickOperation()`), as one undo step, or else edits it
+   * (a text, a sticky note).
    *
    * @internal
    */
@@ -727,6 +729,19 @@ export class SimpleWhiteboard extends LitElement {
     }
     const { x, y } = this.coordsContext.convertFromCanvas(e.offsetX, e.offsetY);
     const item = this.getItemAt(x, y);
+    // The selected item first: its handles can stick out of its line.
+    const tolerance = RESIZE_HANDLE_HIT_SIZE / 2 / this.coordsContext.getZoom();
+    for (const target of [this.getSelectedItem(), item]) {
+      const local = target?.toLocal(x, y);
+      const update =
+        local && target!.doubleClickOperation(local.x, local.y, tolerance);
+      if (update) {
+        const id = target!.getId();
+        this.batch(() => this.partialItemUpdateById(id, update, true));
+        this.setSelectedItemId(id);
+        return;
+      }
+    }
     if (item) {
       this.editItem(item.getId());
     }

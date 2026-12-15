@@ -68,6 +68,7 @@
   "tool-options-size": "Tamaño",
   "tool-options-stroke": "Trazo",
   "tool-options-stroke-width": "Grosor del trazo",
+  "tool-options-curve": "Curvatura",
   "tool-options-width": "Ancho",
   "tool-pointer-no-item-selected": "Haz clic en un objeto para seleccionarlo, o arrastra alrededor de varios. Mantén Mayús para añadir a la selección.",
   "tool-sticky-edit": "Editar nota",

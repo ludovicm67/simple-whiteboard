@@ -47,8 +47,12 @@ const EDGE_HANDLE_THICKNESS = 6;
  */
 const EDGE_HANDLE_MIN_SIDE = 64;
 
-/** The round handles at the ends of a line or an arrow. */
+/** The round handles at the ends of a line or an arrow, and on its bends. */
 const POINT_HANDLE_RADIUS = 5;
+
+/** The handles in the middle of each piece of a line, which add a bend. */
+const ADD_HANDLE_RADIUS = 3.5;
+const ADD_HANDLE_ALPHA = 0.6;
 
 /** The colours the selection is drawn with, from the whiteboard's tokens. */
 export interface SelectionColors {
@@ -121,7 +125,8 @@ const drawUnrotatedSelection = (
           x,
           y,
           colors,
-          handle.name === options.hoveredHandle
+          handle.name === options.hoveredHandle,
+          handle.kind === "add"
         );
       });
     }
@@ -374,12 +379,19 @@ const drawPointHandle = (
   x: number,
   y: number,
   colors: SelectionColors,
-  hovered: boolean
+  hovered: boolean,
+  adds = false
 ): void => {
-  const radius = POINT_HANDLE_RADIUS + (hovered ? HANDLE_HOVER_GROWTH / 2 : 0);
+  // A handle that adds a bend is smaller and faint until hovered.
+  const radius =
+    (adds ? ADD_HANDLE_RADIUS : POINT_HANDLE_RADIUS) +
+    (hovered ? HANDLE_HOVER_GROWTH / 2 : 0);
+  context.save();
+  context.globalAlpha = adds && !hovered ? ADD_HANDLE_ALPHA : 1;
   context.beginPath();
   context.arc(x, y, radius, 0, Math.PI * 2);
   paintHandle(context, colors, hovered);
+  context.restore();
 };
 
 /** Fill opacity of the selection rectangle drawn by dragging. */
