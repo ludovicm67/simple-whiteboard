@@ -2,9 +2,9 @@ import type { Drawable } from "roughjs/bin/core";
 import type { RoughGenerator } from "roughjs/bin/generator";
 import {
   SEGMENT_DATA,
-  TwoPointItem,
-  type TwoPointItemType,
-} from "../../lib/twoPointItem";
+  SegmentItem,
+  type SegmentItemType,
+} from "../../lib/segmentItem";
 import type { BoundingRect, Point } from "../../lib/types";
 import type { Validator } from "../../lib/validate";
 
@@ -20,14 +20,14 @@ export const itemBuilder = (item: LineItemType, id?: string) =>
   new LineItem(item, id);
 
 /**
- * Type for a line item: its two ends.
+ * Type for a line item: its two ends, and the bends it curves through.
  */
-export interface LineItemType extends TwoPointItemType {}
+export interface LineItemType extends SegmentItemType {}
 
 /**
  * Class for a line item.
  */
-export class LineItem extends TwoPointItem<LineItemType> {
+export class LineItem extends SegmentItem<LineItemType> {
   public override getType(): string {
     return LINE_ITEM_TYPE;
   }
@@ -37,21 +37,18 @@ export class LineItem extends TwoPointItem<LineItemType> {
   }
 
   protected override buildDrawables(generator: RoughGenerator): Drawable[] {
-    return [generator.line(this.x1, this.y1, this.x2, this.y2, this.options)];
+    return [this.shaft(generator, this.options)];
   }
 
   /**
-   * The segment, widened by the stroke that straddles it.
+   * The line, widened by the stroke that straddles it.
    */
   public override getBoundingBox(): BoundingRect {
-    return this.strokedBoxAround([
-      { x: this.x1, y: this.y1 },
-      { x: this.x2, y: this.y2 },
-    ]);
+    return this.strokedBoxAround(this.segment());
   }
 
   /**
-   * A line is only "touched" when the eraser gets close to the segment itself,
+   * A line is only "touched" when the eraser gets close to the line itself,
    * not merely to its (possibly large and mostly empty) bounding box.
    */
   public override isHitByEraser(x: number, y: number, radius: number): boolean {

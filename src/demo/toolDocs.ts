@@ -64,6 +64,17 @@ const roughOptions = (fill: boolean, strokeWidth: number): FieldDoc => ({
       : "."),
 });
 
+/** The optional bends of a line or an arrow. */
+const BENDS: FieldDoc = {
+  name: "points",
+  type: "array of {x, y}",
+  required: false,
+  meaning:
+    "Bends between the two ends, in order, world units: the line curves " +
+    "smoothly through each of them. Up to 100; leave it out for a straight " +
+    "line.",
+};
+
 const corners = (what: string): FieldDoc[] => [
   {
     name: "x1",
@@ -170,9 +181,9 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
     ],
   },
   line: {
-    summary: "Straight line between two points.",
+    summary: "Line between two points, straight or curving through bends.",
     drawsItems: true,
-    fields: [...corners("end"), roughOptions(false, 1)],
+    fields: [...corners("end"), BENDS, roughOptions(false, 1)],
     examples: [
       {
         type: "line",
@@ -193,12 +204,16 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
       "A line has no rotation of its own: turn it by moving its ends " +
         "(rotation must be left out or 0).",
       "An X mark is two lines: (x1, y1)-(x2, y2) and (x1, y2)-(x2, y1).",
+      "A bend at the middle, pushed sideways, bows the line into an arc; " +
+        "several bends make waves.",
     ],
   },
   arrow: {
-    summary: "Straight arrow from (x1, y1) to (x2, y2), head at (x2, y2).",
+    summary:
+      "Arrow from (x1, y1) to (x2, y2), head at (x2, y2); straight or " +
+      "curving through bends.",
     drawsItems: true,
-    fields: [...corners("end"), roughOptions(false, 2)],
+    fields: [...corners("end"), BENDS, roughOptions(false, 2)],
     examples: [
       {
         type: "arrow",
@@ -214,9 +229,21 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
           options: { stroke: "#135aa0", strokeWidth: 2, roughness: 0.5 },
         },
       },
+      {
+        type: "arrow",
+        data: {
+          x1: -100,
+          y1: 0,
+          x2: 100,
+          y2: 0,
+          points: [{ x: 0, y: -60 }],
+          options: {},
+        },
+      },
     ],
     tips: [
-      "The arrowhead is drawn at the second point (x2, y2).",
+      "The arrowhead is drawn at the second point (x2, y2), along the end " +
+        "of the curve when it has bends.",
       "Like a line, an arrow has no rotation (leave it out or 0).",
       "draw_diagram draws boxes, labels and arrows between them for you.",
     ],

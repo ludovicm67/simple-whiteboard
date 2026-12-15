@@ -66,6 +66,7 @@
   "tool-options-size": "Tamanho",
   "tool-options-stroke": "Traço",
   "tool-options-stroke-width": "Espessura do traço",
+  "tool-options-curve": "Curvatura",
   "tool-options-width": "Largura",
   "tool-pointer-no-item-selected": "Clique em um item para selecioná-lo, ou arraste ao redor de vários. Segure Shift para adicionar à seleção.",
   "tool-sticky-edit": "Editar nota",

@@ -84,7 +84,7 @@ const resizeCursor = (
   handle: ResizeHandle,
   box: { x: number; y: number; width: number; height: number } | null
 ): string => {
-  if (!box) {
+  if (!box || handle.kind) {
     return "pointer";
   }
 
@@ -553,6 +553,7 @@ export class PointerTool extends WhiteboardTool<PointerItem> {
       if (partialUpdate === null) {
         return;
       }
+      this.resizeHandleName = item.followingResizeHandle(this.resizeHandleName);
       whiteboard.partialItemUpdateById(this.clickedItemId, partialUpdate);
     }
   }

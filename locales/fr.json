@@ -68,6 +68,7 @@
   "tool-options-size": "Taille",
   "tool-options-stroke": "Couleur de trait",
   "tool-options-stroke-width": "Largeur de trait",
+  "tool-options-curve": "Courbure",
   "tool-options-width": "Largeur",
   "tool-pointer-no-item-selected": "Cliquez sur un élément pour le sélectionner, ou tracez un cadre autour de plusieurs. Maintenez Maj pour ajouter à la sélection.",
   "tool-sticky-edit": "Modifier la note",

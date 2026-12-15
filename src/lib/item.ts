@@ -272,6 +272,35 @@ export abstract class WhiteboardItem<T extends WhiteboardItemType>
   }
 
   /**
+   * The handle a drag goes on with once `relativeResizeOperation()` has
+   * applied it: the middle of a line, dragged, becomes the bend it added.
+   * The same handle by default.
+   *
+   * @param name The handle being dragged.
+   */
+  public followingResizeHandle(name: string): string {
+    return name;
+  }
+
+  /**
+   * The update a double-click with the selection tool makes at a point of
+   * the item, in its own frame (see `toLocal()`): a line adds a bend there,
+   * or takes one away. `null`, the default, edits the item instead, when its
+   * tool can (see `canEditItem()`).
+   *
+   * @param _x The x-coordinate of the double-click, in world units.
+   * @param _y The y-coordinate of the double-click, in world units.
+   * @param _tolerance How far from a point still counts, in world units.
+   */
+  public doubleClickOperation(
+    _x: number,
+    _y: number,
+    _tolerance: number
+  ): Partial<T> | null {
+    return null;
+  }
+
+  /**
    * Whether the item is resized with the eight handles of its selection box
    * (corners and edges), through `resizeToBox()`, rather than with its own
    * `getResizeHandles()` and `relativeResizeOperation()`.
