@@ -17,6 +17,17 @@ jobs:
     permissions:
       contents: read
 
+  # The site, deployed once CI passes, beside the release (whose outcome it
+  # does not wait for).
+  pages:
+    name: Pages
+    needs: ci
+    uses: ./.github/workflows/pages.yaml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
   # The package is built here, without any write access, and handed to the
   # release job: the build tools and their dependencies never run next to
   # the credentials that can push and publish.
