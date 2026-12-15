@@ -238,7 +238,8 @@
               <thead><tr><th>Keys</th><th>Where</th><th>What they do</th></tr></thead>
               <tbody>
                 <tr><td><kbd>Enter</kbd> / <kbd>Space</kbd></td><td>Toolbar</td><td>Pick a tool. <kbd>Enter</kbd> or <kbd>Space</kbd> again on a drawing tool adds its shape and moves the focus to the board.</td></tr>
-                <tr><td><kbd>Enter</kbd></td><td>Board, with a drawing tool</td><td>Add the tool&rsquo;s shape in the middle of the part of the view the panels leave uncovered. The rectangle, circle, line, arrow, text and sticky note tools draw this way; texts and sticky notes open for typing.</td></tr>
+                <tr><td><kbd>Enter</kbd></td><td>Board, with a drawing tool</td><td>Add the tool&rsquo;s shape in the middle of the part of the view the panels leave uncovered. The rectangle, circle, line, arrow, text and sticky note tools draw this way; texts and sticky notes open for typing. With the pen, it starts a stroke there instead (below).</td></tr>
+                <tr><td>Arrow keys (<kbd>Shift</kbd> for bigger steps)</td><td>Board, while drawing a stroke from the keyboard</td><td>Draw with the pen tip, shown as a ring; two arrow keys held together draw a diagonal, and the view pans at its edges. <kbd>Enter</kbd> or <kbd>Space</kbd> finishes the stroke, <kbd>Escape</kbd> takes it back, and a click ends it.</td></tr>
                 <tr><td><kbd>Enter</kbd> / <kbd>Space</kbd> (<kbd>Shift</kbd> for previous)</td><td>Board</td><td>Select the next item, brought into view.</td></tr>
                 <tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>A</kbd></td><td>Board</td><td>Select every item.</td></tr>
                 <tr><td>Arrow keys (<kbd>Shift</kbd> for bigger steps)</td><td>Board</td><td>Move the selection, or pan the view.</td></tr>
@@ -294,7 +295,7 @@
             <li>Windows high-contrast (forced colours) mode keeps the chosen tool, colour and zoom level visible.</li>
             <li>Menus and panels skip their animations when the system asks for reduced motion.</li>
             <li>Resize handles (corners, sides and the ends of lines) and the rotation handle are 24&nbsp;px targets (WCAG 2.2 target size) at any zoom; on an item too small for them, they shrink, so the item can still be dragged.</li>
-            <li>Alternatives to dragging (WCAG 2.2 dragging movements): a click with a shape tool adds the shape, the <strong>Width</strong> and <strong>Height</strong> fields of the options panel resize the selection, its <strong>Rotation</strong> field turns the selected item to any angle (and gives a line any slope), a click with the move tool centres the view and <strong>Fit to content</strong> (zoom list) shows every item, two clicks pick an area to export, and Cut then Paste from the context menu moves items to where it was opened. Freehand drawing and erasing trace a path, which only a drag can, and the Rotation field is for a single item: several items turned together go by quarter turns from the context menu, or to any angle with the rotation handle.</li>
+            <li>Alternatives to dragging (WCAG 2.2 dragging movements): a click with a shape tool adds the shape, the <strong>Width</strong> and <strong>Height</strong> fields of the options panel resize the selection, its <strong>Rotation</strong> field turns the selected item to any angle (and gives a line any slope), a click with the move tool centres the view and <strong>Fit to content</strong> (zoom list) shows every item, two clicks pick an area to export, and Cut then Paste from the context menu moves items to where it was opened. Erasing traces a path, which only a drag can (<kbd>Delete</kbd> removes the selection instead), freehand drawing does too unless it is traced with the arrow keys, and the Rotation field is for a single item: several items turned together go by quarter turns from the context menu, or to any angle with the rotation handle.</li>
             <li>On a narrow board the options panel takes at most 40% of the height, and scrolls, and the menu&rsquo;s submenus open inside it; menus and lists fit short boards and scroll.</li>
           </ul>
           <p>
@@ -967,7 +968,7 @@ customElements.<span class="c-fn">define</span>(
           <h3>Accessible by default</h3>
           <ul>
             <li>The button uses the <code>tool-tooltip-&lt;name&gt;</code> translation, or the tool&rsquo;s name, capitalized (&ldquo;Dot&rdquo;); announcements name its items with <code>item-&lt;name&gt;</code>, or the button&rsquo;s label. Add your own translations to the board&rsquo;s i18next instance: <code>board.getI18nContext().getInstance().addResource("fr", "translation", "item-dot", "Point")</code>.</li>
-            <li>Return the press and release points of a drag from <code>keyboardGesture(center)</code>, so <kbd>Enter</kbd> draws with the tool; leave it returning <code>null</code> for tools a single drag cannot express. Make a click do something too (as the dot does), so drawing needs no drag.</li>
+            <li>Return the press and release points of a drag from <code>keyboardGesture(center)</code>, so <kbd>Enter</kbd> draws with the tool; leave it returning <code>null</code> for tools a single drag cannot express. A tool that draws along a path returns <code>true</code> from <code>keyboardStroke()</code> instead: <kbd>Enter</kbd> then presses in the middle of the view, each arrow key replays a move of the pointer and <kbd>Enter</kbd> releases it. Make a click do something too (as the dot does), so drawing needs no drag.</li>
             <li>An item that resizes as a box gets the <strong>Width</strong> and <strong>Height</strong> fields, the handles and <kbd>Alt</kbd>+arrow keys.</li>
             <li>Return <code>true</code> from <code>isAction()</code> when the button runs a one-off action (like Clear) instead of switching to a mode, so it is not announced as a toggle. Pressing it runs <code>onToolSelected()</code>, and the active tool stays.</li>
             <li>Use <code>announce(message)</code> on the board for anything else worth saying.</li>
@@ -989,7 +990,7 @@ customElements.<span class="c-fn">define</span>(
                 <tr><td><code>isBlankData(data)</code></td><td>Whether an item&rsquo;s data holds nothing worth keeping (the text tool: no characters). Undo and redo never bring back an item in that state. False by default.</td></tr>
                 <tr><td><code>pasteFiles(files, at?)</code>, <code>pasteText(text, at?)</code></td><td>Take content pasted from other apps (and files dropped on the board, with <code>at</code> where they are dropped); return <code>true</code> when handled.</td></tr>
                 <tr><td><code>validateData(data)</code></td><td>What is wrong with an item&rsquo;s data from outside, or <code>null</code>.</td></tr>
-                <tr><td><code>keyboardGesture(center)</code>, <code>isAction()</code></td><td>Keyboard drawing and action buttons (above).</td></tr>
+                <tr><td><code>keyboardGesture(center)</code>, <code>keyboardStroke()</code>, <code>isAction()</code></td><td>Keyboard drawing and action buttons (above).</td></tr>
               </tbody>
             </table>
           </div>

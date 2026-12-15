@@ -99,6 +99,18 @@ export abstract class WhiteboardTool<
   }
 
   /**
+   * Whether the tool draws freehand from the keyboard: Enter presses the
+   * pointer down in the middle of the view, the arrow keys move it (and the
+   * board replays each step as a pointer move), and Enter or Space releases
+   * it; Escape takes the stroke back. For tools that draw along a path,
+   * which a single drag (see `keyboardGesture()`) cannot describe. `false` by
+   * default.
+   */
+  public keyboardStroke(): boolean {
+    return false;
+  }
+
+  /**
    * Get the name of the tool.
    * It's the name that will be used to identify the tool internally.
    * It should be unique, and it is also the type of the items the tool

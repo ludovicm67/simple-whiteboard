@@ -136,9 +136,14 @@ export class ToolbarController implements ReactiveController {
     buttons[next].focus();
   }
 
-  /** Whether a tool can draw from the keyboard (see `keyboardGesture()`). */
+  /**
+   * Whether a tool can draw from the keyboard (see `keyboardGesture()` and
+   * `keyboardStroke()`).
+   */
   private drawsFromKeyboard(tool: AnyTool): boolean {
-    return tool.keyboardGesture?.({ x: 0, y: 0 }) != null;
+    return (
+      !!tool.keyboardStroke?.() || tool.keyboardGesture?.({ x: 0, y: 0 }) != null
+    );
   }
 
   /**
@@ -175,6 +180,13 @@ export class ToolbarController implements ReactiveController {
     this.bridge.drawWithKeyboard();
   }
 
+  /** What Enter does next with a tool that draws from the keyboard. */
+  private drawHint(tool: AnyTool | undefined): string {
+    return this.board
+      .getI18nContext()
+      .t(tool?.keyboardStroke?.() ? "toolbar-stroke-hint" : "toolbar-draw-hint");
+  }
+
   /** The tooltip shown while a tool button has the focus. */
   private focusLabel(toolName: string, tool: AnyTool): string {
     const label = this.label(toolName);
@@ -184,7 +196,7 @@ export class ToolbarController implements ReactiveController {
     ) {
       return label;
     }
-    return `${label}\n${this.board.getI18nContext().t("toolbar-draw-hint")}`;
+    return `${label}\n${this.drawHint(tool)}`;
   }
 
   /**
@@ -281,7 +293,7 @@ export class ToolbarController implements ReactiveController {
     >
       ${tools}
       <span id="toolbar-draw-hint" hidden
-        >${board.getI18nContext().t("toolbar-draw-hint")}</span
+        >${this.drawHint(board.getToolInstance(currentTool))}</span
       >
     </div>`;
   }

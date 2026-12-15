@@ -68,6 +68,150 @@ test.describe("drawing from the keyboard", () => {
     ).toBe(0);
   });
 
+  test("Enter with the pen draws a stroke traced with the arrow keys", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await focusCanvas(page, "pen");
+    const stroke = () =>
+      page.evaluate(() => {
+        const app = document.getElementById("app") as any;
+        const area = app.getClearViewRect();
+        const center = app
+          .getCoordsContext()
+          .convertFromCanvas(
+            (area.left + area.right) / 2,
+            (area.top + area.bottom) / 2
+          );
+        const items = app.getItems();
+        const path = items.at(-1)?.export().data.path ?? [];
+        return {
+          count: items.length,
+          interacting: app.isInteracting(),
+          start: path[0] && {
+            x: path[0].x - center.x,
+            y: path[0].y - center.y,
+          },
+          end: path.at(-1) && {
+            x: path.at(-1).x - center.x,
+            y: path.at(-1).y - center.y,
+          },
+          points: path.length,
+        };
+      });
+
+    await page.keyboard.press("Enter");
+    await expect.poll(() => status(page)).toContain("arrow keys draw");
+    expect(await stroke()).toMatchObject({
+      count: 1,
+      interacting: true,
+      start: { x: 0, y: 0 },
+    });
+
+    // Right 5 steps, down with Shift once, then diagonally with two keys.
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press("ArrowRight");
+    }
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.down("ArrowLeft");
+    await page.keyboard.down("ArrowUp");
+    await page.keyboard.up("ArrowUp");
+    await page.keyboard.up("ArrowLeft");
+    await expect.poll(async () => (await stroke()).end).toBeTruthy();
+    const drawn = await stroke();
+    // 30 right, 30 down, 6 left, then (with Up held too) one diagonal step
+    // of 6 up and left.
+    const d = 6 / Math.SQRT2;
+    expect(drawn.end!.x).toBeCloseTo(30 - 6 - d, 0);
+    expect(drawn.end!.y).toBeCloseTo(30 - d, 0);
+    expect(drawn.points).toBeGreaterThan(20);
+
+    // Undo waits for the stroke to end.
+    await page.keyboard.press("ControlOrMeta+z");
+    expect((await stroke()).count).toBe(1);
+
+    await page.keyboard.press("Enter");
+    await expect.poll(() => status(page)).toBe("Drawing added");
+    expect((await stroke()).interacting).toBe(false);
+
+    // One undo step.
+    await page.keyboard.press("ControlOrMeta+z");
+    expect((await stroke()).count).toBe(0);
+
+    // Escape takes a stroke back; Space ends one too.
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Escape");
+    expect(await stroke()).toMatchObject({ count: 0, interacting: false });
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press(" ");
+    expect(await stroke()).toMatchObject({ count: 1, interacting: false });
+  });
+
+  test("a stroke drawn with the keyboard pans the view at its edge, and ends with a click", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await focusCanvas(page, "pen");
+    const view = () =>
+      page.evaluate(() =>
+        (document.getElementById("app") as any).getCoordsContext().getCoords()
+      );
+    const before = await view();
+    await page.keyboard.press("Enter");
+    // Far more than half the view's width to the right.
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press("Shift+ArrowRight");
+    }
+    const after = await view();
+    expect(after.x).toBeLessThan(before.x);
+    const result = await page.evaluate(() => {
+      const app = document.getElementById("app") as any;
+      const path = app.getItems()[0].export().data.path;
+      return {
+        width: path.at(-1).x - path[0].x,
+        interacting: app.isInteracting(),
+      };
+    });
+    // Every step drew, the ones that panned too.
+    expect(result.width).toBeCloseTo(40 * 30, 0);
+    expect(result.interacting).toBe(true);
+
+    // A press of the pointer ends it, and draws the next stroke.
+    const canvas = page.locator("simple-whiteboard canvas");
+    await canvas.click({ position: { x: 50, y: 300 } });
+    expect(
+      await page.evaluate(() => {
+        const app = document.getElementById("app") as any;
+        return [app.getItems().length, app.isInteracting()];
+      })
+    ).toEqual([2, false]);
+  });
+
+  test("Enter on the chosen pen says how to draw, and starts a stroke", async ({
+    page,
+  }) => {
+    await openApp(page);
+    const board = page.locator("simple-whiteboard");
+    await board
+      .getByRole("toolbar")
+      .getByRole("button", { name: "Draw", exact: true })
+      .focus();
+    await page.keyboard.press("Enter");
+    await expect(board.locator("#tools-tooltip")).toContainText(
+      "with the arrow keys"
+    );
+    await expect(board.locator("#toolbar-draw-hint")).toHaveText(
+      /with the arrow keys/
+    );
+    await page.keyboard.press("Enter");
+    await expect(board.locator("canvas")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => status(page)).toBe("Drawing added");
+  });
+
   test("Enter adds a circle, then walks the items with the pointer", async ({
     page,
   }) => {
