@@ -1261,6 +1261,11 @@ export class SimpleWhiteboard extends LitElement {
     return this.i18nContext;
   }
 
+  /**
+   * Every item as plain JSON, to save the board or to bring a peer up to
+   * date. Not a text or sticky note opened and not typed into yet: peers
+   * only hear of it once it holds something.
+   */
   public exportItems(): ExportedWhiteboardItem<WhiteboardItemType>[] {
     return this.store.exportItems();
   }
