@@ -117,12 +117,14 @@ test.describe("drawing from the keyboard", () => {
     await page.keyboard.down("ArrowUp");
     await page.keyboard.up("ArrowUp");
     await page.keyboard.up("ArrowLeft");
-    await expect.poll(async () => (await stroke()).end).toBeTruthy();
-    const drawn = await stroke();
     // 30 right, 30 down, 6 left, then (with Up held too) one diagonal step
-    // of 6 up and left.
+    // of 6 up and left. The stroke gets its new points once a frame: wait
+    // for the last ones.
     const d = 6 / Math.SQRT2;
-    expect(drawn.end!.x).toBeCloseTo(30 - 6 - d, 0);
+    await expect
+      .poll(async () => (await stroke()).end?.x)
+      .toBeCloseTo(30 - 6 - d, 0);
+    const drawn = await stroke();
     expect(drawn.end!.y).toBeCloseTo(30 - d, 0);
     expect(drawn.points).toBeGreaterThan(20);
 
@@ -166,17 +168,22 @@ test.describe("drawing from the keyboard", () => {
     }
     const after = await view();
     expect(after.x).toBeLessThan(before.x);
-    const result = await page.evaluate(() => {
-      const app = document.getElementById("app") as any;
-      const path = app.getItems()[0].export().data.path;
-      return {
-        width: path.at(-1).x - path[0].x,
-        interacting: app.isInteracting(),
-      };
-    });
-    // Every step drew, the ones that panned too.
-    expect(result.width).toBeCloseTo(40 * 30, 0);
-    expect(result.interacting).toBe(true);
+    // Every step drew, the ones that panned too (once the last frame gave
+    // the stroke its points).
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const app = document.getElementById("app") as any;
+          const path = app.getItems()[0].export().data.path;
+          return path.at(-1).x - path[0].x;
+        })
+      )
+      .toBeCloseTo(40 * 30, 0);
+    expect(
+      await page.evaluate(() =>
+        (document.getElementById("app") as any).isInteracting()
+      )
+    ).toBe(true);
 
     // A press of the pointer ends it, and draws the next stroke.
     const canvas = page.locator("simple-whiteboard canvas");
