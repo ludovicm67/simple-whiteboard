@@ -53,6 +53,13 @@ export abstract class ShapeTool<
   private startedAt: Point | null = null;
   private backAtStart = false;
 
+  /**
+   * While the Curve field is being moved: the bends the line had before, to
+   * bend it from (see `curveOperation()`), and the ones it was last given.
+   * Bends changed some other way (a drag, an undo) start afresh.
+   */
+  private curveFrom: { id: string; from: Point[]; last: string } | null = null;
+
   constructor(
     simpleWhiteboardInstance: SimpleWhiteboard,
     itemBuilder: (item: any, id?: string) => ItemType,
@@ -236,13 +243,28 @@ export abstract class ShapeTool<
               step="5"
               .value=${String(item.getCurve())}
               @input=${(e: Event) => {
+                const id = item.getId();
+                const bends = item.getBends();
+                let started = this.curveFrom;
+                if (
+                  started?.id !== id ||
+                  started.last !== JSON.stringify(bends)
+                ) {
+                  started = { id, from: bends, last: "" };
+                }
                 const update = item.curveOperation(
-                  parseInt((e.target as HTMLInputElement).value, 10)
+                  parseInt((e.target as HTMLInputElement).value, 10),
+                  started.from
                 );
                 if (update) {
-                  whiteboard.partialItemUpdateById(item.getId(), update);
+                  started.last = JSON.stringify(
+                    (update as { points?: Point[] }).points ?? []
+                  );
+                  this.curveFrom = started;
+                  whiteboard.partialItemUpdateById(id, update);
                 }
               }}
+              @blur=${() => (this.curveFrom = null)}
             />`
         : null}
       <p>${i18n.t("tool-options-stroke")}</p>

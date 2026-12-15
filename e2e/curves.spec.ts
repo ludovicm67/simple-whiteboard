@@ -177,6 +177,69 @@ test("the Curve field bows the selected line, and straightens it", async ({
   await expect(slider).toHaveValue("100");
 });
 
+test("the Curve field keeps every bend, and the shape they make", async ({
+  page,
+}) => {
+  // Two bends: 60 above the line, then 30 below it (half as far).
+  const bends = [
+    { x: -75, y: -60 },
+    { x: 75, y: 30 },
+  ];
+  await load(page, [segment("l", "line", { points: bends })], ["l"]);
+  const slider = page
+    .locator("simple-whiteboard .tools-options")
+    .getByRole("slider", { name: "Curve" });
+  // The farthest bend counts: 60 of half the length (150), upwards.
+  await expect(slider).toHaveValue("-40");
+  const set = (value: number) =>
+    slider.evaluate((input: HTMLInputElement, v) => {
+      input.value = String(v);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }, value);
+
+  await slider.focus();
+  // Twice as bent: both bends, twice as far, where they were along the line.
+  await set(-80);
+  expect(rounded((await data(page)).points)).toEqual([
+    { x: -75, y: -120 },
+    { x: 75, y: 60 },
+  ]);
+  // Flat: the bends stay, on the line.
+  await set(0);
+  expect(rounded((await data(page)).points)).toEqual([
+    { x: -75, y: 0 },
+    { x: 75, y: 0 },
+  ]);
+  // And back: the same shape again, the other way round.
+  await set(40);
+  expect(rounded((await data(page)).points)).toEqual([
+    { x: -75, y: 60 },
+    { x: 75, y: -30 },
+  ]);
+
+  // Once the field is left, bends that lie flat are lifted into an arc.
+  await set(0);
+  await slider.blur();
+  await slider.focus();
+  await set(100);
+  const arc = rounded((await data(page)).points)!;
+  expect(arc.map(({ x }) => x)).toEqual([-75, 75]);
+  // Halfway to each end: three quarters of the way up, on the same side.
+  expect(arc.map(({ y }) => y)).toEqual([113, 113]);
+  await expect(slider).toHaveValue("75");
+
+  // A drag between two moves of the field is kept: the field bends that.
+  await drag(page, [75, 113], [75, 0]);
+  await set(50);
+  const after = rounded((await data(page)).points)!;
+  expect(after[1].y).toBe(0);
+  expect(after[0].y).toBe(75);
+
+  // One undo step per move.
+  await call(page, "undo");
+  expect(rounded((await data(page)).points)![0].y).toBe(113);
+});
+
 test("bends follow the line when it is moved, turned or resized", async ({
   page,
 }) => {

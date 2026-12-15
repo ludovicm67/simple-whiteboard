@@ -61,6 +61,11 @@ export abstract class SegmentItem<
     this.bends = copy(item.points);
   }
 
+  /** The bends between the two ends, in order (a copy). */
+  public getBends(): Point[] {
+    return copy(this.bends);
+  }
+
   /** The two ends with the bends between them, in order. */
   protected allPoints(): Point[] {
     return [
@@ -173,8 +178,9 @@ export abstract class SegmentItem<
   }
 
   /**
-   * The middle of the straight line between the ends, the way across it,
-   * and half its length. `null` when the ends meet.
+   * The middle of the straight line between the ends, the way along it and
+   * the way across it (both of length 1), and half its length. `null` when
+   * the ends meet.
    */
   private chord() {
     const dx = this.x2 - this.x1;
@@ -183,6 +189,7 @@ export abstract class SegmentItem<
     return length
       ? {
           middle: { x: this.x1 + dx / 2, y: this.y1 + dy / 2 },
+          along: { x: dx / length, y: dy / length },
           across: { x: -dy / length, y: dx / length },
           half: length / 2,
         }
@@ -190,41 +197,70 @@ export abstract class SegmentItem<
   }
 
   /**
-   * How far the line bows out of the straight line between its ends, from
-   * -100 to 100 (half its length, to one side or the other): what the Curve
-   * field of the options panel shows. Its most bent bend counts. `null` when
-   * the ends meet.
+   * How far each bend stands out of the straight line between the ends, to
+   * one side (positive) or the other, and the farthest of them.
    */
-  public getCurve(): number | null {
-    const chord = this.chord();
-    if (!chord) {
-      return null;
-    }
-    const { middle, across, half } = chord;
-    let curve = 0;
-    for (const { x, y } of this.bends) {
-      const bow =
-        (((x - middle.x) * across.x + (y - middle.y) * across.y) / half) * 100;
-      curve = Math.abs(bow) > Math.abs(curve) ? bow : curve;
-    }
-    return Math.round(Math.max(-100, Math.min(100, curve)));
+  private bows(points: readonly Point[]) {
+    const chord = this.chord()!;
+    const { middle, across } = chord;
+    const offsets = points.map(
+      ({ x, y }) => (x - middle.x) * across.x + (y - middle.y) * across.y
+    );
+    const most = offsets.reduce(
+      (most, offset) => (Math.abs(offset) > Math.abs(most) ? offset : most),
+      0
+    );
+    return { chord, offsets, most };
   }
 
   /**
-   * The update that bows the line by `curve` (see `getCurve()`): a single
-   * bend in the middle, or none at 0. It replaces the bends it had.
+   * How far the line bows out of the straight line between its ends, from
+   * -100 to 100 (half its length, to one side or the other): what the Curve
+   * field of the options panel shows. Its farthest bend counts. `null` when
+   * the ends meet.
    */
-  public curveOperation(curve: number): Partial<T> | null {
-    const chord = this.chord();
-    if (!chord || !Number.isFinite(curve)) {
+  public getCurve(): number | null {
+    if (!this.chord()) {
       return null;
     }
-    const { middle, across, half } = chord;
-    const bow = (Math.max(-100, Math.min(100, curve)) / 100) * half;
+    const { chord, most } = this.bows(this.bends);
+    return Math.round(Math.max(-100, Math.min(100, (most / chord.half) * 100)));
+  }
+
+  /**
+   * The update that bows the line by `curve` (see `getCurve()`), keeping its
+   * bends: each stands out of the straight line between the ends in the same
+   * proportion as before, so the shape stays, only more or less bent; at 0
+   * they all lie on it. Bends that all lie on it already are lifted into an
+   * arc, and a line with none gets one in the middle.
+   *
+   * @param curve From -100 to 100.
+   * @param from The bends to start from, rather than the line's own: those
+   * it had before the field was moved, so that going through 0 (where the
+   * bends lie flat) and back brings the same shape back.
+   */
+  public curveOperation(
+    curve: number,
+    from: readonly Point[] = this.bends
+  ): Partial<T> | null {
+    if (!this.chord() || !Number.isFinite(curve)) {
+      return null;
+    }
+    const { chord, offsets, most } = this.bows(from);
+    const { middle, along, across, half } = chord;
+    const target = (Math.max(-100, Math.min(100, curve)) / 100) * half;
+    const base = from.length ? from : [middle];
+    const points = base.map((p, i) => {
+      // An arc: the most in the middle, nothing at the ends.
+      const t =
+        ((p.x - middle.x) * along.x + (p.y - middle.y) * along.y) / half;
+      const shift = most
+        ? (offsets[i] * target) / most - offsets[i]
+        : target * Math.max(0, 1 - t * t);
+      return { x: p.x + across.x * shift, y: p.y + across.y * shift };
+    });
     return {
-      points: bow
-        ? [{ x: middle.x + across.x * bow, y: middle.y + across.y * bow }]
-        : [],
+      points: points.length === 1 && !target && !from.length ? [] : points,
     } as Partial<T>;
   }
 
