@@ -144,12 +144,10 @@ const start = async (board: SimpleWhiteboard): Promise<void> => {
   const joined = (items?: Exported[]) => {
     clearTimeout(timer);
     if (items) {
-      // Keep what this tab drew meanwhile, and its undo steps.
-      const ids = new Set(items.map((item) => item.id));
-      board.importItems(
-        [...items, ...board.exportItems().filter((item) => !ids.has(item.id))],
-        { resetHistory: false }
-      );
+      // The board received, under what this tab drew meanwhile: its undo
+      // steps stay, and so does a text still being written.
+      items.forEach((item) => board.importItem(item));
+      board.applyItemsOrder(items.map((item) => item.id));
     }
     const held = pending ?? [];
     pending = null;

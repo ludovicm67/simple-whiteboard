@@ -136,6 +136,40 @@ test("a text reaches the other tab only once it holds something", async ({
   expect(events.slice(1).map((e) => e.type)).toEqual(["partial-update"]);
 });
 
+test("a tab joining while a text is still empty does not get it", async ({
+  context,
+}) => {
+  const a = await context.newPage();
+  await openApp(a);
+  await drawShape(a, "rect", -200, -60, -120, 20);
+  await setTool(a, "text");
+  await pressCanvas(a, 100, 100);
+  await expect(editor(a)).toBeFocused();
+
+  // B joins now: it gets the board as the other tabs know it.
+  const b = await context.newPage();
+  await openApp(b);
+  await expect.poll(() => itemCount(b)).toBe(1);
+  const contents = (page: Page) =>
+    page.evaluate(() =>
+      (document.getElementById("app") as any)
+        .getItems()
+        .map((item: any) => item.export().data.content ?? item.getType())
+    );
+
+  // Left empty, the text goes from A only, and B never had it.
+  await a.keyboard.press("Escape");
+  await expect.poll(() => itemCount(a)).toBe(1);
+  expect(await contents(b)).toEqual(["rect"]);
+
+  // Typed into, a text reaches B as usual.
+  await setTool(a, "text");
+  await pressCanvas(a, 100, 100);
+  await expect(editor(a)).toBeFocused();
+  await a.keyboard.type("hi");
+  await expect.poll(() => contents(b)).toEqual(["rect", "hi"]);
+});
+
 test("dragging several items sends a partial-update for each, mirrored in the other tab", async ({
   context,
 }) => {

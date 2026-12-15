@@ -116,7 +116,11 @@ export class ItemStore {
   }
 
   exportItems(): ExportedWhiteboardItem<WhiteboardItemType>[] {
-    return this.items.map((item) => item.export());
+    // Not the items peers have not heard of (see `unsent`): a board that
+    // catches up with this list would keep them even once discarded.
+    return this.items
+      .filter((item) => !this.unsent.has(item.getId()))
+      .map((item) => item.export());
   }
 
   /** The ids in stacking order, and each one's index (see `order`). */
