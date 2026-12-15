@@ -60,8 +60,9 @@ This allows the whiteboard to be easily embedded in any web application regardle
 
 Most of what a pointer does can also be done from the keyboard, and without
 a drag, and the board tells screen-reader users what is happening. The
-exceptions: freehand drawing and erasing trace a path, which only a drag can;
-the keyboard selects one item at a time or all of them, not a few; and
+exceptions: erasing traces a path, which only a drag can (`Delete` removes
+the selection instead), as does freehand drawing unless it is traced with
+the arrow keys; the keyboard selects one item at a time or all of them, not a few; and
 several items turned together go by quarter turns (from the actions menu)
 unless the rotation handle is dragged.
 
@@ -69,6 +70,9 @@ unless the rotation handle is dragged.
   with the arrow keys) and press `Enter` again: its shape is added in the
   middle of the view and the focus moves to the board. `Enter` on the board
   does the same with the current tool. Texts and sticky notes open for typing.
+  With the pen, `Enter` starts a stroke instead: the arrow keys draw it
+  (`Shift` for bigger steps, two keys together for a diagonal) and `Enter`
+  or `Space` finishes it, `Escape` takes it back.
   What the keyboard selects, moves or edits is panned into view, clear of the
   panels.
 - **Keyboard editing.** `Enter` and `Space` walk through the items, the arrow
@@ -216,6 +220,7 @@ of the view and moves the focus to the board.
 | `Backspace`/`Delete`                      | Delete the selection                                 |
 | `Enter` or `Space` (`Shift` for previous) | Select the next, previous item                       |
 | `Enter` with a drawing tool               | Add its shape in the middle of the view              |
+| `Enter` with the pen                      | Start a stroke: arrow keys draw, `Enter`/`Space` end |
 | Arrow keys (`Shift` for bigger steps)     | Move the selection, or pan                           |
 | `Alt`+arrow keys (`Shift` for bigger steps) | Resize the selection                               |
 | `Escape`                                  | Deselect, stop editing a text, cancel an area export or a drag |

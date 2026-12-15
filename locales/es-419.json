@@ -4,7 +4,9 @@
   "tool-options-angle-invalid": "Ingresa un ángulo en grados",
   "tool-pointer-no-item-selected": "Haz clic en un objeto para seleccionarlo, o arrastra alrededor de varios. Mantén Mayús para agregar a la selección.",
   "toolbar-draw-hint": "Presiona Enter otra vez para agregar la forma en el centro de la vista",
+  "toolbar-stroke-hint": "Presiona Enter otra vez para dibujar con las flechas",
   "whiteboard-added": "Elemento agregado: {{name}}",
+  "whiteboard-stroke-started": "Dibujo: las flechas dibujan, Enter termina, Escape cancela",
   "whiteboard-area-export": "Arrastra sobre la zona que quieres exportar, o haz clic en dos esquinas opuestas. Enter exporta la selección, o toda la vista si no hay ninguna; Escape cancela.",
   "whiteboard-hint": "Presiona Enter para recorrer los elementos, {{selectAll}} para seleccionarlos todos, las flechas para mover la selección o la pizarra, Retroceso para eliminarla, Escape para deseleccionar y Mayús+F10 para más acciones. Con una herramienta de dibujo, Enter agrega su forma en el centro de la vista; Alt+flechas cambia el tamaño de la selección.",
   "whiteboard-picture-failed": "No se pudo agregar la imagen"

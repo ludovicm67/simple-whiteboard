@@ -456,6 +456,7 @@ export class SimpleWhiteboard extends LitElement {
   ): void {
     const activeTool = this.registeredTools.get(this.currentTool);
     activeTool?.drawOverlay(drawingContext);
+    this.keyboard.drawStrokeTip(drawingContext);
     this.exporter.drawMarquee(context, width, height);
   }
 

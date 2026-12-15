@@ -17,7 +17,8 @@ import {
   type BoxHandle,
 } from "../lib/selectionBox";
 import type { SimpleWhiteboard } from "../simple-whiteboard";
-import type { BoundingRect } from "../lib/types";
+import type { BoundingRect, DrawingContext, Point } from "../lib/types";
+import { themeColor } from "../lib/canvas";
 
 /**
  * The private parts of the whiteboard that the keyboard controller needs, on
@@ -44,6 +45,17 @@ const NUDGE: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 };
+
+/**
+ * How far (in CSS pixels) a step of a stroke drawn with the arrow keys goes,
+ * then with Shift, and how far apart the points it adds are: as close as
+ * those of a slow drag, for the stroke to look drawn by hand.
+ */
+const STROKE_STEP = 6;
+const STROKE_LONG_STEP = 30;
+const STROKE_SPACING = 2;
+/** How close to the edges of the view the tip may come before it pans. */
+const STROKE_MARGIN = 32;
 
 /**
  * With Alt, the arrow keys resize the selection from its bottom-right side:
@@ -95,6 +107,20 @@ export class KeyboardController implements ReactiveController {
 
   private readonly onKeyDown = (e: KeyboardEvent) => this.handleKeyDown(e);
 
+  // The tip of a stroke drawn with the arrow keys (see `keyboardStroke()`),
+  // in CSS pixels of the canvas, and the arrow keys held down while it is.
+  private tip: Point | null = null;
+  private readonly held = new Set<string>();
+
+  private readonly onKeyUp = (e: KeyboardEvent) => this.held.delete(e.key);
+
+  // A press of the pointer, or the focus leaving the board, ends the stroke.
+  private readonly endStroke = () => {
+    if (this.drawingStroke()) {
+      this.finishStroke();
+    }
+  };
+
   constructor(
     private readonly board: SimpleWhiteboard,
     private readonly bridge: KeyboardBridge,
@@ -103,11 +129,19 @@ export class KeyboardController implements ReactiveController {
   }
 
   hostConnected(): void {
-    this.board.addEventListener("keydown", this.onKeyDown);
+    const board = this.board;
+    board.addEventListener("keydown", this.onKeyDown);
+    board.addEventListener("keyup", this.onKeyUp);
+    board.addEventListener("pointerdown", this.endStroke, true);
+    board.addEventListener("focusout", this.endStroke);
   }
 
   hostDisconnected(): void {
-    this.board.removeEventListener("keydown", this.onKeyDown);
+    const board = this.board;
+    board.removeEventListener("keydown", this.onKeyDown);
+    board.removeEventListener("keyup", this.onKeyUp);
+    board.removeEventListener("pointerdown", this.endStroke, true);
+    board.removeEventListener("focusout", this.endStroke);
     clearTimeout(this.pendingAnnouncement);
   }
 
@@ -234,6 +268,22 @@ export class KeyboardController implements ReactiveController {
       e.preventDefault();
       this.bridge.openContextMenu();
       return true;
+    }
+
+    // A stroke drawn with the keyboard: the arrow keys trace it, Enter or
+    // Space ends it (Escape, above, takes it back).
+    if (this.drawingStroke()) {
+      if (e.key in NUDGE) {
+        e.preventDefault();
+        this.held.add(e.key);
+        this.stepStroke(e.key, e.shiftKey);
+        return true;
+      }
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        this.finishStroke();
+        return true;
+      }
     }
 
     // With a drawing tool, Enter draws its shape in the middle of the view.
@@ -448,10 +498,21 @@ export class KeyboardController implements ReactiveController {
     const board = this.board;
     const tool = board.getToolInstance(board.getCurrentTool());
     const area = board.getClearViewRect();
-    const gesture = tool?.keyboardGesture?.({
+    const center = {
       x: (area.left + area.right) / 2,
       y: (area.top + area.bottom) / 2,
-    });
+    };
+    if (tool?.keyboardStroke?.()) {
+      if (!board.isInteracting()) {
+        this.held.clear();
+        board.handleDrawingStart(center.x, center.y);
+        this.tip = center;
+        board.draw();
+        this.announce(board.getI18nContext().t("whiteboard-stroke-started"));
+      }
+      return true;
+    }
+    const gesture = tool?.keyboardGesture?.(center);
     if (!gesture) {
       return false;
     }
@@ -468,6 +529,106 @@ export class KeyboardController implements ReactiveController {
       );
     }
     return true;
+  }
+
+  /**
+   * Whether a stroke is being drawn with the keyboard. It is over once the
+   * gesture is, however it ended (Escape, another tool picked).
+   */
+  private drawingStroke(): boolean {
+    if (!this.board.isInteracting()) {
+      this.tip = null;
+    }
+    return this.tip !== null;
+  }
+
+  /**
+   * Move the tip of the stroke one step, along every arrow key held (two
+   * make a diagonal), adding points along the way. Near the edges of the
+   * view, the view pans instead, so the tip stays in sight.
+   */
+  private stepStroke(key: string, long: boolean): void {
+    const board = this.board;
+    const coords = board.getCoordsContext();
+    const tip = this.tip!;
+    const step = long ? STROKE_LONG_STEP : STROKE_STEP;
+    let [dx, dy] = [0, 0];
+    for (const held of this.held) {
+      dx += NUDGE[held][0];
+      dy += NUDGE[held][1];
+    }
+    if (dx === 0 && dy === 0) {
+      [dx, dy] = NUDGE[key];
+    }
+    const length = Math.hypot(dx, dy);
+    dx = (dx / length) * step;
+    dy = (dy / length) * step;
+
+    const from = coords.convertFromCanvas(tip.x, tip.y);
+    const area = board.getClearViewRect();
+    const within = (value: number, min: number, max: number) =>
+      Math.min(Math.max(value, min + STROKE_MARGIN), max - STROKE_MARGIN);
+    const next = {
+      x: within(tip.x + dx, area.left, area.right),
+      y: within(tip.y + dy, area.top, area.bottom),
+    };
+    if (next.x !== tip.x + dx || next.y !== tip.y + dy) {
+      const view = coords.getCoords();
+      coords.setCoords(
+        view.x - (tip.x + dx - next.x),
+        view.y - (tip.y + dy - next.y),
+      );
+    }
+    this.tip = next;
+
+    // The points between, where they are now that the view may have moved.
+    const to = coords.convertFromCanvas(next.x, next.y);
+    const count = Math.max(1, Math.round(step / STROKE_SPACING));
+    for (let i = 1; i <= count; i++) {
+      const point = coords.convertToCanvas(
+        from.x + ((to.x - from.x) * i) / count,
+        from.y + ((to.y - from.y) * i) / count,
+      );
+      board.handleDrawingMove(point.x, point.y);
+    }
+  }
+
+  /** End the stroke drawn with the keyboard, and say it was added. */
+  private finishStroke(): void {
+    const board = this.board;
+    this.tip = null;
+    this.held.clear();
+    board.handleDrawingEnd();
+    const item = board.getItems().at(-1);
+    if (item) {
+      this.announce(
+        board.getI18nContext().t("whiteboard-added", {
+          name: this.itemLabel(item),
+        }),
+      );
+    }
+  }
+
+  /**
+   * The tip of a stroke drawn with the keyboard: a ring with a dot, where
+   * the next step starts. Called by the board on every render.
+   */
+  drawStrokeTip(context: DrawingContext): void {
+    if (!this.drawingStroke()) {
+      return;
+    }
+    const { x, y } = this.tip!;
+    const ctx = context.canvas;
+    ctx.save();
+    ctx.strokeStyle = ctx.fillStyle = themeColor(context, "#135aa0");
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   /**

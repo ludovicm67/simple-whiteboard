@@ -54,6 +54,11 @@ export class PenTool extends WhiteboardTool<PenItem> {
     return PEN_TOOL_NAME;
   }
 
+  /** Enter starts a stroke, traced with the arrow keys. */
+  public override keyboardStroke(): boolean {
+    return true;
+  }
+
   /** A point of the canvas in world coordinates, within the world's limits. */
   private toWorld(x: number, y: number): Point {
     const point = this.getSimpleWhiteboardInstance()
