@@ -13,9 +13,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // CI runners have 4 cores: two workers, beside the dev server.
+  workers: process.env.CI ? 2 : undefined,
   // A stuck run fails well before the job's own time limit, with its report.
-  globalTimeout: process.env.CI ? 20 * 60_000 : undefined,
+  globalTimeout: process.env.CI ? 12 * 60_000 : undefined,
   // On CI, also emit the HTML report so the workflow can upload it as an
   // artifact (the `line` reporter alone writes no `playwright-report/` folder),
   // and GitHub annotations: a failing test, and one that only passed on its

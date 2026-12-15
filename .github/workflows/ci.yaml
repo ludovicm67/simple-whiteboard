@@ -55,15 +55,56 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-  e2e:
-    name: E2E (${{ matrix.browser }})
+  # The Playwright version the lockfile pins, for the e2e jobs' image.
+  playwright:
+    name: Playwright version
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: package-lock.json
+          sparse-checkout-cone-mode: false
+
+      - name: Read it from the lockfile
+        id: version
+        run: |
+          version=$(jq -r '.packages["node_modules/@playwright/test"].version' package-lock.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected Playwright version: $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  # Split into shards that run side by side, each in Playwright's own image:
+  # the browsers and their system libraries come installed (WebKit's took
+  # minutes to install with apt), at the version the lockfile pins, so a
+  # Playwright update by Dependabot updates the image too.
+  e2e:
+    name: E2E (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }})
+    needs: playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright.outputs.version }}-noble
+      # The runner's own user, who owns the checkout: Firefox refuses to run
+      # as root with a home it does not own. Chromium needs more shared
+      # memory than Docker's default.
+      options: --user 1001 --ipc=host
 
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        include:
+          - { browser: chromium, shard: 1, shards: 2 }
+          - { browser: chromium, shard: 2, shards: 2 }
+          - { browser: firefox, shard: 1, shards: 3 }
+          - { browser: firefox, shard: 2, shards: 3 }
+          - { browser: firefox, shard: 3, shards: 3 }
+          - { browser: webkit, shard: 1, shards: 3 }
+          - { browser: webkit, shard: 2, shards: 3 }
+          - { browser: webkit, shard: 3, shards: 3 }
 
     defaults:
       run:
@@ -83,38 +124,17 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
-      # The browser builds only change with Playwright's own version.
-      - name: Get the Playwright version
-        id: playwright
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-
-      - name: Cache the Playwright browser
-        id: browser-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ steps.playwright.outputs.version }}
-
-      - name: Install Playwright browser
-        if: steps.browser-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps ${{ matrix.browser }}
-
-      # A cached browser still needs its system libraries.
-      - name: Install the browser's system dependencies
-        if: steps.browser-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps ${{ matrix.browser }}
-
       # The package itself, which the tests also load (e2e/dist.spec.ts).
       - name: Build the package
         run: npm run build
 
       - name: Run end-to-end tests
-        run: npm run test:e2e -- --project=${{ matrix.browser }}
+        run: npm run test:e2e -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.shards }}
 
       - name: Upload report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report-${{ matrix.browser }}
+          name: playwright-report-${{ matrix.browser }}-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 7

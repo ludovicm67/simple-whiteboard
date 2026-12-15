@@ -1,11 +1,10 @@
 name: Deploy on GitHub Pages
 
-# Every push to `main` is deployed (the site is the live preview of `main`),
-# once that commit passes CI.
+# Every push to `main` is deployed (the site is the live preview of `main`):
+# Release calls this once that commit passes CI, so CI runs once per push.
+# It can also be run by hand, to deploy `main` again.
 on:
-  push:
-    branches:
-      - main
+  workflow_call:
   workflow_dispatch:
 
 # Each job gets only what it needs: the build (which runs every dependency's
@@ -17,15 +16,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  ci:
-    name: CI
-    uses: ./.github/workflows/ci.yaml
-    permissions:
-      contents: read
-
   build:
     name: Build the site
-    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
