@@ -1,5 +1,19 @@
 # @ludovicm67/simple-whiteboard
 
+## 0.9.0
+
+### Minor Changes
+
+- 315b11d: Curve lines and arrows. Drag the small handle in the middle of a selected line or arrow to bend it: the drag adds a bend there, and each piece between bends gets its own middle handle for more. Double-click a line to add a bend where you clicked, or a bend to take it away. The options panel's new Curve slider bows the line from the keyboard or with a single click. The arrowhead follows the end of the curve. Picking, erasing, the selection outline, moving, turning, resizing in a group and exports all follow the curve.
+  
+  Bends are stored in the item's optional `points` data (up to 100), so straight lines and existing boards don't change. Custom items can use the new `followingResizeHandle(name)` and `doubleClickOperation(x, y, tolerance)` hooks, and the `kind` of a resize handle (`"bend"` or `"add"`).
+- be5e118: Draw freehand from the keyboard. With the pen tool, `Enter` on the board (or on the pen's toolbar button once it is chosen) starts a stroke in the middle of the view, with its tip shown as a ring. The arrow keys draw: `Shift` takes bigger steps, two keys held together draw a diagonal, and the view pans when the tip reaches its edge. `Enter` or `Space` finishes the stroke as one undo step, `Escape` takes it back, and a click ends it. Screen readers are told how when a stroke starts. Custom tools that draw along a path can opt in with the new `keyboardStroke()` tool hook.
+
+### Patch Changes
+
+- dce21d7: The Curve slider of a line or an arrow keeps all its bends. It used to replace them with a single one. It now bends the line more or less while keeping its shape: every bend moves away from (or toward) the straight line between the ends in proportion. At 0 they lie flat on that line, and going back brings the same shape back while the slider keeps the focus. Bends that are all flat are lifted into an arc.
+- c2bffe1: `exportItems()` leaves out a text or sticky note that was opened but not typed into yet. Peers only hear of such an item once it holds something, so a board brought up to date with `exportItems()` (for example a tab that joins) could keep an empty box forever after the text was abandoned.
+
 ## 0.8.0
 
 ### Minor Changes
